@@ -397,11 +397,15 @@ namespace RateController.Classes
                     if (MasterIsOnChanged)
                     {
                         MasterIsOnChanged = false;
-                        ToAOG.Command = 2;  // auto off
+                        ToAOG.Command = 2;  // auto off, once
                         AutoSectionLast = false;
-                        ToAOG.OffLo = 255;
-                        ToAOG.OffHi = 255;
                     }
+
+                    // RC's master off: hold every AOG section off (15c, outstanding 8f). Sent on every call,
+                    // so AOG's sections can't be turned on by hand and an ISOBUS implement gets no section
+                    // on through AOG-TaskController.
+                    ToAOG.OffLo = 255;
+                    ToAOG.OffHi = 255;
                 }
 
                 ToAOG.Send();
@@ -472,11 +476,13 @@ namespace RateController.Classes
                     if (MasterIsOnChanged)
                     {
                         MasterIsOnChanged = false;
-                        ToAOG.Command = 2;
+                        ToAOG.Command = 2;  // auto off, once
                         AutoSectionLast = false;
-                        ToAOG.OffLo = 255;
-                        ToAOG.OffHi = 255;
                     }
+
+                    // RC's master off: hold every AOG section off (15c, outstanding 8f), as SyncAOGNoZones
+                    ToAOG.OffLo = 255;
+                    ToAOG.OffHi = 255;
                 }
 
                 ToAOG.Send();
