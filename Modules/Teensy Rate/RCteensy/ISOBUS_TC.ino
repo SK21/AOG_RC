@@ -71,9 +71,9 @@ const uint16_t TC_OBJ_DPT_WIDTH_BASE = 3100;
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
 const int TCsettingsAddr = 1024;		// after the sensors (253 + 6 x 124 = 997); nothing after it
-const uint16_t TCsettingsID = 0x5449;	// change when TCsettings changes shape (0x5444: one rate; 0x5445: no meter cal;
+const uint16_t TCsettingsID = 0x544A;	// change when TCsettings changes shape (0x5444: one rate; 0x5445: no meter cal;
 										// 0x5446: no control type; 0x5447: 2 bins, no operator rate / VR / mode;
-										// 0x5448: with the control mode byte, removed in § 18)
+										// 0x5448: with the control mode byte, removed in § 18; 0x5449: no calibration)
 const uint8_t TCnoControlType = 255;	// TCsettings.ControlType not set by RC yet
 const float TC_MaxOperatorRate = 1.0e7f;	// per ha (seeds per ha reach millions)
 
@@ -118,6 +118,9 @@ struct TCsettings
 													// which an ISOBUS product gets instead of 32500): 0 valve ... 5 timed combo
 	float OperatorRate[TCmaxRates] = { 0.0f };		// per sensor, the operator's rate per ha; 0 = nothing applies until set
 	uint8_t VrOff[TCmaxRates] = { 0 };				// per sensor, 1 = the operator turned VR off (158 stays 0)
+	uint8_t CalPWM[TCmaxRates] = { 0 };				// per sensor, calibration step 1's PWM (motor), 0 for a valve (§ 20)
+	uint8_t CalLocked[TCmaxRates] = { 0 };			// per sensor, 1 = step 1 done: a run is the catch test (step 2)
+	float CalSpeedKmh = 8.0f;						// calibration test speed (step 1's target), km/h
 };
 
 TCsettings TCset;
@@ -170,6 +173,38 @@ uint32_t TC_MasterSentAt = 0;		// millis() of the last master message sent, 0 = 
 bool TC_MasterSentOn = false;
 bool TC_LastMasterOn = false;
 
+// ---- calibration on the board (Group3_Step2_Rate_Source_Design.md § 20), Terminal mode ----
+// RC's two steps (clsCalibrate.cs). Step 1 (not locked): auto at the test target (base rate x full width x
+// test speed), locks when within 10 % for 4 one-second checks: CalPWM = the motor's PWM, 0 for a valve (it
+// holds). Step 2 (locked, the catch test): manual at CalPWM, pulses counted; new meter cal = pulses /
+// (measured amount x UnitsPerISO), so the cal stays in RC's metered units. Several products at once (§ 20.6):
+// Start runs every selected product in its own step; one finishing step 1 stops alone. During a run all
+// sections are forced on, master is on inside the board only (the TC and AOG see work state 0), the products
+// not running are held at 0. A run stops on stop, the overview left, the VT lost, or after 5 minutes.
+const float TC_CalMinSpeed = 0.5f;			// km/h
+const float TC_CalMaxSpeed = 40.0f;
+const float TC_CalMaxMeasured = 100000.0f;	// L, kg or seeds
+const uint32_t TC_CalMaxRunMs = 300000;		// 5 minutes (Q3)
+const uint8_t TC_CAL_EVENT_NONE = 0;
+const uint8_t TC_CAL_EVENT_LOCKED = 1;		// step 1 found the PWM, run stopped
+const uint8_t TC_CAL_EVENT_TIMEOUT = 2;		// 5 minutes, run stopped
+bool TC_CalActive = false;					// the calibration overview is open (master refused)
+int8_t TC_CalBin = -1;						// the product on the product calibration page, -1 = none
+bool TC_CalRunning = false;					// a run: any product running
+uint32_t TC_CalStartMs = 0;
+uint32_t TC_CalLastCheck = 0;
+uint8_t TC_CalEvent = TC_CAL_EVENT_NONE;	// for the VT's footer message, cleared when read
+uint8_t TC_CalEventBin = 0;					// the product a LOCKED event is for
+// per product (§ 20.6)
+bool TC_CalSelected[TCmaxRates];			// selected for the run (RC's power button)
+bool TC_CalRunP[TCmaxRates];				// running
+bool TC_CalStep2P[TCmaxRates];				// its run is the catch test
+uint32_t TC_CalStartPulsesP[TCmaxRates];
+uint32_t TC_CalPulsesP[TCmaxRates];			// since its Start (kept after it stops, for the new cal)
+uint8_t TC_CalSetCountP[TCmaxRates];		// step 1: one-second checks within 10 %
+float TC_CalMeasuredP[TCmaxRates];			// its catch, L, kg or seeds
+bool TC_CalAutoWasP[TCmaxRates];			// its auto before the run
+
 void TC_LoadSettings()
 {
 	TCsettings Stored;
@@ -192,6 +227,7 @@ void TC_LoadSettings()
 		if (TCset.ControlType[r] != TCnoControlType) Sensor[r].ControlType = TCset.ControlType[r];
 		if (!(TCset.OperatorRate[r] >= 0.0f && TCset.OperatorRate[r] <= TC_MaxOperatorRate)) TCset.OperatorRate[r] = 0.0f;
 		if (TCset.VrOff[r] > 1) TCset.VrOff[r] = 0;
+		if (TCset.CalLocked[r] > 1) TCset.CalLocked[r] = 0;
 		TC_TargetRate[r] = 0.0f;
 		TC_UnitsWarned[r] = false;
 		TC_Rx[r] = 0;
@@ -202,6 +238,7 @@ void TC_LoadSettings()
 		TC_IgnoreCount[r] = 0;
 		TC_IgnoreRequestUntil[r] = 0;
 	}
+	if (!(TCset.CalSpeedKmh >= TC_CalMinSpeed && TCset.CalSpeedKmh <= TC_CalMaxSpeed)) TCset.CalSpeedKmh = 8.0f;	// also NaN
 }
 
 // Terminal mode = the VT build (§ 18): the VT controls the board and AOG; the non-VT build is RC app
@@ -212,6 +249,13 @@ bool TC_Terminal()
 #else
 	return false;
 #endif
+}
+
+// the implement's work state for the TC (DDI 141) and AOG (master message): master, but not a calibration run,
+// which turns master on inside the board only (§ 20 C10)
+bool TC_WorkStateOn()
+{
+	return MasterOn && !TC_CalRunning;
 }
 
 // the board's ISOBUS side sets the products' targets: the TC commands, or Terminal mode
@@ -526,7 +570,11 @@ void TC_RefreshCommandTime()
 bool TC_SetMaster(bool On)
 {
 	bool Result = false;
-	if (TC_Terminal())
+	if (TC_CalActive)
+	{
+		Serial.println(F("TC: master not changed while calibrating"));
+	}
+	else if (TC_Terminal())
 	{
 		MasterOn = On;
 		Serial.println(On ? F("TC: master on") : F("TC: master off"));
@@ -568,7 +616,7 @@ bool TC_SendMasterToTC()
 	bool Result = false;
 	if (TC_Terminal() && TC_ProcessDataReady() && TC_AogTcSeen())
 	{
-		const bool On = MasterOn;
+		const bool On = TC_WorkStateOn();
 		uint8_t data[8] = { 'R', 'C', static_cast<uint8_t>((TC_PA_VERSION << 4) | TC_PA_MASTER), 0, 0, 0, 0, 0 };
 		if (On) data[3] |= 0x01;
 		if (TC_AutoSections) data[3] |= 0x02;	// section control auto (Auto Sec)
@@ -593,9 +641,9 @@ bool TC_SendMasterToTC()
 void TC_UpdateMasterLink()
 {
 	bool Changed = false;
-	if (MasterOn != TC_LastMasterOn)
+	if (TC_WorkStateOn() != TC_LastMasterOn)
 	{
-		TC_LastMasterOn = MasterOn;
+		TC_LastMasterOn = TC_WorkStateOn();
 		Changed = true;
 		if (TC_ProcessDataReady()) ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualWorkState));
 	}
@@ -878,6 +926,390 @@ float TC_ActualRate(uint8_t r)
 	return Result;
 }
 
+// ---- calibration (§ 20, several products at once § 20.6) ----
+
+// every section's width, m (RC's TotalWidth: calibration targets the full width)
+float TC_FullWidthM()
+{
+	float Result = 0.0f;
+	for (uint8_t i = 0; i < TCset.SectionCount; i++) Result += TCset.SectionWidthCm[i] * 0.01f;
+	return Result;
+}
+
+// step 1's target in L, kg or seeds per minute: base rate x full width x test speed / 600 (RC's Constant UPM)
+float TC_CalTargetPerMin(uint8_t r)
+{
+	float Result = 0.0f;
+	if (r < TCmaxRates) Result = TCset.OperatorRate[r] * TC_FullWidthM() * TCset.CalSpeedKmh / 600.0f;
+	return Result;
+}
+
+// the measured flow in L, kg or seeds per minute
+float TC_CalActualPerMin(uint8_t r)
+{
+	float Result = 0.0f;
+	if (r < TC_RateCount() && TCset.UnitsPerISO[r] > 0.0f) Result = Sensor[r].UPM / TCset.UnitsPerISO[r];
+	return Result;
+}
+
+// a product's pulses since its Start: live while it runs, kept after it stops
+uint32_t TC_CalPulseCount(uint8_t r)
+{
+	uint32_t Result = 0;
+	if (r < TCmaxRates)
+	{
+		Result = TC_CalPulsesP[r];
+		if (TC_CalRunP[r]) Result = Sensor[r].TotalPulses - TC_CalStartPulsesP[r];
+	}
+	return Result;
+}
+
+// the catch the product's current meter cal expects, L, kg or seeds
+float TC_CalExpected(uint8_t r)
+{
+	float Result = 0.0f;
+	if (r < TCmaxRates && Sensor[r].MeterCal > 0.0f && TCset.UnitsPerISO[r] > 0.0f) Result = (TC_CalPulseCount(r) / Sensor[r].MeterCal) / TCset.UnitsPerISO[r];
+	return Result;
+}
+
+// pulses per metered unit from the product's catch, 0 until a catch is entered
+float TC_CalNewCal(uint8_t r)
+{
+	float Result = 0.0f;
+	if (r < TCmaxRates && TC_CalMeasuredP[r] > 0.0f && TCset.UnitsPerISO[r] > 0.0f && TC_CalPulseCount(r) > 0)
+	{
+		Result = TC_CalPulseCount(r) / (TC_CalMeasuredP[r] * TCset.UnitsPerISO[r]);
+	}
+	return Result;
+}
+
+// a fan isn't calibrated (as RC)
+bool TC_CalCanSelect(uint8_t r)
+{
+	return r < TC_RateCount() && Sensor[r].ControlType != Fan_ct;
+}
+
+// the calibration overview opens (Setup page Cal): refused with master on. Selections, pulses and catches start empty.
+const char* TC_CalOpen()
+{
+	const char* Result = nullptr;
+	if (!TC_Terminal()) Result = "RC app mode";
+	else if (MasterOn) Result = "Turn master off first";
+	else
+	{
+		TC_CalActive = true;
+		TC_CalBin = -1;
+		for (uint8_t r = 0; r < TCmaxRates; r++)
+		{
+			TC_CalSelected[r] = false;
+			TC_CalPulsesP[r] = 0;
+			TC_CalMeasuredP[r] = 0.0f;
+		}
+		TC_CalEvent = TC_CAL_EVENT_NONE;
+		Serial.println(F("TC: calibration open"));
+	}
+	return Result;
+}
+
+// a product's run ends: its outputs to 0, its pulses kept
+void TC_CalStopProduct(uint8_t r)
+{
+	if (r < TCmaxRates && TC_CalRunP[r])
+	{
+		TC_CalPulsesP[r] = Sensor[r].TotalPulses - TC_CalStartPulsesP[r];
+		TC_CalRunP[r] = false;
+		AutoOn[r] = TC_CalAutoWasP[r];
+		Sensor[r].ManualAdjust = 0;
+		Sensor[r].TargetUPM = 0.0f;
+		Serial.print(F("TC: calibration product "));
+		Serial.print(r + 1);
+		Serial.print(F(" stopped, pulses "));
+		Serial.println(TC_CalPulsesP[r]);
+	}
+}
+
+// the run ends when no product is left running: outputs off, master off (back to normal Terminal control)
+void TC_CalEndIfDone()
+{
+	bool any = false;
+	for (uint8_t r = 0; r < TCmaxRates; r++) any = any || TC_CalRunP[r];
+	if (TC_CalRunning && !any)
+	{
+		TC_CalRunning = false;
+		MasterOn = false;
+		Serial.println(F("TC: calibration run ended"));
+	}
+}
+
+// Stop: every product
+void TC_CalStop()
+{
+	for (uint8_t r = 0; r < TCmaxRates; r++) TC_CalStopProduct(r);
+	TC_CalEndIfDone();
+}
+
+// the overview left (also the VT lost): a run stops
+void TC_CalClose()
+{
+	TC_CalStop();
+	TC_CalActive = false;
+	TC_CalBin = -1;
+}
+
+// the product shown on the product calibration page (Lock, Cal PWM, Measured, Save act on it)
+bool TC_CalShow(uint8_t r)
+{
+	bool Result = false;
+	if (TC_CalActive && TC_CalCanSelect(r))
+	{
+		TC_CalBin = r;
+		Result = true;
+	}
+	return Result;
+}
+
+// a product selected for the run (RC's power button); not while running, not a fan
+const char* TC_CalSelect(uint8_t r, bool On)
+{
+	const char* Result = nullptr;
+	if (!TC_CalActive) Result = "Open calibration first";
+	else if (TC_CalRunning) Result = "Stop first";
+	else if (!TC_CalCanSelect(r)) Result = "No calibration for a fan";
+	else TC_CalSelected[r] = On;
+	return Result;
+}
+
+// why product r can't start, nullptr = it can
+const char* TC_CalStartError(uint8_t r)
+{
+	const char* Result = nullptr;
+	bool step2 = TCset.CalLocked[r];
+	if (TCset.UnitsPerISO[r] <= 0.0f) Result = "No units: Update Modules";
+	else if (Sensor[r].MeterCal <= 0.0f) Result = "No meter cal";
+	else if (!step2 && TC_CalTargetPerMin(r) <= 0.0f) Result = "Set the base rate";
+	else if (step2 && !TC_IsValveType(r) && TCset.CalPWM[r] == 0) Result = "Enter Cal PWM";	// a motor would not run (RC: lgCalEnterPWM)
+	return Result;
+}
+
+// Start: every selected product runs its own step (step 1 when not locked, else the catch test). Every selected
+// product is checked first; if one can't start nothing starts and the reason names it ("P2: Enter Cal PWM").
+const char* TC_CalStart()
+{
+	static char Message[32];
+	const char* Result = nullptr;
+	uint8_t selected = 0;
+	for (uint8_t r = 0; r < TC_RateCount(); r++)
+	{
+		if (TC_CalSelected[r] && TC_CalCanSelect(r)) selected++;
+	}
+	if (!TC_CalActive) Result = "Open calibration first";
+	else if (TC_CalRunning) Result = "Running";
+	else if (MasterOn) Result = "Turn master off first";
+	else if (selected == 0) Result = "Select a product (Cal)";
+	else
+	{
+		for (uint8_t r = 0; r < TC_RateCount() && Result == nullptr; r++)
+		{
+			if (TC_CalSelected[r] && TC_CalCanSelect(r))
+			{
+				const char* error = TC_CalStartError(r);
+				if (error != nullptr)
+				{
+					snprintf(Message, sizeof(Message), "P%u: %s", r + 1, error);
+					Result = Message;
+				}
+			}
+		}
+		if (Result == nullptr)
+		{
+			for (uint8_t r = 0; r < TC_RateCount(); r++)
+			{
+				if (TC_CalSelected[r] && TC_CalCanSelect(r))
+				{
+					TC_CalAutoWasP[r] = AutoOn[r];
+					TC_CalStep2P[r] = TCset.CalLocked[r];
+					TC_CalStartPulsesP[r] = Sensor[r].TotalPulses;
+					TC_CalPulsesP[r] = 0;
+					TC_CalMeasuredP[r] = 0.0f;
+					TC_CalSetCountP[r] = 0;
+					TC_CalRunP[r] = true;
+					Serial.print(F("TC: calibration product "));
+					Serial.print(r + 1);
+					Serial.println(TC_CalStep2P[r] ? F(" step 2 (catch test) started") : F(" step 1 (find PWM) started"));
+				}
+			}
+			TC_CalStartMs = millis();
+			TC_CalLastCheck = millis();
+			TC_CalEvent = TC_CAL_EVENT_NONE;
+			TC_CalRunning = true;
+			MasterOn = true;				// inside the board only (TC_WorkStateOn)
+		}
+	}
+	return Result;
+}
+
+// the lock of the product shown, as RC's lock button (frmMenuCalibrate btnLocked): toggled while it isn't running.
+// Locked = its next run is the catch test, so locking by hand skips step 1 (a motor then needs its Cal PWM entered)
+bool TC_CalToggleLock()
+{
+	bool Result = false;
+	if (TC_CalBin >= 0 && !TC_CalRunP[TC_CalBin])
+	{
+		TCset.CalLocked[TC_CalBin] = TCset.CalLocked[TC_CalBin] ? 0 : 1;
+		TC_SaveSettings();
+		Serial.println(TCset.CalLocked[TC_CalBin] ? F("TC: calibration locked, next run is the catch test")
+			: F("TC: calibration unlocked, next run is step 1"));
+		Result = true;
+	}
+	return Result;
+}
+
+// a motor type's Cal PWM (0-255, RC's tbPWM): entered while locked and not running
+bool TC_CalSetPWM(int32_t PWM)
+{
+	bool Result = false;
+	if (TC_CalBin >= 0 && !TC_CalRunP[TC_CalBin] && TCset.CalLocked[TC_CalBin] && !TC_IsValveType(TC_CalBin) && PWM >= 0 && PWM <= 255)
+	{
+		TCset.CalPWM[TC_CalBin] = static_cast<uint8_t>(PWM);
+		TC_SaveSettings();
+		Result = true;
+	}
+	return Result;
+}
+
+// RC's names (Props.ControlTypeDescription)
+const char* TC_ControlTypeName(uint8_t Type)
+{
+	const char* Result = "Not set";
+	switch (Type)
+	{
+	case 0: Result = "Standard valve"; break;
+	case 1: Result = "Combo Close"; break;
+	case 2: Result = "Motor"; break;
+	case 3: Result = "Motor/Weight"; break;
+	case Fan_ct: Result = "Fan"; break;
+	case TimedCombo_ct: Result = "Combo Timed"; break;
+	}
+	return Result;
+}
+
+bool TC_CalSetSpeed(float Kmh)
+{
+	bool Result = false;
+	if (!TC_CalRunning && Kmh >= TC_CalMinSpeed && Kmh <= TC_CalMaxSpeed)
+	{
+		TCset.CalSpeedKmh = Kmh;
+		TC_SaveSettings();
+		Result = true;
+	}
+	return Result;
+}
+
+// the catch of product r, L, kg or seeds
+bool TC_CalSetMeasured(uint8_t r, float Amount)
+{
+	bool Result = false;
+	if (r < TCmaxRates && !TC_CalRunP[r] && Amount > 0.0f && Amount <= TC_CalMaxMeasured)
+	{
+		TC_CalMeasuredP[r] = Amount;
+		Result = true;
+	}
+	return Result;
+}
+
+// Save: the shown product's new meter cal (RC's range); returns why it was refused, nullptr = saved
+const char* TC_CalSave()
+{
+	const char* Result = nullptr;
+	if (TC_CalBin < 0) Result = "No product";
+	else if (TC_CalRunP[TC_CalBin]) Result = "Stop first";
+	else
+	{
+		uint8_t r = TC_CalBin;
+		float cal = TC_CalNewCal(r);
+		if (!(cal > 0.0f && cal < 16701.0f)) Result = "Enter the catch";
+		else
+		{
+			Sensor[r].MeterCal = cal;
+			TCset.MeterCal[r] = cal;
+			TC_SaveSettings();
+			Serial.print(F("TC: meter cal saved, product "));
+			Serial.print(r + 1);
+			Serial.print(F(", "));
+			Serial.println(cal, 3);
+		}
+	}
+	return Result;
+}
+
+// a run, in TC_Update after the normal Terminal control: overrides the outputs
+void TC_CalUpdate()
+{
+	if (TC_CalRunning)
+	{
+		// all sections on (Q2, as RC's calibrating module), whatever the TC and the section switches say
+		uint16_t all = (TCset.SectionCount >= 16) ? 0xFFFF : static_cast<uint16_t>((1U << TCset.SectionCount) - 1);
+		RelayLo = all & 0xFF;
+		RelayHi = (all >> 8) & 0xFF;
+		MasterOn = true;
+		bool check = (millis() - TC_CalLastCheck >= 1000);
+		if (check) TC_CalLastCheck = millis();
+
+		for (uint8_t r = 0; r < TC_RateCount(); r++)
+		{
+			if (!TC_CalRunP[r])
+			{
+				Sensor[r].TargetUPM = 0.0f;		// not running: held at 0 (as RC parks them)
+				Sensor[r].ManualAdjust = 0;
+			}
+			else if (TC_CalStep2P[r])
+			{
+				// catch test: manual at CalPWM (a valve's 0 holds where step 1 left it)
+				FlowExpected[r] = true;
+				AutoOn[r] = false;
+				Sensor[r].ManualAdjust = TCset.CalPWM[r];
+				Sensor[r].TargetUPM = 0.0f;
+			}
+			else
+			{
+				// find PWM: auto at the test target
+				FlowExpected[r] = true;
+				AutoOn[r] = true;
+				Sensor[r].ManualAdjust = 0;
+				Sensor[r].TargetUPM = TC_CalTargetPerMin(r) * TCset.UnitsPerISO[r];
+				if (check)
+				{
+					float target = Sensor[r].TargetUPM;
+					if (target > 0.0f && fabsf(target - Sensor[r].UPM) / target < 0.1f) TC_CalSetCountP[r]++;
+					else TC_CalSetCountP[r] = 0;
+					if (TC_CalSetCountP[r] > 3)
+					{
+						// locked (RC's MeterIsSet): the motor's PWM, 0 for a valve / combo; this product stops alone
+						TCset.CalPWM[r] = TC_IsValveType(r) ? 0 : static_cast<uint8_t>(constrain(Sensor[r].PWM, 0.0f, 255.0f));
+						TCset.CalLocked[r] = 1;
+						TC_SaveSettings();
+						Serial.print(F("TC: calibration product "));
+						Serial.print(r + 1);
+						Serial.print(F(" step 1 done, PWM "));
+						Serial.println(TCset.CalPWM[r]);
+						TC_CalStopProduct(r);
+						TC_CalEvent = TC_CAL_EVENT_LOCKED;
+						TC_CalEventBin = r;
+					}
+				}
+			}
+		}
+
+		if (millis() - TC_CalStartMs >= TC_CalMaxRunMs)
+		{
+			Serial.println(F("TC: calibration stopped after 5 minutes"));
+			TC_CalStop();
+			TC_CalEvent = TC_CAL_EVENT_TIMEOUT;
+		}
+		TC_CalEndIfDone();
+	}
+}
+
 uint32_t TC_EncodeWorkState(uint8_t lo, uint8_t hi)
 {
 	uint32_t value = 0;
@@ -961,7 +1393,7 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			}
 			else if (DDI == static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualWorkState))
 			{
-				value = MasterOn ? 1 : 0;	// the implement's work state = master (both modes)
+				value = TC_WorkStateOn() ? 1 : 0;	// the implement's work state = master (both modes), 0 while calibrating
 			}
 			else
 			{
@@ -1282,7 +1714,7 @@ FLASHMEM void TC_Begin()
 
 	// AOG-TaskController's hello (§ 16 A7)
 	isobus::CANNetworkManager::CANNetwork.add_any_control_function_parameter_group_number_callback(TC_PGN_PROPRIETARY_A, TC_OnProprietaryA, nullptr);
-	TC_LastMasterOn = MasterOn;
+	TC_LastMasterOn = TC_WorkStateOn();
 }
 
 void TC_PrintStatus()
@@ -1335,6 +1767,36 @@ void TC_PrintStatus()
 	Serial.print(TC_SectionHi, HEX);
 	Serial.print(F(" "));
 	Serial.println(TC_SectionLo, HEX);
+	if (TC_CalActive)
+	{
+		Serial.print(F("  calibration open, test speed "));
+		Serial.print(TCset.CalSpeedKmh, 1);
+		Serial.println(TC_CalRunning ? F(" km/h, running") : F(" km/h, stopped"));
+		for (uint8_t c = 0; c < TC_RateCount(); c++)
+		{
+			if (!TC_CalSelected[c] && TC_CalBin != c) continue;
+			Serial.print(F("  cal product "));
+			Serial.print(c + 1);
+			Serial.print(TC_CalSelected[c] ? F(" selected") : F(" shown"));
+			Serial.print(TC_CalRunP[c] ? (TC_CalStep2P[c] ? F(", step 2 running") : F(", step 1 running")) : F(", stopped"));
+			Serial.print(TCset.CalLocked[c] ? F(", locked, PWM ") : F(", not locked, PWM "));
+			Serial.print(TCset.CalPWM[c]);
+			Serial.print(F(", target "));
+			Serial.print(TC_CalTargetPerMin(c), 2);
+			Serial.print(F("/min, actual "));
+			Serial.print(TC_CalActualPerMin(c), 2);
+			Serial.print(F("/min, pulses "));
+			Serial.print(TC_CalPulseCount(c));
+			Serial.print(F(", expected "));
+			Serial.print(TC_CalExpected(c), 2);
+			Serial.print(F(", measured "));
+			Serial.print(TC_CalMeasuredP[c], 2);
+			Serial.print(F(", cal "));
+			Serial.print(Sensor[c].MeterCal, 3);
+			Serial.print(F(" -> "));
+			Serial.println(TC_CalNewCal(c), 3);
+		}
+	}
 	for (uint8_t r = 0; r < TC_RateCount(); r++)
 	{
 		Serial.print(F("  bin "));
@@ -1372,6 +1834,10 @@ void TC_PrintStatus()
 //   A           auto / manual for all products (Terminal mode; all auto -> all manual, otherwise all auto)
 //   s<n>        section n (1-16) switched on / off (Terminal mode)
 //   S           Auto Sec: AOG's section control / manual sections (Terminal mode)
+//   c<bin>      calibration: the bin selected / not for the run (opens the calibration)
+//   c           calibration run start / stop: each selected bin runs step 1 if not locked, else the catch test
+//   C<bin>      calibration lock on / off (locked: the next run is the catch test, so locking skips step 1)
+//   m<bin> <a>  calibration: the measured catch, L, kg or seeds (Save on the VT)
 //   ?           status
 // Bench tools for the Group 2 step 3 tests (TC_RX_DDIS):
 //   r<bin>      refuse the next 158 = 1 (answer 0)
@@ -1422,6 +1888,51 @@ void TC_SerialCommands()
 				{
 					TC_SetAutoSections(!TC_AutoSections);
 				}
+				else if (Cmd == 'c' && Len == 1)
+				{
+					// calibration run start / stop (the selected products)
+					const char* error = nullptr;
+					if (TC_CalRunning) TC_CalStop();
+					else error = TC_CalStart();
+					if (error != nullptr)
+					{
+						Serial.print(F("TC: calibration refused: "));
+						Serial.println(error);
+					}
+				}
+				else if (Cmd == 'c' && BinOk)
+				{
+					// the bin selected / not for the run (opens the calibration if it isn't open)
+					const char* error = nullptr;
+					if (!TC_CalActive) error = TC_CalOpen();
+					if (error == nullptr) error = TC_CalSelect(Bin, !TC_CalSelected[Bin]);
+					if (error != nullptr)
+					{
+						Serial.print(F("TC: calibration refused: "));
+						Serial.println(error);
+					}
+					else
+					{
+						Serial.print(F("TC: calibration product "));
+						Serial.print(Bin + 1);
+						Serial.println(TC_CalSelected[Bin] ? F(" selected") : F(" not selected"));
+					}
+				}
+				else if (Cmd == 'C' && BinOk)
+				{
+					if (!TC_CalShow(Bin)) Serial.println(F("TC: open the calibration first (c<bin>)"));
+					else if (!TC_CalToggleLock()) Serial.println(F("TC: stop the run first"));
+				}
+				else if (Cmd == 'm' && BinOk && Len > 2)
+				{
+					if (!TC_CalActive) Serial.println(F("TC: open the calibration first (c<bin>)"));
+					else if (!TC_CalSetMeasured(Bin, atof(Line + 2))) Serial.println(F("TC: measured amount out of range, or running"));
+					else
+					{
+						Serial.print(F("TC: catch entered, new cal "));
+						Serial.println(TC_CalNewCal(Bin), 3);
+					}
+				}
 #if TC_RX_DDIS
 				else if (Cmd == 'v' && BinOk)
 				{
@@ -1456,9 +1967,9 @@ void TC_SerialCommands()
 				else
 				{
 #if TC_RX_DDIS
-					Serial.println(F("TC: M, o<bin> <rate>, v<bin>, a<bin>, A, s<n>, S, ?; bench r<bin>, x<bin> [n], d"));
+					Serial.println(F("TC: M, o<bin> <rate>, v<bin>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, ?; bench r<bin>, x<bin> [n], d"));
 #else
-					Serial.println(F("TC: M, o<bin> <rate>, a<bin>, A, s<n>, S, ?"));
+					Serial.println(F("TC: M, o<bin> <rate>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, ?"));
 #endif
 				}
 			}
@@ -1510,6 +2021,8 @@ void TC_Update()
 			FlowExpected[r] = (RelayLo || RelayHi);	// RC's flow-path rule: a section is on
 		}
 	}
+
+	TC_CalUpdate();		// a calibration run overrides the outputs (§ 20)
 
 #if TC_RX_DDIS
 	// an operator rate change goes into the DDOP's default rate, re-uploaded only while master is off

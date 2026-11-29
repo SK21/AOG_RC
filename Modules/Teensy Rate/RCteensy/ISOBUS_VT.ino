@@ -76,9 +76,13 @@ const uint16_t VT_ID_LINE_BLACK = 110;
 const uint16_t VT_ID_MASK = 1000;			// run screen
 const uint16_t VT_ID_MASK_PRODUCT = 1001;
 const uint16_t VT_ID_MASK_SETUP = 1002;
+const uint16_t VT_ID_MASK_CAL = 1003;		// product calibration page (§ 20)
+const uint16_t VT_ID_MASK_CALO = 1004;		// calibration overview (§ 20.6), from the Setup page
+const uint16_t VT_ID_SKM_CALO = 1104;
 const uint16_t VT_ID_SKM_RUN = 1100;		// soft key masks
 const uint16_t VT_ID_SKM_PRODUCT = 1101;
 const uint16_t VT_ID_SKM_SETUP = 1102;
+const uint16_t VT_ID_SKM_CAL = 1103;
 const uint16_t VT_ID_KEY_BASE = 1200;		// key k: 1200 + k, its label 1300 + k
 const uint16_t VT_ID_KEY_LABEL_BASE = 1300;
 const uint16_t VT_ID_TITLE = 2000;
@@ -140,6 +144,65 @@ const uint16_t VT_ID_S_DESCRIPTION = 2623;
 const uint16_t VT_ID_S_HINT = 2624;
 const uint8_t VT_S_LINES = 3;
 
+// calibration page (§ 20): label k at 2710 + k, values below; amounts and flows in L, kg or seeds
+const uint16_t VT_ID_C_TITLE = 2700;
+const uint16_t VT_ID_C_LABEL_BASE = 2710;
+const uint16_t VT_ID_C_STEP = 2730;
+const uint16_t VT_ID_C_SPEED = 2731;			// input number, tenths of km/h
+const uint16_t VT_ID_C_SPEED_VAR = 2732;
+const uint16_t VT_ID_C_SPEED_UNIT = 2733;
+const uint16_t VT_ID_C_RATE = 2734;				// input number on the product page's base rate variable
+const uint16_t VT_ID_C_RATE_UNIT = 2735;
+const uint16_t VT_ID_C_TARGET = 2736;			// hundredths per minute
+const uint16_t VT_ID_C_TARGET_VAR = 2737;
+const uint16_t VT_ID_C_TARGET_UNIT = 2738;
+const uint16_t VT_ID_C_ACTUAL = 2739;
+const uint16_t VT_ID_C_ACTUAL_VAR = 2740;
+const uint16_t VT_ID_C_ACTUAL_UNIT = 2741;
+const uint16_t VT_ID_C_PWM = 2742;				// %, variable = % + 100
+const uint16_t VT_ID_C_PWM_VAR = 2743;
+const uint16_t VT_ID_C_PWM_UNIT = 2744;
+const uint16_t VT_ID_C_PULSES = 2745;
+const uint16_t VT_ID_C_PULSES_VAR = 2746;
+const uint16_t VT_ID_C_EXPECTED = 2747;			// hundredths
+const uint16_t VT_ID_C_EXPECTED_VAR = 2748;
+const uint16_t VT_ID_C_EXPECTED_UNIT = 2749;
+const uint16_t VT_ID_C_MEASURED = 2750;			// input number, hundredths
+const uint16_t VT_ID_C_MEASURED_VAR = 2751;
+const uint16_t VT_ID_C_MEASURED_UNIT = 2752;
+const uint16_t VT_ID_C_CAL = 2753;				// meter cal, hundredths (pulses per RC unit)
+const uint16_t VT_ID_C_CAL_VAR = 2754;
+const uint16_t VT_ID_C_NEWCAL = 2755;
+const uint16_t VT_ID_C_NEWCAL_VAR = 2756;
+const uint16_t VT_ID_C_TYPE = 2757;				// control type, RC's names
+const uint16_t VT_ID_C_CALPWM_CONTAINER = 2758;	// Cal PWM label + input: motor types only (RC hides it for valves)
+const uint16_t VT_ID_C_CALPWM = 2759;			// input number, 0-255 as RC
+const uint16_t VT_ID_C_CALPWM_VAR = 2760;
+const uint8_t VT_C_LINES = 12;
+const uint8_t VT_C_LINE_CALPWM = 6;				// its label is in the container
+
+// calibration overview (§ 20.6): a row per product, row r's objects at 2900 + 20 r + offset
+const uint16_t VT_ID_O_TITLE = 2800;
+const uint16_t VT_ID_O_HEAD_BASE = 2810;		// 2810-2815 column heads
+const uint16_t VT_ID_O_SPEED_LABEL = 2820;
+const uint16_t VT_ID_O_ROW_BASE = 2900;
+const uint8_t VT_O_CONTAINER = 0;
+const uint8_t VT_O_NAME_BUTTON = 1;				// opens the product calibration page
+const uint8_t VT_O_NAME = 2;
+const uint8_t VT_O_CAL_CONTAINER = 3;			// hidden for a fan
+const uint8_t VT_O_CAL_BUTTON = 4;				// selects the product for the run
+const uint8_t VT_O_CAL_RECT = 5;
+const uint8_t VT_O_CAL_FILL = 6;				// lime selected, silver not
+const uint8_t VT_O_STEP = 7;
+const uint8_t VT_O_ACTUAL = 8;					// hundredths per minute
+const uint8_t VT_O_ACTUAL_VAR = 9;
+const uint8_t VT_O_PULSES = 10;
+const uint8_t VT_O_PULSES_VAR = 11;
+const uint8_t VT_O_EXPECTED = 12;				// hundredths
+const uint8_t VT_O_EXPECTED_VAR = 13;
+const uint8_t VT_KEYCODE_O_NAME_BASE = 60;		// key codes: 60 + r name, 70 + r Cal
+const uint8_t VT_KEYCODE_O_CAL_BASE = 70;
+
 // keys (index k: object 1200 + k, label 1300 + k, key code k + 1). Fixed labels; the background colour
 // shows the state (§ 19), as RC's main screen buttons
 enum VT_Key : uint8_t
@@ -154,6 +217,10 @@ enum VT_Key : uint8_t
 	VT_KEY_RX_ALL,		// run page: Rx for every product (as RC's one Rx button)
 	VT_KEY_AUTO_RATE,	// run page: auto / manual for every product
 	VT_KEY_AUTO_SEC,	// run page: AOG's section control / manual sections
+	VT_KEY_CAL,			// Setup page: opens the calibration overview (§ 20.6, the one way in)
+	VT_KEY_CAL_RUN,		// calibration overview: "Start" / "Stop" for the selected products (lime while running)
+	VT_KEY_CAL_LOCK,	// calibration page: lock on / off, lime when locked (RC's lock button; locking skips step 1)
+	VT_KEY_CAL_SAVE,	// calibration page: save the new meter cal
 	VT_KEY_COUNT
 };
 
@@ -186,6 +253,23 @@ uint32_t VT_SentPActual;
 uint32_t VT_SentPOpRate;
 uint32_t VT_SentPPWM;
 uint32_t VT_SentKeyColour[VT_KEY_COUNT];
+uint32_t VT_SentCSpeed;
+uint32_t VT_SentCTarget;
+uint32_t VT_SentCActual;
+uint32_t VT_SentCPWM;
+uint32_t VT_SentCPulses;
+uint32_t VT_SentCExpected;
+uint32_t VT_SentCMeasured;
+uint32_t VT_SentCCal;
+uint32_t VT_SentCNewCal;
+uint32_t VT_SentCCalPWM;
+uint32_t VT_SentCCalPWMShown;
+uint32_t VT_SentORowShown[VT_ROWS];
+uint32_t VT_SentOCalShown[VT_ROWS];
+uint32_t VT_SentOCalColour[VT_ROWS];
+uint32_t VT_SentOActual[VT_ROWS];
+uint32_t VT_SentOPulses[VT_ROWS];
+uint32_t VT_SentOExpected[VT_ROWS];
 
 // pages and keys
 uint16_t VT_ActiveMask = VT_ID_MASK;
@@ -236,7 +320,17 @@ enum VT_Slot : uint8_t
 	VT_SLOT_P_CONTROL,
 	VT_SLOT_S_MODULE,
 	VT_SLOT_S_DESCRIPTION,
-	VT_SLOT_COUNT
+	VT_SLOT_C_TITLE,
+	VT_SLOT_C_TYPE,
+	VT_SLOT_C_STEP,
+	VT_SLOT_C_RATE_UNIT,
+	VT_SLOT_C_TARGET_UNIT,
+	VT_SLOT_C_ACTUAL_UNIT,
+	VT_SLOT_C_EXPECTED_UNIT,
+	VT_SLOT_C_MEASURED_UNIT,
+	VT_SLOT_KEY_CAL_RUN,
+	VT_SLOT_O_STEP_BASE,						// + r
+	VT_SLOT_COUNT = VT_SLOT_O_STEP_BASE + VT_ROWS
 };
 
 VT_StringSlot VT_Str[VT_SLOT_COUNT];
@@ -587,7 +681,8 @@ FLASHMEM void VT_BuildPool()
 	// keys: a fixed label filling each (key code = index + 1); + and - in the large font. The background colour
 	// shows the state (§ 19, VT_ScanKeys). Two lines (a line feed ends a line, ISO 11783-6): the bench VT draws
 	// keys ~65 px wide in the same font, so 8 characters on one line were cut off
-	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "+", "-", "Back", "Rx", "Auto\nRate", "Auto\nSec" };
+	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "+", "-", "Back", "Rx", "Auto\nRate", "Auto\nSec",
+		"Cal", "Start", "Lock", "Save" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		bool large = (k == VT_KEY_PLUS || k == VT_KEY_MINUS);
@@ -596,11 +691,16 @@ FLASHMEM void VT_BuildPool()
 	}
 	const uint16_t RunKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_RX_ALL, VT_ID_KEY_BASE + VT_KEY_AUTO_RATE,
 		VT_ID_KEY_BASE + VT_KEY_AUTO_SEC, VT_ID_KEY_BASE + VT_KEY_SETUP };
-	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_RX, VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_PLUS, VT_ID_KEY_BASE + VT_KEY_MINUS, VT_ID_KEY_BASE + VT_KEY_BACK };
-	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_RX, VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_PLUS, VT_ID_KEY_BASE + VT_KEY_MINUS,
+		VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t CalKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL_LOCK, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t CalOKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL_RUN, VT_ID_KEY_BASE + VT_KEY_BACK };
 	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 5);
-	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 1);
+	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 2);
+	w.SoftKeyMask(VT_ID_SKM_CAL, CalKeys, 3);
+	w.SoftKeyMask(VT_ID_SKM_CALO, CalOKeys, 2);
 
 	// product page (the selected product): label at x 5, value at x 200, a line every 38 from y 60
 	const char* PLabel[VT_P_LINES] = { "Target", "Actual", "State", "Rx", "Base rate", "Control", "PWM output" };
@@ -662,6 +762,128 @@ FLASHMEM void VT_BuildPool()
 	const char* Hint = "This terminal sets master, rates, Rx, auto and sections.";
 	w.OutputString(VT_ID_S_HINT, 470, 16, VT_ID_FONT_SMALL, strlen(Hint), Hint);
 
+	// product calibration page (§ 20, from the overview): label at x 5, value at x 200 (numbers right-aligned to
+	// 310), unit at x 320, a line every 32 from y 48. Runs start and stop on the overview (§ 20.6).
+	const char* CLabel[VT_C_LINES] = { "Type", "Step", "Base rate", "Target", "Actual", "PWM output", "Cal PWM",
+		"Pulses", "Expected", "Measured", "Meter cal", "New cal" };
+	VT_Child cal[2 + VT_C_LINES + 18];
+	n = 0;
+	cal[n++] = { VT_ID_C_TITLE, 0, 8 };
+	for (uint8_t k = 0; k < VT_C_LINES; k++)
+	{
+		if (k != VT_C_LINE_CALPWM) cal[n++] = { static_cast<uint16_t>(VT_ID_C_LABEL_BASE + k), 5, static_cast<int16_t>(48 + 32 * k) };
+	}
+	cal[n++] = { VT_ID_C_TYPE, 200, 48 };
+	cal[n++] = { VT_ID_C_STEP, 200, 80 };
+	cal[n++] = { VT_ID_C_RATE, 200, 110 };
+	cal[n++] = { VT_ID_C_RATE_UNIT, 320, 112 };
+	cal[n++] = { VT_ID_C_TARGET, 200, 144 };
+	cal[n++] = { VT_ID_C_TARGET_UNIT, 320, 144 };
+	cal[n++] = { VT_ID_C_ACTUAL, 200, 176 };
+	cal[n++] = { VT_ID_C_ACTUAL_UNIT, 320, 176 };
+	cal[n++] = { VT_ID_C_PWM, 200, 208 };
+	cal[n++] = { VT_ID_C_PWM_UNIT, 320, 208 };
+	cal[n++] = { VT_ID_C_CALPWM_CONTAINER, 0, 238 };
+	cal[n++] = { VT_ID_C_PULSES, 200, 272 };
+	cal[n++] = { VT_ID_C_EXPECTED, 200, 304 };
+	cal[n++] = { VT_ID_C_EXPECTED_UNIT, 320, 304 };
+	cal[n++] = { VT_ID_C_MEASURED, 200, 334 };
+	cal[n++] = { VT_ID_C_MEASURED_UNIT, 320, 336 };
+	cal[n++] = { VT_ID_C_CAL, 200, 368 };
+	cal[n++] = { VT_ID_C_NEWCAL, 200, 400 };
+	cal[n++] = { VT_ID_MESSAGE, 300, 440 };
+	w.DataMask(VT_ID_MASK_CAL, VT_ID_SKM_CAL, cal, n);
+	w.OutputString(VT_ID_C_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 19, "", VT_CENTRE_MIDDLE);
+	for (uint8_t k = 0; k < VT_C_LINES; k++) w.OutputString(VT_ID_C_LABEL_BASE + k, 180, 20, VT_ID_FONT_NORMAL, strlen(CLabel[k]), CLabel[k]);
+	w.OutputString(VT_ID_C_TYPE, 276, 20, VT_ID_FONT_NORMAL, 14, "");
+	w.OutputString(VT_ID_C_STEP, 276, 20, VT_ID_FONT_NORMAL, 23, "");
+	// Cal PWM (motor types only, as RC): label and input in a container hidden for valve types
+	const VT_Child calPwm[] = {
+		{ static_cast<uint16_t>(VT_ID_C_LABEL_BASE + VT_C_LINE_CALPWM), 5, 2 },
+		{ VT_ID_C_CALPWM, 200, 0 } };
+	w.Container(VT_ID_C_CALPWM_CONTAINER, VT_MASK_SIZE, 26, calPwm, 2);
+	w.InputNumber(VT_ID_C_CALPWM, 110, 24, VT_ID_FONT_NORMAL, VT_ID_C_CALPWM_VAR, 0, 255, 1.0f, 0);
+	w.NumberVariable(VT_ID_C_CALPWM_VAR);
+	w.InputNumber(VT_ID_C_RATE, 110, 24, VT_ID_FONT_NORMAL, VT_ID_P_OPRATE_VAR, 0, 100000000UL, 0.1f, 1);	// the product page's base rate
+	w.OutputString(VT_ID_C_RATE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
+	w.OutputNumber(VT_ID_C_TARGET, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_TARGET_VAR, 0, 0.01f, 2);
+	w.NumberVariable(VT_ID_C_TARGET_VAR);
+	w.OutputString(VT_ID_C_TARGET_UNIT, 132, 20, VT_ID_FONT_NORMAL, 9, "");
+	w.OutputNumber(VT_ID_C_ACTUAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_ACTUAL_VAR, 0, 0.01f, 2);
+	w.NumberVariable(VT_ID_C_ACTUAL_VAR);
+	w.OutputString(VT_ID_C_ACTUAL_UNIT, 132, 20, VT_ID_FONT_NORMAL, 9, "");
+	w.OutputNumber(VT_ID_C_PWM, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_PWM_VAR, -100, 1.0f, 0);
+	w.NumberVariable(VT_ID_C_PWM_VAR);
+	w.OutputString(VT_ID_C_PWM_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
+	w.OutputNumber(VT_ID_C_PULSES, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_PULSES_VAR, 0, 1.0f, 0);
+	w.NumberVariable(VT_ID_C_PULSES_VAR);
+	w.OutputNumber(VT_ID_C_EXPECTED, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_EXPECTED_VAR, 0, 0.01f, 2);
+	w.NumberVariable(VT_ID_C_EXPECTED_VAR);
+	w.OutputString(VT_ID_C_EXPECTED_UNIT, 96, 20, VT_ID_FONT_NORMAL, 5, "");
+	w.InputNumber(VT_ID_C_MEASURED, 110, 24, VT_ID_FONT_NORMAL, VT_ID_C_MEASURED_VAR, 0, 10000000UL, 0.01f, 2);	// TC_CalMaxMeasured
+	w.NumberVariable(VT_ID_C_MEASURED_VAR);
+	w.OutputString(VT_ID_C_MEASURED_UNIT, 96, 20, VT_ID_FONT_NORMAL, 5, "");
+	w.OutputNumber(VT_ID_C_CAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_CAL_VAR, 0, 0.01f, 2);
+	w.NumberVariable(VT_ID_C_CAL_VAR);
+	w.OutputNumber(VT_ID_C_NEWCAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_NEWCAL_VAR, 0, 0.01f, 2);
+	w.NumberVariable(VT_ID_C_NEWCAL_VAR);
+
+	// calibration overview (§ 20.6, Setup page Cal): a row per product as RC's calibration form. Name button
+	// (opens the product calibration page) at 2, Cal button (selects it) at 124, then Step, Actual (/min),
+	// Pulses, Expected in the small font; rows y 78 + 45 r as the run page; test speed under them
+	const uint8_t OCount = 1 + 6 + VT_ROWS + 4;	// title, heads, rows, speed label / input / unit, message
+	VT_Child over[OCount];
+	n = 0;
+	over[n++] = { VT_ID_O_TITLE, 0, 8 };
+	const char* OHeads[6] = { "Product", "Cal", "Step", "Actual/min", "Pulses", "Expected" };
+	const int16_t OHeadX[6] = { 5, 124, 166, 236, 320, 400 };
+	for (uint8_t i = 0; i < 6; i++) over[n++] = { static_cast<uint16_t>(VT_ID_O_HEAD_BASE + i), OHeadX[i], 55 };
+	for (uint8_t r = 0; r < VT_ROWS; r++) over[n++] = { static_cast<uint16_t>(VT_ID_O_ROW_BASE + 20 * r + VT_O_CONTAINER), 0, static_cast<int16_t>(78 + 45 * r) };
+	over[n++] = { VT_ID_O_SPEED_LABEL, 5, 360 };
+	over[n++] = { VT_ID_C_SPEED, 200, 356 };
+	over[n++] = { VT_ID_C_SPEED_UNIT, 320, 360 };
+	over[n++] = { VT_ID_MESSAGE, 300, 440 };
+	w.DataMask(VT_ID_MASK_CALO, VT_ID_SKM_CALO, over, n);
+	w.OutputString(VT_ID_O_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 11, "Calibration", VT_CENTRE_MIDDLE);
+	for (uint8_t i = 0; i < 6; i++)
+	{
+		uint8_t justify = (i >= 3) ? VT_RIGHT_MIDDLE : VT_LEFT_MIDDLE;	// over the right-aligned numbers
+		uint16_t width = (i >= 3) ? 80 : 60;	// "Actual/min" is 10 characters = 80
+		w.OutputString(VT_ID_O_HEAD_BASE + i, width, 16, VT_ID_FONT_SMALL, strlen(OHeads[i]), OHeads[i], justify);
+	}
+	for (uint8_t r = 0; r < VT_ROWS; r++)
+	{
+		uint16_t base = VT_ID_O_ROW_BASE + 20 * r;
+		const VT_Child row[] = {
+			{ static_cast<uint16_t>(base + VT_O_NAME_BUTTON), 2, 2 },
+			{ static_cast<uint16_t>(base + VT_O_CAL_CONTAINER), 124, 2 },
+			{ static_cast<uint16_t>(base + VT_O_STEP), 166, 12 },
+			{ static_cast<uint16_t>(base + VT_O_ACTUAL), 236, 12 },
+			{ static_cast<uint16_t>(base + VT_O_PULSES), 320, 12 },
+			{ static_cast<uint16_t>(base + VT_O_EXPECTED), 400, 12 } };
+		w.Container(base + VT_O_CONTAINER, VT_MASK_SIZE, 40, row, 6);
+		char name[10];
+		snprintf(name, sizeof(name), "Product %u", r + 1);
+		w.Button(base + VT_O_NAME_BUTTON, 118, 36, VT_KEYCODE_O_NAME_BASE + r, base + VT_O_NAME, 4, 8);
+		w.OutputString(base + VT_O_NAME, 110, 20, VT_ID_FONT_NORMAL, 9, name);
+		const VT_Child calSel[] = { { static_cast<uint16_t>(base + VT_O_CAL_BUTTON), 0, 0 } };
+		w.Container(base + VT_O_CAL_CONTAINER, 36, 36, calSel, 1);
+		w.Button(base + VT_O_CAL_BUTTON, 36, 36, VT_KEYCODE_O_CAL_BASE + r, base + VT_O_CAL_RECT, 3, 3);
+		w.Rectangle(base + VT_O_CAL_RECT, 28, 28, VT_ID_LINE_BLACK, base + VT_O_CAL_FILL);
+		w.FillAttributes(base + VT_O_CAL_FILL, VT_SILVER);
+		w.OutputString(base + VT_O_STEP, 68, 16, VT_ID_FONT_SMALL, 8, "");
+		w.OutputNumber(base + VT_O_ACTUAL, 80, 16, VT_ID_FONT_SMALL, base + VT_O_ACTUAL_VAR, 0, 0.01f, 2);
+		w.NumberVariable(base + VT_O_ACTUAL_VAR);
+		w.OutputNumber(base + VT_O_PULSES, 80, 16, VT_ID_FONT_SMALL, base + VT_O_PULSES_VAR, 0, 1.0f, 0);
+		w.NumberVariable(base + VT_O_PULSES_VAR);
+		w.OutputNumber(base + VT_O_EXPECTED, 80, 16, VT_ID_FONT_SMALL, base + VT_O_EXPECTED_VAR, 0, 0.01f, 2);
+		w.NumberVariable(base + VT_O_EXPECTED_VAR);
+	}
+	w.OutputString(VT_ID_O_SPEED_LABEL, 180, 20, VT_ID_FONT_NORMAL, 10, "Test speed");
+	w.InputNumber(VT_ID_C_SPEED, 110, 24, VT_ID_FONT_NORMAL, VT_ID_C_SPEED_VAR, 5, 400, 0.1f, 1);	// 0.5 - 40.0 km/h (TC_CalMin/MaxSpeed)
+	w.NumberVariable(VT_ID_C_SPEED_VAR);
+	w.OutputString(VT_ID_C_SPEED_UNIT, 60, 20, VT_ID_FONT_NORMAL, 4, "km/h");
+
 	snprintf(VT_Label, sizeof(VT_Label), "RC%05lX", (unsigned long)(VT_CRC32(VT_Pool) & 0xFFFFF));
 }
 
@@ -698,6 +920,18 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_P_CONTROL, VT_ID_P_CONTROL, 13);
 	VT_SetSlot(VT_SLOT_S_MODULE, VT_ID_S_MODULE, 3);
 	VT_SetSlot(VT_SLOT_S_DESCRIPTION, VT_ID_S_DESCRIPTION, 16);
+	VT_SetSlot(VT_SLOT_C_TITLE, VT_ID_C_TITLE, 19);
+	VT_Str[VT_SLOT_C_TITLE].Centred = true;
+	VT_SetSlot(VT_SLOT_C_TYPE, VT_ID_C_TYPE, 14);
+	VT_SetSlot(VT_SLOT_C_STEP, VT_ID_C_STEP, 23);
+	VT_SetSlot(VT_SLOT_C_RATE_UNIT, VT_ID_C_RATE_UNIT, 8);
+	VT_SetSlot(VT_SLOT_C_TARGET_UNIT, VT_ID_C_TARGET_UNIT, 9);
+	VT_SetSlot(VT_SLOT_C_ACTUAL_UNIT, VT_ID_C_ACTUAL_UNIT, 9);
+	VT_SetSlot(VT_SLOT_C_EXPECTED_UNIT, VT_ID_C_EXPECTED_UNIT, 5);
+	VT_SetSlot(VT_SLOT_C_MEASURED_UNIT, VT_ID_C_MEASURED_UNIT, 5);
+	VT_SetSlot(VT_SLOT_KEY_CAL_RUN, VT_ID_KEY_LABEL_BASE + VT_KEY_CAL_RUN, 5);
+	VT_Str[VT_SLOT_KEY_CAL_RUN].Centred = true;
+	for (uint8_t r = 0; r < VT_ROWS; r++) VT_SetSlot(VT_SLOT_O_STEP_BASE + r, VT_ID_O_ROW_BASE + 20 * r + VT_O_STEP, 8);
 }
 
 void VT_Want(uint8_t slot, const char* text)
@@ -720,6 +954,26 @@ void VT_ForgetSent()
 	VT_SentPOpRate = VT_UNSENT;
 	VT_SentPPWM = VT_UNSENT;
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++) VT_SentKeyColour[k] = VT_UNSENT;
+	VT_SentCSpeed = VT_UNSENT;
+	VT_SentCTarget = VT_UNSENT;
+	VT_SentCActual = VT_UNSENT;
+	VT_SentCPWM = VT_UNSENT;
+	VT_SentCPulses = VT_UNSENT;
+	VT_SentCExpected = VT_UNSENT;
+	VT_SentCMeasured = VT_UNSENT;
+	VT_SentCCal = VT_UNSENT;
+	VT_SentCNewCal = VT_UNSENT;
+	VT_SentCCalPWM = VT_UNSENT;
+	VT_SentCCalPWMShown = VT_UNSENT;
+	for (uint8_t r = 0; r < VT_ROWS; r++)
+	{
+		VT_SentORowShown[r] = VT_UNSENT;
+		VT_SentOCalShown[r] = VT_UNSENT;
+		VT_SentOCalColour[r] = VT_UNSENT;
+		VT_SentOActual[r] = VT_UNSENT;
+		VT_SentOPulses[r] = VT_UNSENT;
+		VT_SentOExpected[r] = VT_UNSENT;
+	}
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
 		VT_SentSectionShown[s] = VT_UNSENT;
@@ -948,6 +1202,10 @@ void VT_ScanKeys(uint8_t& budget)
 #endif
 	VT_SendKeyColour(VT_KEY_RX, rx, budget);
 	VT_SendKeyColour(VT_KEY_AUTO, AutoOn[r] ? VT_LIME : VT_SILVER, budget);
+
+	// calibration page: Start / Stop lime while running
+	VT_SendKeyColour(VT_KEY_CAL_RUN, TC_CalRunning ? VT_LIME : VT_SILVER, budget);
+	VT_SendKeyColour(VT_KEY_CAL_LOCK, (TC_CalBin >= 0 && TCset.CalLocked[TC_CalBin]) ? VT_LIME : VT_SILVER, budget);
 }
 
 void VT_Message(const char* text)
@@ -1004,6 +1262,92 @@ void VT_ScanProduct(uint8_t& budget)
 	VT_SendNumber(VT_ID_P_PWM_VAR, static_cast<uint32_t>(percent + 100), VT_SentPPWM, budget);
 }
 
+uint32_t VT_Hundredths(float value)
+{
+	uint32_t Result = 0;
+	if (value > 0.0f)	// also false for NaN
+	{
+		if (value > 99999999.0f) value = 99999999.0f;
+		Result = static_cast<uint32_t>(value * 100.0f + 0.5f);
+	}
+	return Result;
+}
+
+// the calibration page's numbers (§ 20)
+void VT_ScanCal(uint8_t& budget)
+{
+	if (TC_CalBin >= 0)
+	{
+		uint8_t r = TC_CalBin;
+		VT_SendNumber(VT_ID_P_OPRATE_VAR, VT_Tenths(TCset.OperatorRate[r]), VT_SentPOpRate, budget);
+		VT_SendNumber(VT_ID_C_TARGET_VAR, VT_Hundredths(TC_CalTargetPerMin(r)), VT_SentCTarget, budget);
+		VT_SendNumber(VT_ID_C_ACTUAL_VAR, VT_Hundredths(TC_CalActualPerMin(r)), VT_SentCActual, budget);
+		int16_t pwm = static_cast<int16_t>(constrain(Sensor[r].PWM, -255.0f, 255.0f));
+		int16_t percent = (pwm >= 0) ? (pwm * 100 + 127) / 255 : -((-pwm * 100 + 127) / 255);
+		VT_SendNumber(VT_ID_C_PWM_VAR, static_cast<uint32_t>(percent + 100), VT_SentCPWM, budget);
+		VT_SendNumber(VT_ID_C_PULSES_VAR, TC_CalPulseCount(r), VT_SentCPulses, budget);
+		VT_SendNumber(VT_ID_C_EXPECTED_VAR, VT_Hundredths(TC_CalExpected(r)), VT_SentCExpected, budget);
+		VT_SendNumber(VT_ID_C_MEASURED_VAR, VT_Hundredths(TC_CalMeasuredP[r]), VT_SentCMeasured, budget);
+		VT_SendNumber(VT_ID_C_CAL_VAR, VT_Hundredths(Sensor[r].MeterCal), VT_SentCCal, budget);
+		VT_SendNumber(VT_ID_C_NEWCAL_VAR, VT_Hundredths(TC_CalNewCal(r)), VT_SentCNewCal, budget);
+
+		// Cal PWM, motor types only (RC): the live PWM while step 1 runs, else the stored one; 0-255
+		bool motor = !TC_IsValveType(r);
+		VT_SendShown(VT_ID_C_CALPWM_CONTAINER, motor, VT_SentCCalPWMShown, budget);
+		if (motor)
+		{
+			uint32_t calPwm = TCset.CalPWM[r];
+			if (TC_CalRunP[r] && !TC_CalStep2P[r]) calPwm = static_cast<uint32_t>(constrain(Sensor[r].PWM, 0.0f, 255.0f));
+			VT_SendNumber(VT_ID_C_CALPWM_VAR, calPwm, VT_SentCCalPWM, budget);
+		}
+	}
+}
+
+// a product's calibration step in 8 characters (the overview's Step column)
+const char* VT_CalStepShort(uint8_t r)
+{
+	const char* Result = TCset.CalLocked[r] ? "2: Catch" : "1: PWM";
+	if (TC_CalRunP[r]) Result = TC_CalStep2P[r] ? "Catch.." : "PWM..";
+	return Result;
+}
+
+// the calibration overview's rows (§ 20.6)
+void VT_ScanCalOverview(uint8_t& budget)
+{
+	VT_SendNumber(VT_ID_C_SPEED_VAR, VT_Tenths(TCset.CalSpeedKmh), VT_SentCSpeed, budget);
+	for (uint8_t r = 0; r < VT_ROWS; r++)
+	{
+		uint16_t base = VT_ID_O_ROW_BASE + 20 * r;
+		bool shown = (r < VT_ProductCount());
+		VT_SendShown(base + VT_O_CONTAINER, shown, VT_SentORowShown[r], budget);
+		if (shown)
+		{
+			VT_SendShown(base + VT_O_CAL_CONTAINER, TC_CalCanSelect(r), VT_SentOCalShown[r], budget);
+			VT_SendColour(base + VT_O_CAL_FILL, TC_CalSelected[r] ? VT_LIME : VT_SILVER, VT_SentOCalColour[r], budget);
+			VT_SendNumber(base + VT_O_ACTUAL_VAR, VT_Hundredths(TC_CalActualPerMin(r)), VT_SentOActual[r], budget);
+			VT_SendNumber(base + VT_O_PULSES_VAR, TC_CalPulseCount(r), VT_SentOPulses[r], budget);
+			VT_SendNumber(base + VT_O_EXPECTED_VAR, VT_Hundredths(TC_CalExpected(r)), VT_SentOExpected[r], budget);
+		}
+	}
+}
+
+// a product's amount unit (the ISO unit of its rate DDI)
+const char* VT_AmountUnit(uint8_t r)
+{
+	const char* Result = "L";
+	if (TCset.RateDDI[r] == 6) Result = "kg";
+	else if (TCset.RateDDI[r] == 11) Result = "seeds";
+	return Result;
+}
+
+const char* VT_PerMinUnit(uint8_t r)
+{
+	const char* Result = "L/min";
+	if (TCset.RateDDI[r] == 6) Result = "kg/min";
+	else if (TCset.RateDDI[r] == 11) Result = "seeds/min";
+	return Result;
+}
+
 // strings of every page (sent only when they change); numbers only for the page shown (budget)
 void VT_Scan()
 {
@@ -1046,8 +1390,36 @@ void VT_Scan()
 	description[16] = 0;
 	VT_Want(VT_SLOT_S_DESCRIPTION, description[0] ? description : "-");
 
+	// calibration page (§ 20)
+	if (TC_CalBin >= 0)
+	{
+		uint8_t c = TC_CalBin;
+		snprintf(text, sizeof(text), "Calibrate Product %u", c + 1);
+		VT_Want(VT_SLOT_C_TITLE, text);
+		VT_Want(VT_SLOT_C_TYPE, TC_ControlTypeName(Sensor[c].ControlType));	// set from RC for now (32509), later the product settings page
+		const char* step = TCset.CalLocked[c] ? "2: Catch test" : "1: Find PWM";
+		if (TC_CalRunP[c]) step = TC_CalStep2P[c] ? "2: Catch test, running" : "1: Find PWM, running";
+		VT_Want(VT_SLOT_C_STEP, step);
+		VT_Want(VT_SLOT_C_RATE_UNIT, VT_PerHaUnit(c));
+		VT_Want(VT_SLOT_C_TARGET_UNIT, VT_PerMinUnit(c));
+		VT_Want(VT_SLOT_C_ACTUAL_UNIT, VT_PerMinUnit(c));
+		VT_Want(VT_SLOT_C_EXPECTED_UNIT, VT_AmountUnit(c));
+		VT_Want(VT_SLOT_C_MEASURED_UNIT, VT_AmountUnit(c));
+	}
+	VT_Want(VT_SLOT_KEY_CAL_RUN, TC_CalRunning ? "Stop" : "Start");
+	for (uint8_t i = 0; i < VT_ProductCount(); i++) VT_Want(VT_SLOT_O_STEP_BASE + i, TC_CalCanSelect(i) ? VT_CalStepShort(i) : "Fan");
+	if (TC_CalEvent == TC_CAL_EVENT_LOCKED)
+	{
+		snprintf(text, sizeof(text), "P%u: step 1 done", TC_CalEventBin + 1);
+		VT_Message(text);
+	}
+	else if (TC_CalEvent == TC_CAL_EVENT_TIMEOUT) VT_Message("Stopped: 5 min limit");
+	TC_CalEvent = TC_CAL_EVENT_NONE;
+
 	VT_ScanKeys(budget);
-	if (VT_ActiveMask == VT_ID_MASK_PRODUCT) VT_ScanProduct(budget);
+	if (VT_ActiveMask == VT_ID_MASK_CALO) VT_ScanCalOverview(budget);
+	else if (VT_ActiveMask == VT_ID_MASK_CAL) VT_ScanCal(budget);
+	else if (VT_ActiveMask == VT_ID_MASK_PRODUCT) VT_ScanProduct(budget);
 	else if (VT_ActiveMask == VT_ID_MASK) VT_ScanRun(budget);
 }
 
@@ -1140,8 +1512,8 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			switch (key)
 			{
 			case VT_KEY_MASTER:
-				TC_SetMaster(!MasterOn);
-				if (MasterOn && !TC_ProcessDataReady()) VT_Message("Master on: no TC");
+				if (!TC_SetMaster(!MasterOn)) VT_Message("Calibrating");
+				else if (MasterOn && !TC_ProcessDataReady()) VT_Message("Master on: no TC");
 				else if (MasterOn && !TC_AogTcSeen()) VT_Message("Sections: on terminal");	// not AOG-TC: no PGN 234 to AOG
 				break;
 			case VT_KEY_SETUP:
@@ -1184,8 +1556,52 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				break;
 			case VT_KEY_BACK:
 				VT_StopHold();
-				VT_ShowMask(VT_ID_MASK);
+				if (VT_ActiveMask == VT_ID_MASK_CAL)
+				{
+					VT_ShowMask(VT_ID_MASK_CALO);	// product calibration page -> the overview (a run goes on)
+				}
+				else if (VT_ActiveMask == VT_ID_MASK_CALO)
+				{
+					TC_CalClose();					// the overview left: a run stops
+					VT_ShowMask(VT_ID_MASK_SETUP);
+				}
+				else
+				{
+					VT_ShowMask(VT_ID_MASK);
+				}
 				break;
+			case VT_KEY_CAL:
+			{
+				// Setup page: the calibration overview, the one way in (§ 20.6)
+				const char* error = TC_CalOpen();
+				if (error != nullptr) VT_Message(error);
+				else
+				{
+					VT_SentCMeasured = VT_UNSENT;	// selections and catches start empty
+					VT_ShowMask(VT_ID_MASK_CALO);
+				}
+				break;
+			}
+			case VT_KEY_CAL_RUN:
+				if (TC_CalRunning) TC_CalStop();
+				else
+				{
+					const char* error = TC_CalStart();
+					if (error != nullptr) VT_Message(error);
+				}
+				break;
+			case VT_KEY_CAL_LOCK:
+				// as RC's lock button: locking by hand skips step 1
+				if (!TC_CalToggleLock()) VT_Message("Running: stop first");
+				else if (TC_CalBin >= 0 && TCset.CalLocked[TC_CalBin]) VT_Message(TC_IsValveType(TC_CalBin) ? "Next run: catch test" : "Catch test: check Cal PWM");
+				else VT_Message("Next run: step 1");
+				break;
+			case VT_KEY_CAL_SAVE:
+			{
+				const char* error = TC_CalSave();
+				VT_Message(error != nullptr ? error : "Meter cal saved");
+				break;
+			}
 			}
 			VT_LastScan = millis() - VT_SCAN_MS;	// show the result at once
 		}
@@ -1211,18 +1627,62 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 		if (!TC_SetSectionSwitch(s, !TC_SectionSwitchOn(s))) VT_Message("No such section");
 		VT_LastScan = millis() - VT_SCAN_MS;	// the new colour at once
 	}
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_O_ROW_BASE && event.objectID < VT_ID_O_ROW_BASE + 20 * VT_ROWS)
+	{
+		// calibration overview (§ 20.6): a name opens the product calibration page, Cal selects the product
+		uint8_t r = static_cast<uint8_t>((event.objectID - VT_ID_O_ROW_BASE) / 20);
+		uint8_t offset = static_cast<uint8_t>((event.objectID - VT_ID_O_ROW_BASE) % 20);
+		if (r < VT_ProductCount())
+		{
+			if (offset == VT_O_NAME_BUTTON)
+			{
+				if (!TC_CalShow(r)) VT_Message("No calibration for a fan");
+				else
+				{
+					VT_SentCMeasured = VT_UNSENT;	// another product's values
+					VT_SentCCalPWM = VT_UNSENT;
+					VT_SentCCalPWMShown = VT_UNSENT;
+					VT_ShowMask(VT_ID_MASK_CAL);
+				}
+			}
+			else if (offset == VT_O_CAL_BUTTON)
+			{
+				const char* error = TC_CalSelect(r, !TC_CalSelected[r]);
+				if (error != nullptr) VT_Message(error);
+			}
+		}
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
 }
 
 // the operator rate entered on the product page (tenths per ha); the VT keeps it in range. Terminals differ
 // in the ID they send: the input object's (ISO 11783-6) or its number variable's (AgIsoVirtualTerminal).
 void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent& event)
 {
-	if (event.objectID == VT_ID_P_OPRATE || event.objectID == VT_ID_P_OPRATE_VAR)
+	if (event.objectID == VT_ID_P_OPRATE || event.objectID == VT_ID_C_RATE || event.objectID == VT_ID_P_OPRATE_VAR)
 	{
-		TC_SetOperatorRate(VT_Selected, event.value * 0.1f);
+		// the product page's or the calibration page's base rate (same variable)
+		uint8_t r = (VT_ActiveMask == VT_ID_MASK_CAL && TC_CalBin >= 0) ? TC_CalBin : VT_Selected;
+		TC_SetOperatorRate(r, event.value * 0.1f);
 		VT_SentPOpRate = VT_UNSENT;		// shows the value kept (the old one if refused)
-		VT_LastScan = millis() - VT_SCAN_MS;
 	}
+	else if (event.objectID == VT_ID_C_SPEED || event.objectID == VT_ID_C_SPEED_VAR)
+	{
+		if (!TC_CalSetSpeed(event.value * 0.1f)) VT_Message(TC_CalRunning ? "Running: stop first" : "Speed out of range");
+		VT_SentCSpeed = VT_UNSENT;
+	}
+	else if (event.objectID == VT_ID_C_CALPWM || event.objectID == VT_ID_C_CALPWM_VAR)
+	{
+		// as RC's tbPWM: only while locked and stopped
+		if (!TC_CalSetPWM(static_cast<int32_t>(event.value))) VT_Message(TC_CalRunning ? "Stop first" : "Lock first");
+		VT_SentCCalPWM = VT_UNSENT;		// shows the value kept
+	}
+	else if (event.objectID == VT_ID_C_MEASURED || event.objectID == VT_ID_C_MEASURED_VAR)
+	{
+		if (TC_CalBin < 0 || !TC_CalSetMeasured(TC_CalBin, event.value * 0.01f)) VT_Message("Amount out of range");
+		VT_SentCMeasured = VT_UNSENT;
+	}
+	VT_LastScan = millis() - VT_SCAN_MS;
 }
 
 // the first string that changed, at most one every VT_STRING_GAP_MS (one transport session at a time)
@@ -1319,6 +1779,11 @@ void VT_Update()
 		VT_LastScan = millis() - VT_SCAN_MS;	// scan at once
 	}
 	if (!connected) VT_StopHold();
+	if (!connected && VT_WasConnected && TC_CalActive)
+	{
+		TC_CalClose();		// the VT lost: a calibration run stops (the VT is its dead-man, § 20 C7)
+		Serial.println(F("VT: lost, calibration closed"));
+	}
 	VT_WasConnected = connected;
 
 	if (connected)
