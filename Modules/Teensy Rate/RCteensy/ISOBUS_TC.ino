@@ -71,11 +71,34 @@ const uint16_t TC_OBJ_DPT_WIDTH_BASE = 3100;
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
 const int TCsettingsAddr = 1024;		// after the sensors (253 + 6 x 124 = 997); nothing after it
-const uint16_t TCsettingsID = 0x544A;	// change when TCsettings changes shape (0x5444: one rate; 0x5445: no meter cal;
+const uint16_t TCsettingsID = 0x544C;	// change when TCsettings changes shape (0x5444: one rate; 0x5445: no meter cal;
 										// 0x5446: no control type; 0x5447: 2 bins, no operator rate / VR / mode;
-										// 0x5448: with the control mode byte, removed in § 18; 0x5449: no calibration)
+										// 0x5448: with the control mode byte, removed in § 18; 0x5449: no calibration;
+										// 0x544A: no name / units / density / minimum, § 21; 0x544B: meter unit + rate type,
+										// replaced by RC's quantity unit + density on / off)
 const uint8_t TCnoControlType = 255;	// TCsettings.ControlType not set by RC yet
 const float TC_MaxOperatorRate = 1.0e7f;	// per ha (seeds per ha reach millions)
+
+// product settings on the VT (§ 21): RC's quantity units (clsProduct.UnitTable order, no Other) with their
+// ISO rate DDI (1 volume, 6 mass, 11 count per area) and litres, kg or seeds in one unit; the minimum flow mode
+const uint8_t TC_NameLength = 12;
+const uint8_t TC_QTY_IMP_GAL = 0;
+const uint8_t TC_QTY_US_GAL = 1;
+const uint8_t TC_QTY_LITRE = 2;
+const uint8_t TC_QTY_LB = 3;
+const uint8_t TC_QTY_KG = 4;
+const uint8_t TC_QTY_TONNE = 5;
+const uint8_t TC_QTY_SEED = 6;
+const uint8_t TC_QTY_KSEED = 7;				// 1000 seeds
+const uint8_t TC_QTY_COUNT = 8;
+const uint16_t TC_QtyDDI[TC_QTY_COUNT] = { 1, 1, 1, 6, 6, 6, 11, 11 };
+const float TC_QtyFactor[TC_QTY_COUNT] = { 4.54609f, 3.785411784f, 1.0f, 0.45359237f, 1.0f, 1000.0f, 1.0f, 1000.0f };
+const uint8_t TC_MIN_OFF = 0;
+const uint8_t TC_MIN_FIXED = 1;				// MinValue = UPM (RC's unit), scaled by active / full width
+const uint8_t TC_MIN_SPEED = 2;				// MinValue = km/h: the flow at that speed and the active width
+const uint8_t TC_MIN_MODES = 3;
+const float TC_MaxMinValue = 100000.0f;
+const float TC_MaxDensity = 10000.0f;		// quantity units per meter unit
 
 // Prescription control (DDI 158 / 287 / 288) and the default rate per bin (Group2_Step3_Prescription_State_Design.md,
 // Group3_Step2_Rate_Source_Design.md § 3). 0: build without them (Group 2 step 3 test 10, legacy implement: the TC's rate
@@ -121,6 +144,15 @@ struct TCsettings
 	uint8_t CalPWM[TCmaxRates] = { 0 };				// per sensor, calibration step 1's PWM (motor), 0 for a valve (§ 20)
 	uint8_t CalLocked[TCmaxRates] = { 0 };			// per sensor, 1 = step 1 done: a run is the catch test (step 2)
 	float CalSpeedKmh = 8.0f;						// calibration test speed (step 1's target), km/h
+	// product settings set on the VT (Group3_Step2 design § 21; the VT build ignores RC's 32509 / 32502)
+	char Name[TCmaxRates][TC_NameLength + 1] = {};	// empty = "Product N"
+	uint8_t QuantityUnit[TCmaxRates] = { TC_QTY_LITRE, TC_QTY_LITRE, TC_QTY_LITRE,
+		TC_QTY_LITRE, TC_QTY_LITRE, TC_QTY_LITRE };	// RC's quantity unit: the rate type and, density off, what the meter counts
+	uint8_t DensityOn[TCmaxRates] = { 0 };			// RC's density: the meter counts another unit, Density quantity units each
+	float Density[TCmaxRates] = { 0.0f };			// quantity units per meter unit; 0 = not set
+	uint8_t MinMode[TCmaxRates] = { TC_MIN_SPEED, TC_MIN_SPEED, TC_MIN_SPEED,
+		TC_MIN_SPEED, TC_MIN_SPEED, TC_MIN_SPEED };	// minimum flow: off, fixed UPM or by speed (RC's default for a new product)
+	float MinValue[TCmaxRates] = { 0.0f };			// UPM (fixed) or km/h (by speed); 0 = no minimum
 };
 
 TCsettings TCset;
@@ -228,6 +260,17 @@ void TC_LoadSettings()
 		if (!(TCset.OperatorRate[r] >= 0.0f && TCset.OperatorRate[r] <= TC_MaxOperatorRate)) TCset.OperatorRate[r] = 0.0f;
 		if (TCset.VrOff[r] > 1) TCset.VrOff[r] = 0;
 		if (TCset.CalLocked[r] > 1) TCset.CalLocked[r] = 0;
+		TCset.Name[r][TC_NameLength] = 0;
+		if (TCset.QuantityUnit[r] >= TC_QTY_COUNT) TCset.QuantityUnit[r] = TC_QTY_LITRE;
+		if (TCset.DensityOn[r] > 1) TCset.DensityOn[r] = 0;
+		if (!(TCset.Density[r] > 0.0f && TCset.Density[r] <= TC_MaxDensity)) TCset.Density[r] = 0.0f;	// also NaN
+		if (TCset.MinMode[r] >= TC_MIN_MODES) TCset.MinMode[r] = TC_MIN_SPEED;
+		if (!(TCset.MinValue[r] >= 0.0f && TCset.MinValue[r] <= TC_MaxMinValue)) TCset.MinValue[r] = 0.0f;
+#if ISOBUS_VT
+		TCset.RateDDI[r] = TC_QtyDDI[TCset.QuantityUnit[r]];	// the VT build works them out from the VT's settings (§ 21 P3)
+		if (!TC_QtyIsMass(TCset.QuantityUnit[r])) TCset.DensityOn[r] = 0;	// density: mass units only (§ 21.10)
+		TCset.UnitsPerISO[r] = TC_UnitsPerISO(r);
+#endif
 		TC_TargetRate[r] = 0.0f;
 		TC_UnitsWarned[r] = false;
 		TC_Rx[r] = 0;
@@ -436,6 +479,294 @@ void TC_SaveSettings()
 	TCset.Identifier = TCsettingsID;
 	EEPROM.put(TCsettingsAddr, TCset);
 }
+
+#if ISOBUS_VT
+// ---- product settings set on the VT (Group3_Step2 design § 21) ----
+// RC isn't used to run a VT board: it is opened for board setup and firmware update only, so its product
+// settings (32509 units / type / meter cal, 32502 PID, CAN 0xFF0A meter cal) are ignored (P1) and the VT
+// sets them. Type and units can't change while master is on or a calibration runs (P4).
+
+// one serial line per kind the first time RC sends it (Receive.ino, CANBus.ino)
+void TC_RCSettingsIgnored(uint8_t Kind)
+{
+	static bool Told[3] = { false, false, false };
+	if (Kind < 3 && !Told[Kind])
+	{
+		Told[Kind] = true;
+		Serial.print(F("TC: RC product settings ignored ("));
+		Serial.print((Kind == 0) ? F("units / type / meter cal") : ((Kind == 1) ? F("PID") : F("meter cal, CAN 0xFF0A")));
+		Serial.println(F("): set them on the VT"));
+	}
+}
+
+void TC_RCUnitsIgnored() { TC_RCSettingsIgnored(0); }	// 32509, CAN 0xFF1D / 0xFF1E
+void TC_RCPidIgnored() { TC_RCSettingsIgnored(1); }		// 32502, CAN 0xFF05 / 0xFF06 / 0xFF0B
+void TC_RCCalIgnored() { TC_RCSettingsIgnored(2); }		// CAN 0xFF0A
+
+// metered units per litre, kg or seed of the quantity's ISO type, as RC's TCunitsPerISO(): 1 / (quantity factor
+// x density when on). With density on the meter counts its own unit, Density quantity units each (RC divides the
+// target by it, clsProduct.cs). 0 = density on but not set: the rate isn't applied.
+float TC_UnitsPerISO(uint8_t r)
+{
+	float Result = 0.0f;
+	float perMetered = TC_QtyFactor[TCset.QuantityUnit[r]];	// litres, kg or seeds in one quantity unit
+	if (TCset.DensityOn[r]) perMetered *= TCset.Density[r];
+	if (perMetered > 0.0f) Result = 1.0f / perMetered;
+	return Result;
+}
+
+const char* TC_SettingsLockError()
+{
+	const char* Result = nullptr;
+	if (TC_CalRunning) Result = "Stop calibration first";
+	else if (MasterOn) Result = "Master off first";
+	return Result;
+}
+
+void TC_ApplyUnits(uint8_t r, bool NewType)
+{
+	TCset.UnitsPerISO[r] = TC_UnitsPerISO(r);
+	if (NewType) TC_TargetRate[r] = 0.0f;	// a rate in the old type's unit no longer applies
+	TC_UnitsWarned[r] = false;
+
+	Serial.print(F("TC: units product "));
+	Serial.print(r + 1);
+	Serial.print(F(", DDI "));
+	Serial.print(TCset.RateDDI[r]);
+	Serial.print(F(", quantity "));
+	Serial.print(TCset.QuantityUnit[r]);
+	Serial.print(TCset.DensityOn[r] ? F(", density ") : F(", density off "));
+	Serial.print(TCset.Density[r], 3);
+	Serial.print(F(", "));
+	Serial.print(TCset.UnitsPerISO[r], 6);
+	Serial.println(F(" per litre, kg or seed"));
+
+	if (NewType)
+	{
+		TC_GeometryChanged();	// saves, and uploads the DDOP with the new rate DDIs
+	}
+	else
+	{
+		TC_SaveSettings();
+	}
+}
+
+// Lbs, kg, Tonnes: the only units density is for (§ 21.10). With gallons or litres the meter is already
+// volumetric, and seeds are counted by a seed sensor.
+bool TC_QtyIsMass(uint8_t Unit)
+{
+	return Unit < TC_QTY_COUNT && TC_QtyDDI[Unit] == 6;
+}
+
+// RC's quantity unit; its ISO type is the rate type (a change of type re-uploads the DDOP). A unit that isn't
+// mass turns density off.
+const char* TC_SetQuantityUnit(uint8_t r, uint8_t Unit)
+{
+	const char* Result = TC_SettingsLockError();
+	if (Result == nullptr && r < TCmaxRates && Unit < TC_QTY_COUNT && Unit != TCset.QuantityUnit[r])
+	{
+		TCset.QuantityUnit[r] = Unit;
+		if (!TC_QtyIsMass(Unit)) TCset.DensityOn[r] = 0;
+		uint16_t DDI = TC_QtyDDI[Unit];
+		bool NewType = (DDI != TCset.RateDDI[r]);
+		TCset.RateDDI[r] = DDI;
+		TC_ApplyUnits(r, NewType);
+	}
+	return Result;
+}
+
+const char* TC_SetDensityOn(uint8_t r, bool On)
+{
+	const char* Result = TC_SettingsLockError();
+	if (Result == nullptr && On && r < TCmaxRates && !TC_QtyIsMass(TCset.QuantityUnit[r])) Result = "Density: mass units only";
+	if (Result == nullptr && r < TCmaxRates && On != (TCset.DensityOn[r] == 1))
+	{
+		TCset.DensityOn[r] = On ? 1 : 0;
+		TC_ApplyUnits(r, false);
+	}
+	return Result;
+}
+
+const char* TC_SetDensity(uint8_t r, float Density)
+{
+	const char* Result = TC_SettingsLockError();
+	if (Result == nullptr && !(Density > 0.0f && Density <= TC_MaxDensity)) Result = "Density out of range";
+	if (Result == nullptr && r < TCmaxRates && Density != TCset.Density[r])
+	{
+		TCset.Density[r] = Density;
+		TC_ApplyUnits(r, false);
+	}
+	return Result;
+}
+
+// RC's control types 0-5; a fan is always auto
+const char* TC_SetProductType(uint8_t r, uint8_t Type)
+{
+	const char* Result = TC_SettingsLockError();
+	if (Result == nullptr && r < TC_RateCount() && Type <= TimedCombo_ct)
+	{
+		TC_SetControlType(r, Type);
+		if (Type == Fan_ct) AutoOn[r] = true;
+	}
+	return Result;
+}
+
+// printable characters only, trailing spaces dropped (the VT pads to the input's length)
+void TC_SetName(uint8_t r, const char* Text)
+{
+	if (r < TCmaxRates)
+	{
+		char name[TC_NameLength + 1];
+		uint8_t n = 0;
+		for (uint8_t i = 0; Text[i] != 0 && n < TC_NameLength; i++)
+		{
+			if (Text[i] >= 0x20 && Text[i] <= 0x7E) name[n++] = Text[i];
+		}
+		while (n > 0 && name[n - 1] == ' ') n--;
+		name[n] = 0;
+		if (strcmp(name, TCset.Name[r]) != 0)
+		{
+			strcpy(TCset.Name[r], name);
+			TC_SaveSettings();
+			Serial.print(F("TC: name product "));
+			Serial.print(r + 1);
+			Serial.print(F(": "));
+			Serial.println(name);
+		}
+	}
+}
+
+void TC_SetMinMode(uint8_t r, uint8_t Mode)
+{
+	if (r < TCmaxRates && Mode < TC_MIN_MODES && Mode != TCset.MinMode[r])
+	{
+		TCset.MinMode[r] = Mode;
+		TC_SaveSettings();
+	}
+}
+
+bool TC_SetMinValue(uint8_t r, float Value)
+{
+	bool Result = false;
+	if (r < TCmaxRates && Value >= 0.0f && Value <= TC_MaxMinValue)
+	{
+		Result = true;
+		if (Value != TCset.MinValue[r])
+		{
+			TCset.MinValue[r] = Value;
+			TC_SaveSettings();
+		}
+	}
+	return Result;
+}
+
+// the floor under the target, ported from RC (clsProduct.MinUPMinUse, PGN32500.cs): by speed = the flow at the
+// minimum speed on the active width; fixed = the UPM scaled by active / full width. Not for a fan. Called only
+// with master on, a section on (active width) and a rate.
+float TC_MinUPM(uint8_t r, float Rate, float ActiveWidthM)
+{
+	float Result = 0.0f;
+	if (Sensor[r].ControlType != Fan_ct && TCset.MinValue[r] > 0.0f)
+	{
+		if (TCset.MinMode[r] == TC_MIN_SPEED)
+		{
+			Result = (Rate * TCset.UnitsPerISO[r] * ActiveWidthM * TCset.MinValue[r]) / 600.0f;
+		}
+		else if (TCset.MinMode[r] == TC_MIN_FIXED)
+		{
+			float full = TC_FullWidthM();
+			if (full > 0.01f) Result = TCset.MinValue[r] * ActiveWidthM / full;
+		}
+	}
+	return Result;
+}
+
+// PID settings on the VT (§ 21 P6), in RC's 32502 units, decoded as Receive.ino 32502 does
+const uint8_t TC_PID_KP = 0;			// 0-100
+const uint8_t TC_PID_KI = 1;			// 0-100
+const uint8_t TC_PID_MINPWM = 2;		// %
+const uint8_t TC_PID_MAXPWM = 3;		// %
+const uint8_t TC_PID_DEADBAND = 4;		// % x 10
+const uint8_t TC_PID_MAXINT = 5;		// x 10
+const uint8_t TC_PID_TMINSTART = 6;		// x 100, timed combo
+const uint8_t TC_PID_TADJUST = 7;		// ms, timed combo
+const uint8_t TC_PID_TPAUSE = 8;		// ms, timed combo
+const uint8_t TC_PID_BRAKE = 9;			// %
+const uint8_t TC_PID_SLOW = 10;			// %
+const uint8_t TC_PID_SLEW = 11;
+const uint8_t TC_PID_TIME = 12;			// ms
+const uint8_t TC_PID_MINHZ = 13;		// Hz x 10
+const uint8_t TC_PID_MAXHZ = 14;		// Hz
+const uint8_t TC_PID_WINDOW = 15;		// ms (stored in centiseconds)
+const uint8_t TC_PID_COUNT = 16;
+const uint32_t TC_PidMin[TC_PID_COUNT] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 50 };
+const uint32_t TC_PidMax[TC_PID_COUNT] = { 100, 100, 100, 100, 255, 255, 255, 65535, 65535, 100, 100, 255, 255, 255, 65535, 2000 };
+
+uint32_t TC_PidGet(uint8_t r, uint8_t Field)
+{
+	uint32_t Result = 0;
+	SensorConfig& s = Sensor[r];
+	switch (Field)
+	{
+	case TC_PID_KP: Result = lroundf(s.Kp * 100.0f); break;
+	case TC_PID_KI: Result = lroundf(s.Ki * 100.0f); break;
+	case TC_PID_MINPWM: Result = (s.MinPWM * 100 + 127) / 255; break;
+	case TC_PID_MAXPWM: Result = (s.MaxPWM * 100 + 127) / 255; break;
+	case TC_PID_DEADBAND: Result = lroundf(s.Deadband * 1000.0f); break;
+	case TC_PID_MAXINT: Result = lroundf(s.MaxIntegral * 10.0f); break;
+	case TC_PID_TMINSTART: Result = lroundf(s.TimedMinStart * 100.0f); break;
+	case TC_PID_TADJUST: Result = s.TimedAdjust; break;
+	case TC_PID_TPAUSE: Result = s.TimedPause; break;
+	case TC_PID_BRAKE: Result = s.BrakePoint; break;
+	case TC_PID_SLOW: Result = s.PIDslowAdjust; break;
+	case TC_PID_SLEW: Result = s.SlewRate; break;
+	case TC_PID_TIME: Result = s.PIDtime; break;
+	case TC_PID_MINHZ: Result = (s.PulseMax > 0) ? 10000000UL / s.PulseMax : 0; break;	// the board keeps periods, so
+	case TC_PID_MAXHZ: Result = (s.PulseMin > 0) ? 1000000UL / s.PulseMin : 0; break;	// a Hz can read back slightly off
+	case TC_PID_WINDOW: Result = s.SampleWindow * 10UL; break;
+	}
+	return Result;
+}
+
+const char* TC_PidSet(uint8_t r, uint8_t Field, uint32_t Value)
+{
+	const char* Result = nullptr;
+	if (r >= TC_RateCount() || Field >= TC_PID_COUNT || Value < TC_PidMin[Field] || Value > TC_PidMax[Field]) Result = "Out of range";
+	else if (Field == TC_PID_MINPWM && Value > TC_PidGet(r, TC_PID_MAXPWM)) Result = "Min PWM above Max";
+	else if (Field == TC_PID_MAXPWM && Value < TC_PidGet(r, TC_PID_MINPWM)) Result = "Max PWM below Min";
+	else
+	{
+		SensorConfig& s = Sensor[r];
+		switch (Field)
+		{
+		case TC_PID_KP: s.Kp = Value / 100.0f; break;
+		case TC_PID_KI: s.Ki = Value / 100.0f; break;
+		case TC_PID_MINPWM: s.MinPWM = (255.0 * Value / 100.0); break;
+		case TC_PID_MAXPWM: s.MaxPWM = (255.0 * Value / 100.0); break;
+		case TC_PID_DEADBAND: s.Deadband = Value / 1000.0f; break;
+		case TC_PID_MAXINT: s.MaxIntegral = Value / 10.0f; break;
+		case TC_PID_TMINSTART: s.TimedMinStart = Value / 100.0f; break;
+		case TC_PID_TADJUST: s.TimedAdjust = Value; break;
+		case TC_PID_TPAUSE: s.TimedPause = Value; break;
+		case TC_PID_BRAKE: s.BrakePoint = Value; break;
+		case TC_PID_SLOW: s.PIDslowAdjust = Value; break;
+		case TC_PID_SLEW: s.SlewRate = Value; break;
+		case TC_PID_TIME: s.PIDtime = Value; break;
+		case TC_PID_MINHZ: s.PulseMax = 10000000UL / Value; break;
+		case TC_PID_MAXHZ: s.PulseMin = 1000000UL / Value; break;
+		case TC_PID_WINDOW: s.SampleWindow = constrain(Value / 10, 5UL, 200UL); break;
+		}
+		SaveData();
+		Serial.print(F("TC: PID product "));
+		Serial.print(r + 1);
+		Serial.print(F(", field "));
+		Serial.print(Field);
+		Serial.print(F(" = "));
+		Serial.println(Value);
+	}
+	return Result;
+}
+#endif
 
 // DDOP active for 3 s before the module reports process data (gives the TC time after the
 // upload); value commands from the TC don't wait for this
@@ -899,7 +1230,8 @@ float TC_ActiveWidthM()
 }
 
 // metered units per minute: the bin's rate (litres, kg or seeds per ha) x metered units per ISO unit
-// x ha per minute; 0 until RC has sent the units
+// x ha per minute; 0 until the units are set. The VT build adds the minimum flow (§ 21 P5): with master on, a
+// section on, moving and a rate, the target is never below it (RC's floor in 32500 needs ProductOn: ha/min > 0).
 float TC_TargetUPM(uint8_t r)
 {
 	float Result = 0.0f;
@@ -909,6 +1241,10 @@ float TC_TargetUPM(uint8_t r)
 	if (MasterOn && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
 	{
 		Result = (Rate * TCset.UnitsPerISO[r] * speedKmh * widthM) / 600.0f;
+#if ISOBUS_VT
+		float Floor = TC_MinUPM(r, Rate, widthM);
+		if (Result < Floor) Result = Floor;
+#endif
 	}
 	return Result;
 }
@@ -1823,6 +2159,33 @@ void TC_PrintStatus()
 		Serial.print(F(" UPM, actual "));
 		Serial.print(Sensor[r].UPM, 3);
 		Serial.println((TCset.UnitsPerISO[r] > 0.0f) ? F("") : F(", units not set"));
+#if ISOBUS_VT
+		// the VT's product settings (§ 21)
+		Serial.print(F("    \""));
+		Serial.print(TCset.Name[r]);
+		Serial.print(F("\", "));
+		Serial.print(TC_ControlTypeName(Sensor[r].ControlType));
+		Serial.print(F(", quantity "));
+		Serial.print(TCset.QuantityUnit[r]);
+		Serial.print(TCset.DensityOn[r] ? F(", density ") : F(", density off "));
+		Serial.print(TCset.Density[r], 3);
+		Serial.print(F(", "));
+		Serial.print(TCset.UnitsPerISO[r], 6);
+		Serial.print(F(" per L/kg/seed, min "));
+		Serial.print((TCset.MinMode[r] == TC_MIN_FIXED) ? F("fixed ") : ((TCset.MinMode[r] == TC_MIN_SPEED) ? F("by speed ") : F("off ")));
+		Serial.print(TCset.MinValue[r], 1);
+		Serial.print(F(" (now "));
+		Serial.print(TC_MinUPM(r, TC_EffectiveRate(r), TC_ActiveWidthM()), 3);
+		Serial.print(F(" UPM), Kp "));
+		Serial.print(TC_PidGet(r, TC_PID_KP));
+		Serial.print(F(", Ki "));
+		Serial.print(TC_PidGet(r, TC_PID_KI));
+		Serial.print(F(", PWM "));
+		Serial.print(TC_PidGet(r, TC_PID_MINPWM));
+		Serial.print(F("-"));
+		Serial.print(TC_PidGet(r, TC_PID_MAXPWM));
+		Serial.println(F(" %"));
+#endif
 	}
 }
 

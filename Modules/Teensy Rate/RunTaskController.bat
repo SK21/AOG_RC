@@ -4,7 +4,7 @@ rem output in this window and a log file. Double-click to run; Ctrl+C stops it.
 rem The PCAN channel can be shared: the RC app can stay connected on the same adapter.
 rem   RunTaskController.bat [path to AOG-TaskController.exe]
 rem Default exe: F:\Documents\GitHub\AOG-TaskController\build-pcan\AOG-TaskController.exe
-rem Logs: %APPDATA%\AOG-TaskController\logs (opened when it stops).
+rem Logs: %APPDATA%\AOG-TaskController\logs (the path is shown when it stops; the folder isn't opened).
 setlocal
 
 set "EXE=F:\Documents\GitHub\AOG-TaskController\build-pcan\AOG-TaskController.exe"
@@ -33,7 +33,7 @@ popd
 
 echo.
 echo AOG-TaskController stopped.
-if exist "%APPDATA%\AOG-TaskController\logs\" explorer "%APPDATA%\AOG-TaskController\logs"
+if exist "%APPDATA%\AOG-TaskController\logs\" echo Log files: %APPDATA%\AOG-TaskController\logs
 
 :done
 echo.

@@ -10,8 +10,11 @@
 //   (the VT's own border): touch it, or on a VT without touch move the VT's focus to it and press
 //   Enter, to open that product's page. Each section is a button: touch switches it off / on.
 // - Product page (selected product): values, Rx state, base rate input, auto / manual and the PWM;
-//   keys Rx, Auto (coloured for the product), +, -, Back.
-// - Setup: firmware, module, description; key Back.
+//   keys Rx, Auto (coloured for the product), +, -, Setup, Back.
+// - Product settings (§ 21, the product page's Setup key): name, type, quantity unit, density and minimum
+//   flow as RC's; keys PID, PID 2, Back (to the product page). PID and PID 2: Back (to the settings).
+//   RC's 32509 / 32502 are ignored in this build.
+// - Setup: firmware, module, description; keys Cal (calibration, § 20), Back.
 // The keys call ISOBUS_TC.ino (TC_SetMaster, TC_SetVrOff, TC_SetAuto, TC_ToggleAutoAll,
 // TC_SetAutoSections, TC_SetSectionSwitch, TC_SetManualPWM, TC_SetOperatorRate); a refused key shows
 // a footer message for 3 s.
@@ -41,7 +44,9 @@ const uint8_t VT_TYPE_CONTAINER = 3;
 const uint8_t VT_TYPE_SOFT_KEY_MASK = 4;
 const uint8_t VT_TYPE_KEY = 5;
 const uint8_t VT_TYPE_BUTTON = 6;
+const uint8_t VT_TYPE_INPUT_STRING = 8;
 const uint8_t VT_TYPE_INPUT_NUMBER = 9;
+const uint8_t VT_TYPE_INPUT_LIST = 10;
 const uint8_t VT_TYPE_OUTPUT_STRING = 11;
 const uint8_t VT_TYPE_OUTPUT_NUMBER = 12;
 const uint8_t VT_TYPE_OUTPUT_RECTANGLE = 14;
@@ -58,6 +63,8 @@ const uint8_t VT_GREY = 8;			// section off
 const uint8_t VT_LIME = 10;			// section on
 const uint8_t VT_RED = 12;			// section switched off by the operator; Master off; Rx on without a map rate
 const uint8_t VT_YELLOW = 14;		// key: mixed (some products one way, some the other)
+const uint8_t VT_INPUT_FILL = 230;	// inputs: light yellow #FFFFCC (colour cube 16 + 36 r + 6 g + b), in a 2 px black
+									// frame; read-only values are white without one (§ 21.12)
 const uint8_t VT_FONT_8X12 = 2;
 const uint8_t VT_FONT_12X16 = 3;
 const uint8_t VT_FONT_16X24 = 5;
@@ -72,7 +79,21 @@ const uint16_t VT_ID_DESIGNATOR = 1;		// "RC <module ID>" in the VT's working se
 const uint16_t VT_ID_FONT_NORMAL = 100;		// 12 x 16
 const uint16_t VT_ID_FONT_LARGE = 101;		// 16 x 24
 const uint16_t VT_ID_FONT_SMALL = 102;		// 8 x 12
+const uint16_t VT_ID_FONT_DENSITY = 103;	// 12 x 16, the "Density" label: grey when disabled (§ 21.10)
+const uint16_t VT_ID_FONT_DENSITY_VALUE = 104;	// 12 x 16, the "Density value" label
 const uint16_t VT_ID_LINE_BLACK = 110;
+const uint16_t VT_ID_LINE_INPUT = 111;		// input frames: black, 2 px
+const uint16_t VT_ID_FILL_INPUT = 112;
+// input frames (§ 21.12): a rectangle 2 px larger on each side, placed at the input's x - 2, y - 2 just before it;
+// shared by every input of that size
+const uint16_t VT_ID_FRAME_24 = 120;		// number inputs 110 x 24
+const uint16_t VT_ID_FRAME_28 = 121;		// number inputs 110 x 28
+const uint16_t VT_ID_FRAME_NAME = 122;		// the name input 160 x 28
+const uint16_t VT_ID_FRAME_LIST = 123;		// input lists 200 x 28
+const int16_t VT_FRAME = 2;
+// button outlines (§ 21.13): 1 px black, no fill, the button's size
+const uint16_t VT_ID_BFRAME_NAME = 124;		// product name buttons 118 x 36
+const uint16_t VT_ID_BFRAME_CAL = 125;		// calibration overview Cal select 36 x 36
 const uint16_t VT_ID_MASK = 1000;			// run screen
 const uint16_t VT_ID_MASK_PRODUCT = 1001;
 const uint16_t VT_ID_MASK_SETUP = 1002;
@@ -203,6 +224,51 @@ const uint8_t VT_O_EXPECTED_VAR = 13;
 const uint8_t VT_KEYCODE_O_NAME_BASE = 60;		// key codes: 60 + r name, 70 + r Cal
 const uint8_t VT_KEYCODE_O_CAL_BASE = 70;
 
+// product settings (§ 21): product page Setup -> its settings -> PID or PID 2 (each Back to the settings)
+const uint16_t VT_ID_MASK_PSET = 1006;
+const uint16_t VT_ID_MASK_PID = 1007;
+const uint16_t VT_ID_MASK_PIDA = 1008;			// "PID 2"
+const uint16_t VT_ID_SKM_PSET = 1106;
+const uint16_t VT_ID_SKM_PID = 1107;			// Back only, both PID pages
+// product settings page: label k at 3410 + k
+const uint16_t VT_ID_SET_TITLE = 3400;
+const uint16_t VT_ID_SET_LABEL_BASE = 3410;
+const uint8_t VT_SET_LINES = 7;					// Name, Type, Quantity, Density (off / on), Density value, Minimum, Min value (as RC)
+const uint8_t VT_SET_LINE_DENSITY = 4;			// its label is in the density container
+const uint8_t VT_SET_LINE_MINVALUE = 6;			// in the min value container
+const uint16_t VT_ID_SET_NAME = 3420;			// input string
+const uint16_t VT_ID_SET_TYPE = 3421;			// input lists and their variables
+const uint16_t VT_ID_SET_TYPE_VAR = 3422;
+const uint16_t VT_ID_SET_QTY = 3423;			// RC's quantity unit
+const uint16_t VT_ID_SET_QTY_VAR = 3424;
+const uint16_t VT_ID_SET_DENSITYON = 3425;		// RC's density check box: Off / On
+const uint16_t VT_ID_SET_DENSITYON_VAR = 3426;
+const uint16_t VT_ID_SET_DENSITY_CONTAINER = 3427;	// always shown; the input is disabled unless density applies
+const uint16_t VT_ID_SET_DENSITY = 3428;		// input number, thousandths of quantity units per meter unit
+const uint16_t VT_ID_SET_DENSITY_VAR = 3429;
+const uint16_t VT_ID_SET_DENSITY_UNIT = 3430;
+const uint16_t VT_ID_SET_MINMODE = 3431;
+const uint16_t VT_ID_SET_MINMODE_VAR = 3432;
+const uint16_t VT_ID_SET_MINVALUE_CONTAINER = 3433;	// hidden with the minimum off
+const uint16_t VT_ID_SET_MINVALUE = 3434;		// input number, tenths of UPM or km/h
+const uint16_t VT_ID_SET_MINVALUE_VAR = 3435;
+const uint16_t VT_ID_SET_MINVALUE_UNIT = 3436;
+const uint16_t VT_ID_SET_STATUS = 3437;			// "Units incomplete ..." when the factor can't be worked out
+const uint16_t VT_ID_SET_TYPE_ITEM_BASE = 3450;		// list items (output strings)
+const uint16_t VT_ID_SET_QTY_ITEM_BASE = 3460;		// 8 items
+const uint16_t VT_ID_SET_DENSITYON_ITEM_BASE = 3470;
+const uint16_t VT_ID_SET_MINMODE_ITEM_BASE = 3480;
+// PID pages: field f (ISOBUS_TC.ino TC_PID_*) label 3510 + f, input 3530 + f, variable 3550 + f, unit 3570 + f
+const uint16_t VT_ID_PID_TITLE = 3500;			// "PID: <name>"
+const uint16_t VT_ID_PID2_TITLE = 3501;			// "PID 2: <name>"
+const uint16_t VT_ID_PID_LABEL_BASE = 3510;
+const uint16_t VT_ID_PID_INPUT_BASE = 3530;
+const uint16_t VT_ID_PID_VAR_BASE = 3550;
+const uint16_t VT_ID_PID_UNIT_BASE = 3570;
+const uint16_t VT_ID_PID_TIMED_CONTAINER = 3590;	// fields 6-8, timed combo only
+const uint8_t VT_PID_FIELDS = 16;
+const uint8_t VT_PID_MAIN_LAST = 8;				// fields 0-8 on the PID page (6-8 in the container), 9-15 on the advanced page
+
 // keys (index k: object 1200 + k, label 1300 + k, key code k + 1). Fixed labels; the background colour
 // shows the state (§ 19), as RC's main screen buttons
 enum VT_Key : uint8_t
@@ -221,6 +287,9 @@ enum VT_Key : uint8_t
 	VT_KEY_CAL_RUN,		// calibration overview: "Start" / "Stop" for the selected products (lime while running)
 	VT_KEY_CAL_LOCK,	// calibration page: lock on / off, lime when locked (RC's lock button; locking skips step 1)
 	VT_KEY_CAL_SAVE,	// calibration page: save the new meter cal
+	VT_KEY_PSETUP,		// product page: the product's settings (§ 21)
+	VT_KEY_PID,			// product settings page: its PID page
+	VT_KEY_PID2,		// product settings page: its PID 2 page
 	VT_KEY_COUNT
 };
 
@@ -270,6 +339,22 @@ uint32_t VT_SentOCalColour[VT_ROWS];
 uint32_t VT_SentOActual[VT_ROWS];
 uint32_t VT_SentOPulses[VT_ROWS];
 uint32_t VT_SentOExpected[VT_ROWS];
+// product settings page (§ 21), the selected product's
+const uint8_t VT_SET_SENT_TYPE = 0;
+const uint8_t VT_SET_SENT_QTY = 1;
+const uint8_t VT_SET_SENT_DENSITYON = 2;
+const uint8_t VT_SET_SENT_DENSITY = 3;
+const uint8_t VT_SET_SENT_DENSITYON_ENABLED = 4;
+const uint8_t VT_SET_SENT_MINMODE = 5;
+const uint8_t VT_SET_SENT_MINVALUE = 6;
+const uint8_t VT_SET_SENT_MINVALUE_SHOWN = 7;
+const uint8_t VT_SET_SENT_DENSITY_ENABLED = 8;
+const uint8_t VT_SET_SENT_DENSITY_COLOUR = 9;
+const uint8_t VT_SET_SENT_DENSITY_VALUE_COLOUR = 10;
+const uint8_t VT_SET_SENT_COUNT = 11;
+uint32_t VT_SentSet[VT_SET_SENT_COUNT];
+uint32_t VT_SentPid[VT_PID_FIELDS];
+uint32_t VT_SentPidTimedShown;
 
 // pages and keys
 uint16_t VT_ActiveMask = VT_ID_MASK;
@@ -290,6 +375,7 @@ const uint32_t VT_MESSAGE_MS = 3000;
 isobus::EventCallbackHandle VT_KeyListener;
 isobus::EventCallbackHandle VT_NumberListener;
 isobus::EventCallbackHandle VT_ButtonListener;
+isobus::EventCallbackHandle VT_StringListener;
 
 // text: the scan sets Want, VT_SendOneString sends the first that differs from Sent
 const uint8_t VT_MAX_TEXT = 60;
@@ -330,7 +416,16 @@ enum VT_Slot : uint8_t
 	VT_SLOT_C_MEASURED_UNIT,
 	VT_SLOT_KEY_CAL_RUN,
 	VT_SLOT_O_STEP_BASE,						// + r
-	VT_SLOT_COUNT = VT_SLOT_O_STEP_BASE + VT_ROWS
+	VT_SLOT_ROW_NAME_BASE = VT_SLOT_O_STEP_BASE + VT_ROWS,	// + r: run page names (§ 21 V5)
+	VT_SLOT_O_NAME_BASE = VT_SLOT_ROW_NAME_BASE + VT_ROWS,	// + r: calibration overview names
+	VT_SLOT_SET_TITLE = VT_SLOT_O_NAME_BASE + VT_ROWS,
+	VT_SLOT_SET_NAME,							// the name input's value
+	VT_SLOT_SET_MINVALUE_UNIT,
+	VT_SLOT_SET_DENSITY_UNIT,
+	VT_SLOT_SET_STATUS,
+	VT_SLOT_PID_TITLE,
+	VT_SLOT_PID2_TITLE,
+	VT_SLOT_COUNT
 };
 
 VT_StringSlot VT_Str[VT_SLOT_COUNT];
@@ -432,18 +527,26 @@ public:
 		u16(0);
 	}
 
-	// button with one child, drawn with the VT's own border (the style every VT shows focus on)
-	void Button(uint16_t id, uint16_t width, uint16_t height, uint8_t keyCode, uint16_t child, int16_t x, int16_t y)
+	// button with one child and no VT border (§ 21.13): its outline is our own 1 px frame (a rectangle the button's
+	// size, drawn first), as the soft keys look; frame NULL_OBJECT_ID = none (the child draws its own)
+	void Button(uint16_t id, uint16_t width, uint16_t height, uint8_t keyCode, uint16_t child, int16_t x, int16_t y, uint16_t frame = isobus::NULL_OBJECT_ID)
 	{
+		bool framed = (frame != isobus::NULL_OBJECT_ID);
 		header(id, VT_TYPE_BUTTON);
 		u16(width);
 		u16(height);
 		u8(VT_SILVER);		// background
-		u8(VT_GREY);		// border colour: a light frame (black was too heavy on the bench VT)
+		u8(VT_GREY);		// border colour (not drawn: no border)
 		u8(keyCode);
-		u8(0x00);			// options: momentary, VT border, filled face
-		u8(1);				// children
+		u8(0x20);			// options: momentary, no border (bit 5: the face is the whole button), filled face
+		u8(framed ? 2 : 1);	// children
 		u8(0);				// macros
+		if (framed)
+		{
+			u16(frame);
+			u16(0);
+			u16(0);
+		}
 		u16(child);
 		u16(static_cast<uint16_t>(x));
 		u16(static_cast<uint16_t>(y));
@@ -455,7 +558,7 @@ public:
 		header(id, VT_TYPE_INPUT_NUMBER);
 		u16(width);
 		u16(height);
-		u8(VT_WHITE);		// background: shows it is an input
+		u8(VT_INPUT_FILL);	// background: shows it is an input
 		u16(font);
 		u8(0);				// options: opaque
 		u16(variable);
@@ -471,6 +574,38 @@ public:
 		u8(0);				// macros
 	}
 
+	// input string: the VT's own keyboard; Change String Value comes back for this object (§ 21)
+	void InputString(uint16_t id, uint16_t width, uint16_t height, uint16_t font, uint8_t length)
+	{
+		header(id, VT_TYPE_INPUT_STRING);
+		u16(width);
+		u16(height);
+		u8(VT_INPUT_FILL);	// background: shows it is an input
+		u16(font);
+		u16(isobus::NULL_OBJECT_ID);	// input attributes: any character
+		u8(0);				// options: opaque, no wrap
+		u16(isobus::NULL_OBJECT_ID);	// no string variable
+		u8(VT_LEFT_MIDDLE);
+		u8(length);
+		for (uint8_t i = 0; i < length; i++) u8(' ');
+		u8(1);				// enabled
+		u8(0);				// macros
+	}
+
+	// input list: the selected item's index comes back as Change Numeric Value (§ 21)
+	void InputList(uint16_t id, uint16_t width, uint16_t height, uint16_t variable, uint16_t firstItem, uint8_t count)
+	{
+		header(id, VT_TYPE_INPUT_LIST);
+		u16(width);
+		u16(height);
+		u16(variable);
+		u8(0);				// value (the variable's is used)
+		u8(count);
+		u8(0x01);			// options: enabled
+		u8(0);				// macros
+		for (uint8_t i = 0; i < count; i++) u16(firstItem + i);
+	}
+
 	void Container(uint16_t id, uint16_t width, uint16_t height, const VT_Child* list, uint8_t count)
 	{
 		header(id, VT_TYPE_CONTAINER);
@@ -482,14 +617,16 @@ public:
 		children(list, count);
 	}
 
-	void OutputString(uint16_t id, uint16_t width, uint16_t height, uint16_t font, uint8_t length, const char* text, uint8_t justification = VT_LEFT_MIDDLE)
+	// field = a value on a form page: an opaque white box, as AOG-TaskController's pages (labels stay transparent)
+	// fieldColour: an input list's items use the input colour
+	void OutputString(uint16_t id, uint16_t width, uint16_t height, uint16_t font, uint8_t length, const char* text, uint8_t justification = VT_LEFT_MIDDLE, bool field = false, uint8_t fieldColour = VT_WHITE)
 	{
 		header(id, VT_TYPE_OUTPUT_STRING);
 		u16(width);
 		u16(height);
-		u8(VT_SILVER);		// background (transparent below)
+		u8(field ? fieldColour : VT_SILVER);	// background (not drawn when transparent)
 		u16(font);
-		u8(VT_TRANSPARENT);
+		u8(field ? 0 : VT_TRANSPARENT);
 		u16(isobus::NULL_OBJECT_ID);	// no string variable
 		u8(justification);
 		u16(length);
@@ -499,14 +636,14 @@ public:
 	}
 
 	// default one decimal: the variable holds tenths. Shown = (variable + offset) x scale.
-	void OutputNumber(uint16_t id, uint16_t width, uint16_t height, uint16_t font, uint16_t variable, int32_t offset = 0, float scale = 0.1f, uint8_t decimals = 1)
+	void OutputNumber(uint16_t id, uint16_t width, uint16_t height, uint16_t font, uint16_t variable, int32_t offset = 0, float scale = 0.1f, uint8_t decimals = 1, bool field = false)
 	{
 		header(id, VT_TYPE_OUTPUT_NUMBER);
 		u16(width);
 		u16(height);
-		u8(VT_SILVER);
+		u8(field ? VT_WHITE : VT_SILVER);
 		u16(font);
-		u8(VT_TRANSPARENT);
+		u8(field ? 0 : VT_TRANSPARENT);
 		u16(variable);
 		u32(0);				// value (the variable's is used)
 		u32(static_cast<uint32_t>(offset));
@@ -582,6 +719,159 @@ uint32_t VT_CRC32(const std::vector<uint8_t>& data)
 	return ~crc;
 }
 
+// product settings (§ 21): a product's settings (from its product page's Setup key), PID and PID 2. The pages
+// show the selected product (VT_Selected); the scan fills in its values. Appends to VT_Pool (its own writer: a
+// free function can't take a VT_Writer, the generated prototypes come before the class).
+FLASHMEM void VT_BuildProductSettings()
+{
+	VT_Writer w(VT_Pool);
+	uint8_t n = 0;
+
+	// product settings, as RC's: label at x 5, value at x 200, a line every 44 from y 56; the density value and
+	// min value in containers (label + input + unit) hidden when they don't apply
+	const char* SetLabel[VT_SET_LINES] = { "Name", "Type", "Quantity", "Density", "Density value", "Minimum", "Min value" };
+	VT_Child set[1 + VT_SET_LINES + 8 + 5];
+	n = 0;
+	set[n++] = { VT_ID_SET_TITLE, 0, 8 };
+	for (uint8_t k = 0; k < VT_SET_LINES; k++)
+	{
+		if (k != VT_SET_LINE_DENSITY && k != VT_SET_LINE_MINVALUE) set[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + k), 5, static_cast<int16_t>(60 + 44 * k) };
+	}
+	// each input after its frame (drawn first), 2 px up and left (§ 21.12)
+	set[n++] = { VT_ID_FRAME_NAME, 200 - VT_FRAME, 54 - VT_FRAME };
+	set[n++] = { VT_ID_SET_NAME, 200, 54 };
+	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 98 - VT_FRAME };
+	set[n++] = { VT_ID_SET_TYPE, 200, 98 };
+	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 142 - VT_FRAME };
+	set[n++] = { VT_ID_SET_QTY, 200, 142 };
+	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 186 - VT_FRAME };
+	set[n++] = { VT_ID_SET_DENSITYON, 200, 186 };
+	set[n++] = { VT_ID_SET_DENSITY_CONTAINER, 0, 230 - VT_FRAME };
+	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 274 - VT_FRAME };
+	set[n++] = { VT_ID_SET_MINMODE, 200, 274 };
+	set[n++] = { VT_ID_SET_MINVALUE_CONTAINER, 0, 318 - VT_FRAME };
+	set[n++] = { VT_ID_SET_STATUS, 5, 380 };
+	set[n++] = { VT_ID_MESSAGE, 300, 440 };
+	w.DataMask(VT_ID_MASK_PSET, VT_ID_SKM_PSET, set, n);
+	w.OutputString(VT_ID_SET_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
+	for (uint8_t k = 0; k < VT_SET_LINES; k++)
+	{
+		// the two density labels have their own fonts, greyed with their disabled inputs (§ 21.10)
+		uint16_t font = VT_ID_FONT_NORMAL;
+		if (k == VT_SET_LINE_DENSITY - 1) font = VT_ID_FONT_DENSITY;
+		else if (k == VT_SET_LINE_DENSITY) font = VT_ID_FONT_DENSITY_VALUE;
+		w.OutputString(VT_ID_SET_LABEL_BASE + k, 180, 20, font, strlen(SetLabel[k]), SetLabel[k]);
+	}
+	w.InputString(VT_ID_SET_NAME, 160, 28, VT_ID_FONT_NORMAL, TC_NameLength);
+
+	const char* TypeItems[6] = { "Standard valve", "Combo Close", "Motor", "Motor/Weight", "Fan", "Combo Timed" };	// RC's, as TC_ControlTypeName
+	const char* QtyItems[TC_QTY_COUNT] = { "Imp. gallons", "US gallons", "Litres", "Lbs", "kg", "Tonnes", "Seeds", "kSeeds" };	// RC's, UnitTable order
+	const char* DensityItems[2] = { "Off", "On" };
+	const char* MinItems[TC_MIN_MODES] = { "Off", "Fixed UPM", "By speed" };
+	w.InputList(VT_ID_SET_TYPE, 200, 28, VT_ID_SET_TYPE_VAR, VT_ID_SET_TYPE_ITEM_BASE, 6);
+	w.NumberVariable(VT_ID_SET_TYPE_VAR);
+	// list items as fields in the input colour: the list shows as an input box (§ 21.11, 21.12)
+	for (uint8_t i = 0; i < 6; i++) w.OutputString(VT_ID_SET_TYPE_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(TypeItems[i]), TypeItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	w.InputList(VT_ID_SET_QTY, 200, 28, VT_ID_SET_QTY_VAR, VT_ID_SET_QTY_ITEM_BASE, TC_QTY_COUNT);
+	w.NumberVariable(VT_ID_SET_QTY_VAR);
+	for (uint8_t i = 0; i < TC_QTY_COUNT; i++) w.OutputString(VT_ID_SET_QTY_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(QtyItems[i]), QtyItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	w.InputList(VT_ID_SET_DENSITYON, 200, 28, VT_ID_SET_DENSITYON_VAR, VT_ID_SET_DENSITYON_ITEM_BASE, 2);
+	w.NumberVariable(VT_ID_SET_DENSITYON_VAR);
+	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_SET_DENSITYON_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(DensityItems[i]), DensityItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	w.InputList(VT_ID_SET_MINMODE, 200, 28, VT_ID_SET_MINMODE_VAR, VT_ID_SET_MINMODE_ITEM_BASE, TC_MIN_MODES);
+	w.NumberVariable(VT_ID_SET_MINMODE_VAR);
+	for (uint8_t i = 0; i < TC_MIN_MODES; i++) w.OutputString(VT_ID_SET_MINMODE_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(MinItems[i]), MinItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+
+	// containers 2 px higher than the line, so the input's frame fits inside them
+	const VT_Child density[] = {
+		{ static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_DENSITY), 5, 6 + VT_FRAME },
+		{ VT_ID_FRAME_28, 200 - VT_FRAME, 0 },
+		{ VT_ID_SET_DENSITY, 200, VT_FRAME },
+		{ VT_ID_SET_DENSITY_UNIT, 320, 6 + VT_FRAME } };
+	w.Container(VT_ID_SET_DENSITY_CONTAINER, VT_MASK_SIZE, 28 + 2 * VT_FRAME, density, 4);
+	w.InputNumber(VT_ID_SET_DENSITY, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_DENSITY_VAR, 1, 10000000UL, 0.001f, 3);	// 0.001 - 10,000 (TC_MaxDensity)
+	w.NumberVariable(VT_ID_SET_DENSITY_VAR);
+	w.OutputString(VT_ID_SET_DENSITY_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");		// "lb/unit": quantity units per meter unit
+	const VT_Child minValue[] = {
+		{ static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_MINVALUE), 5, 6 + VT_FRAME },
+		{ VT_ID_FRAME_28, 200 - VT_FRAME, 0 },
+		{ VT_ID_SET_MINVALUE, 200, VT_FRAME },
+		{ VT_ID_SET_MINVALUE_UNIT, 320, 6 + VT_FRAME } };
+	w.Container(VT_ID_SET_MINVALUE_CONTAINER, VT_MASK_SIZE, 28 + 2 * VT_FRAME, minValue, 4);
+	w.InputNumber(VT_ID_SET_MINVALUE, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_MINVALUE_VAR, 0, 1000000UL, 0.1f, 1);	// 0 - 100,000 (TC_MaxMinValue)
+	w.NumberVariable(VT_ID_SET_MINVALUE_VAR);
+	w.OutputString(VT_ID_SET_MINVALUE_UNIT, 60, 20, VT_ID_FONT_NORMAL, 4, "");
+	w.OutputString(VT_ID_SET_STATUS, 470, 16, VT_ID_FONT_SMALL, 40, "");
+
+	// PID fields (ISOBUS_TC.ino TC_PID_*): label, input in RC's 32502 units, unit
+	const char* PidLabel[VT_PID_FIELDS] = { "Kp", "Ki", "Min PWM", "Max PWM", "Deadband", "Max integral", "Min start", "Adjust", "Pause",
+		"Brake point", "Slow adjust", "Slew rate", "PID time", "Min Hz", "Max Hz", "Flow window" };
+	const char* PidUnit[VT_PID_FIELDS] = { " ", " ", "%", "%", "%", " ", " ", "ms", "ms", "%", "%", " ", "ms", "Hz", "Hz", "ms" };
+	for (uint8_t f = 0; f < VT_PID_FIELDS; f++)
+	{
+		float scale = 1.0f;
+		uint8_t decimals = 0;
+		if (f == TC_PID_DEADBAND || f == TC_PID_MAXINT || f == TC_PID_MINHZ)
+		{
+			scale = 0.1f;
+			decimals = 1;
+		}
+		else if (f == TC_PID_TMINSTART)
+		{
+			scale = 0.01f;
+			decimals = 2;
+		}
+		w.OutputString(VT_ID_PID_LABEL_BASE + f, 180, 20, VT_ID_FONT_NORMAL, strlen(PidLabel[f]), PidLabel[f]);
+		w.InputNumber(VT_ID_PID_INPUT_BASE + f, 110, 28, VT_ID_FONT_NORMAL, VT_ID_PID_VAR_BASE + f, TC_PidMin[f], TC_PidMax[f], scale, decimals);
+		w.NumberVariable(VT_ID_PID_VAR_BASE + f);
+		w.OutputString(VT_ID_PID_UNIT_BASE + f, 40, 20, VT_ID_FONT_NORMAL, strlen(PidUnit[f]), PidUnit[f]);
+	}
+	w.OutputString(VT_ID_PID_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 5 + TC_NameLength, "", VT_CENTRE_MIDDLE);	// "PID: " + the name
+	w.OutputString(VT_ID_PID2_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 7 + TC_NameLength, "", VT_CENTRE_MIDDLE);	// "PID 2: " + the name
+
+	// PID page: fields 0-5, then 6-8 (timed combo) in a container; a line every 40 from y 56
+	VT_Child pid[1 + 4 * 6 + 2];
+	n = 0;
+	pid[n++] = { VT_ID_PID_TITLE, 0, 8 };
+	for (uint8_t f = 0; f < TC_PID_TMINSTART; f++)
+	{
+		int16_t y = 56 + 40 * f;
+		pid[n++] = { static_cast<uint16_t>(VT_ID_PID_LABEL_BASE + f), 5, static_cast<int16_t>(y + 6) };
+		pid[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, static_cast<int16_t>(y - VT_FRAME) };
+		pid[n++] = { static_cast<uint16_t>(VT_ID_PID_INPUT_BASE + f), 200, y };
+		pid[n++] = { static_cast<uint16_t>(VT_ID_PID_UNIT_BASE + f), 320, static_cast<int16_t>(y + 6) };
+	}
+	pid[n++] = { VT_ID_PID_TIMED_CONTAINER, 0, 56 + 40 * TC_PID_TMINSTART - VT_FRAME };
+	pid[n++] = { VT_ID_MESSAGE, 300, 440 };
+	w.DataMask(VT_ID_MASK_PID, VT_ID_SKM_PID, pid, n);
+	VT_Child timed[4 * 3];
+	n = 0;
+	for (uint8_t f = TC_PID_TMINSTART; f <= VT_PID_MAIN_LAST; f++)
+	{
+		int16_t y = 40 * (f - TC_PID_TMINSTART) + VT_FRAME;		// the container starts 2 px higher, for the frames
+		timed[n++] = { static_cast<uint16_t>(VT_ID_PID_LABEL_BASE + f), 5, static_cast<int16_t>(y + 6) };
+		timed[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, static_cast<int16_t>(y - VT_FRAME) };
+		timed[n++] = { static_cast<uint16_t>(VT_ID_PID_INPUT_BASE + f), 200, y };
+		timed[n++] = { static_cast<uint16_t>(VT_ID_PID_UNIT_BASE + f), 320, static_cast<int16_t>(y + 6) };
+	}
+	w.Container(VT_ID_PID_TIMED_CONTAINER, VT_MASK_SIZE, 120 + 2 * VT_FRAME, timed, n);
+
+	// PID 2: fields 9-15
+	VT_Child pida[1 + 4 * 7 + 1];
+	n = 0;
+	pida[n++] = { VT_ID_PID2_TITLE, 0, 8 };
+	for (uint8_t f = VT_PID_MAIN_LAST + 1; f < VT_PID_FIELDS; f++)
+	{
+		int16_t y = 56 + 40 * (f - VT_PID_MAIN_LAST - 1);
+		pida[n++] = { static_cast<uint16_t>(VT_ID_PID_LABEL_BASE + f), 5, static_cast<int16_t>(y + 6) };
+		pida[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, static_cast<int16_t>(y - VT_FRAME) };
+		pida[n++] = { static_cast<uint16_t>(VT_ID_PID_INPUT_BASE + f), 200, y };
+		pida[n++] = { static_cast<uint16_t>(VT_ID_PID_UNIT_BASE + f), 320, static_cast<int16_t>(y + 6) };
+	}
+	pida[n++] = { VT_ID_MESSAGE, 300, 440 };
+	w.DataMask(VT_ID_MASK_PIDA, VT_ID_SKM_PID, pida, n);
+}
+
 // Layout (design § 3): header y 0-50, column heads y 55, rows y 78 + 45 r, sections y 350,
 // footer y 410 and 440. Text widths: 12 px a character in the normal font, 8 in the small one.
 FLASHMEM void VT_BuildPool()
@@ -599,6 +889,16 @@ FLASHMEM void VT_BuildPool()
 	w.FontAttributes(VT_ID_FONT_NORMAL, VT_FONT_12X16);
 	w.FontAttributes(VT_ID_FONT_LARGE, VT_FONT_16X24);
 	w.FontAttributes(VT_ID_FONT_SMALL, VT_FONT_8X12);
+	w.LineAttributes(VT_ID_LINE_INPUT, VT_BLACK, VT_FRAME);
+	w.FillAttributes(VT_ID_FILL_INPUT, VT_INPUT_FILL);
+	w.Rectangle(VT_ID_FRAME_24, 110 + 2 * VT_FRAME, 24 + 2 * VT_FRAME, VT_ID_LINE_INPUT, VT_ID_FILL_INPUT);
+	w.Rectangle(VT_ID_FRAME_28, 110 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, VT_ID_LINE_INPUT, VT_ID_FILL_INPUT);
+	w.Rectangle(VT_ID_FRAME_NAME, 160 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, VT_ID_LINE_INPUT, VT_ID_FILL_INPUT);
+	w.Rectangle(VT_ID_FRAME_LIST, 200 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, VT_ID_LINE_INPUT, VT_ID_FILL_INPUT);
+	w.Rectangle(VT_ID_BFRAME_NAME, 118, 36, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
+	w.Rectangle(VT_ID_BFRAME_CAL, 36, 36, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
+	w.FontAttributes(VT_ID_FONT_DENSITY, VT_FONT_12X16);
+	w.FontAttributes(VT_ID_FONT_DENSITY_VALUE, VT_FONT_12X16);
 	w.LineAttributes(VT_ID_LINE_BLACK, VT_BLACK, 1);
 
 	// data mask children
@@ -645,7 +945,7 @@ FLASHMEM void VT_BuildPool()
 
 		char name[10];
 		snprintf(name, sizeof(name), "Product %u", r + 1);
-		w.Button(VT_ID_ROW_BUTTON_BASE + r, 118, 36, VT_KEYCODE_ROW_BASE + r, VT_RowID(r, VT_ROW_NAME), 4, 8);
+		w.Button(VT_ID_ROW_BUTTON_BASE + r, 118, 36, VT_KEYCODE_ROW_BASE + r, VT_RowID(r, VT_ROW_NAME), 4, 8, VT_ID_BFRAME_NAME);
 		w.OutputString(VT_RowID(r, VT_ROW_NAME), 110, 20, VT_ID_FONT_NORMAL, 9, name);
 		w.OutputNumber(VT_RowID(r, VT_ROW_TARGET), 80, 20, VT_ID_FONT_NORMAL, VT_RowID(r, VT_ROW_TARGET_VAR));
 		w.NumberVariable(VT_RowID(r, VT_ROW_TARGET_VAR));
@@ -661,8 +961,9 @@ FLASHMEM void VT_BuildPool()
 	{
 		const VT_Child sec[] = { { static_cast<uint16_t>(VT_ID_SECTION_BUTTON_BASE + s), 0, 0 } };
 		w.Container(VT_ID_SECTION_CONTAINER_BASE + s, 26, 40, sec, 1);
-		w.Button(VT_ID_SECTION_BUTTON_BASE + s, 26, 40, VT_KEYCODE_SECTION_BASE + s, VT_ID_SECTION_RECT_BASE + s, 2, 2);
-		w.Rectangle(VT_ID_SECTION_RECT_BASE + s, 22, 36, VT_ID_LINE_BLACK, VT_ID_SECTION_FILL_BASE + s);
+		// no VT border (§ 21.13): the coloured block fills the button, its 1 px black line is the outline
+		w.Button(VT_ID_SECTION_BUTTON_BASE + s, 26, 40, VT_KEYCODE_SECTION_BASE + s, VT_ID_SECTION_RECT_BASE + s, 0, 0);
+		w.Rectangle(VT_ID_SECTION_RECT_BASE + s, 26, 40, VT_ID_LINE_BLACK, VT_ID_SECTION_FILL_BASE + s);
 		w.FillAttributes(VT_ID_SECTION_FILL_BASE + s, VT_GREY);
 	}
 
@@ -682,7 +983,7 @@ FLASHMEM void VT_BuildPool()
 	// shows the state (§ 19, VT_ScanKeys). Two lines (a line feed ends a line, ISO 11783-6): the bench VT draws
 	// keys ~65 px wide in the same font, so 8 characters on one line were cut off
 	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "+", "-", "Back", "Rx", "Auto\nRate", "Auto\nSec",
-		"Cal", "Start", "Lock", "Save" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
+		"Cal", "Start", "Lock", "Save", "Setup", "PID", "PID 2" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		bool large = (k == VT_KEY_PLUS || k == VT_KEY_MINUS);
@@ -692,19 +993,23 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t RunKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_RX_ALL, VT_ID_KEY_BASE + VT_KEY_AUTO_RATE,
 		VT_ID_KEY_BASE + VT_KEY_AUTO_SEC, VT_ID_KEY_BASE + VT_KEY_SETUP };
 	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_RX, VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_PLUS, VT_ID_KEY_BASE + VT_KEY_MINUS,
-		VT_ID_KEY_BASE + VT_KEY_BACK };
+		VT_ID_KEY_BASE + VT_KEY_PSETUP, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t BackKeys[] = { VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t SetKeys[] = { VT_ID_KEY_BASE + VT_KEY_PID, VT_ID_KEY_BASE + VT_KEY_PID2, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t CalKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL_LOCK, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t CalOKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL_RUN, VT_ID_KEY_BASE + VT_KEY_BACK };
 	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 5);
-	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 5);
+	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 6);
 	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 2);
+	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 3);
+	w.SoftKeyMask(VT_ID_SKM_PID, BackKeys, 1);
 	w.SoftKeyMask(VT_ID_SKM_CAL, CalKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_CALO, CalOKeys, 2);
 
 	// product page (the selected product): label at x 5, value at x 200, a line every 38 from y 60
 	const char* PLabel[VT_P_LINES] = { "Target", "Actual", "State", "Rx", "Base rate", "Control", "PWM output" };
-	VT_Child page[2 + 2 * VT_P_LINES + 6];
+	VT_Child page[2 + 2 * VT_P_LINES + 7];
 	n = 0;
 	page[n++] = { VT_ID_P_TITLE, 0, 10 };
 	for (uint8_t k = 0; k < VT_P_LINES; k++) page[n++] = { static_cast<uint16_t>(VT_ID_P_LABEL_BASE + k), 5, static_cast<int16_t>(60 + 38 * k) };
@@ -714,6 +1019,7 @@ FLASHMEM void VT_BuildPool()
 	page[n++] = { VT_ID_P_ACTUAL_UNIT, 320, 98 };
 	page[n++] = { VT_ID_P_STATE, 200, 136 };
 	page[n++] = { VT_ID_P_VARRATE, 200, 174 };
+	page[n++] = { VT_ID_FRAME_24, 200 - VT_FRAME, 210 - VT_FRAME };	// input frame (§ 21.12)
 	page[n++] = { VT_ID_P_OPRATE, 200, 210 };
 	page[n++] = { VT_ID_P_OPRATE_UNIT, 320, 212 };
 	page[n++] = { VT_ID_P_CONTROL, 200, 250 };
@@ -721,22 +1027,22 @@ FLASHMEM void VT_BuildPool()
 	page[n++] = { VT_ID_P_PWM_UNIT, 320, 288 };
 	page[n++] = { VT_ID_MESSAGE, 300, 440 };
 	w.DataMask(VT_ID_MASK_PRODUCT, VT_ID_SKM_PRODUCT, page, n);
-	w.OutputString(VT_ID_P_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 9, "", VT_CENTRE_MIDDLE);
+	w.OutputString(VT_ID_P_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
 	for (uint8_t k = 0; k < VT_P_LINES; k++) w.OutputString(VT_ID_P_LABEL_BASE + k, 180, 20, VT_ID_FONT_NORMAL, strlen(PLabel[k]), PLabel[k]);
-	w.OutputNumber(VT_ID_P_TARGET, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_TARGET_VAR);
+	w.OutputNumber(VT_ID_P_TARGET, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_TARGET_VAR, 0, 0.1f, 1, true);	// values as white fields (§ 21.11)
 	w.NumberVariable(VT_ID_P_TARGET_VAR);
 	w.OutputString(VT_ID_P_TARGET_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
-	w.OutputNumber(VT_ID_P_ACTUAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_ACTUAL_VAR);
+	w.OutputNumber(VT_ID_P_ACTUAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_ACTUAL_VAR, 0, 0.1f, 1, true);
 	w.NumberVariable(VT_ID_P_ACTUAL_VAR);
 	w.OutputString(VT_ID_P_ACTUAL_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
-	w.OutputString(VT_ID_P_STATE, 156, 20, VT_ID_FONT_NORMAL, 13, "");
-	w.OutputString(VT_ID_P_VARRATE, 270, 20, VT_ID_FONT_NORMAL, 22, "");
+	w.OutputString(VT_ID_P_STATE, 156, 20, VT_ID_FONT_NORMAL, 13, "", VT_LEFT_MIDDLE, true);
+	w.OutputString(VT_ID_P_VARRATE, 270, 20, VT_ID_FONT_NORMAL, 22, "", VT_LEFT_MIDDLE, true);
 	// operator rate in tenths per ha, 0 - 10,000,000 (TC_MaxOperatorRate)
 	w.InputNumber(VT_ID_P_OPRATE, 110, 24, VT_ID_FONT_NORMAL, VT_ID_P_OPRATE_VAR, 0, 100000000UL, 0.1f, 1);
 	w.NumberVariable(VT_ID_P_OPRATE_VAR);
 	w.OutputString(VT_ID_P_OPRATE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
-	w.OutputString(VT_ID_P_CONTROL, 156, 20, VT_ID_FONT_NORMAL, 13, "");
-	w.OutputNumber(VT_ID_P_PWM, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_PWM_VAR, -100, 1.0f, 0);
+	w.OutputString(VT_ID_P_CONTROL, 156, 20, VT_ID_FONT_NORMAL, 13, "", VT_LEFT_MIDDLE, true);
+	w.OutputNumber(VT_ID_P_PWM, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_PWM_VAR, -100, 1.0f, 0, true);
 	w.NumberVariable(VT_ID_P_PWM_VAR);
 	w.OutputString(VT_ID_P_PWM_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
 
@@ -756,9 +1062,9 @@ FLASHMEM void VT_BuildPool()
 	for (uint8_t k = 0; k < VT_S_LINES; k++) w.OutputString(VT_ID_S_LABEL_BASE + k, 200, 20, VT_ID_FONT_NORMAL, strlen(SLabel[k]), SLabel[k]);
 	char firmware[8];
 	snprintf(firmware, sizeof(firmware), "%u", InoID);
-	w.OutputString(VT_ID_S_FIRMWARE, 120, 20, VT_ID_FONT_NORMAL, strlen(firmware), firmware);
-	w.OutputString(VT_ID_S_MODULE, 120, 20, VT_ID_FONT_NORMAL, 3, "");
-	w.OutputString(VT_ID_S_DESCRIPTION, 256, 20, VT_ID_FONT_NORMAL, 16, "");
+	w.OutputString(VT_ID_S_FIRMWARE, 120, 20, VT_ID_FONT_NORMAL, strlen(firmware), firmware, VT_LEFT_MIDDLE, true);
+	w.OutputString(VT_ID_S_MODULE, 120, 20, VT_ID_FONT_NORMAL, 3, "", VT_LEFT_MIDDLE, true);
+	w.OutputString(VT_ID_S_DESCRIPTION, 256, 20, VT_ID_FONT_NORMAL, 16, "", VT_LEFT_MIDDLE, true);
 	const char* Hint = "This terminal sets master, rates, Rx, auto and sections.";
 	w.OutputString(VT_ID_S_HINT, 470, 16, VT_ID_FONT_SMALL, strlen(Hint), Hint);
 
@@ -766,7 +1072,7 @@ FLASHMEM void VT_BuildPool()
 	// 310), unit at x 320, a line every 32 from y 48. Runs start and stop on the overview (§ 20.6).
 	const char* CLabel[VT_C_LINES] = { "Type", "Step", "Base rate", "Target", "Actual", "PWM output", "Cal PWM",
 		"Pulses", "Expected", "Measured", "Meter cal", "New cal" };
-	VT_Child cal[2 + VT_C_LINES + 18];
+	VT_Child cal[2 + VT_C_LINES + 20];
 	n = 0;
 	cal[n++] = { VT_ID_C_TITLE, 0, 8 };
 	for (uint8_t k = 0; k < VT_C_LINES; k++)
@@ -775,6 +1081,7 @@ FLASHMEM void VT_BuildPool()
 	}
 	cal[n++] = { VT_ID_C_TYPE, 200, 48 };
 	cal[n++] = { VT_ID_C_STEP, 200, 80 };
+	cal[n++] = { VT_ID_FRAME_24, 200 - VT_FRAME, 110 - VT_FRAME };	// input frames (§ 21.12)
 	cal[n++] = { VT_ID_C_RATE, 200, 110 };
 	cal[n++] = { VT_ID_C_RATE_UNIT, 320, 112 };
 	cal[n++] = { VT_ID_C_TARGET, 200, 144 };
@@ -783,55 +1090,57 @@ FLASHMEM void VT_BuildPool()
 	cal[n++] = { VT_ID_C_ACTUAL_UNIT, 320, 176 };
 	cal[n++] = { VT_ID_C_PWM, 200, 208 };
 	cal[n++] = { VT_ID_C_PWM_UNIT, 320, 208 };
-	cal[n++] = { VT_ID_C_CALPWM_CONTAINER, 0, 238 };
+	cal[n++] = { VT_ID_C_CALPWM_CONTAINER, 0, 238 - VT_FRAME };
 	cal[n++] = { VT_ID_C_PULSES, 200, 272 };
 	cal[n++] = { VT_ID_C_EXPECTED, 200, 304 };
 	cal[n++] = { VT_ID_C_EXPECTED_UNIT, 320, 304 };
+	cal[n++] = { VT_ID_FRAME_24, 200 - VT_FRAME, 334 - VT_FRAME };
 	cal[n++] = { VT_ID_C_MEASURED, 200, 334 };
 	cal[n++] = { VT_ID_C_MEASURED_UNIT, 320, 336 };
 	cal[n++] = { VT_ID_C_CAL, 200, 368 };
 	cal[n++] = { VT_ID_C_NEWCAL, 200, 400 };
 	cal[n++] = { VT_ID_MESSAGE, 300, 440 };
 	w.DataMask(VT_ID_MASK_CAL, VT_ID_SKM_CAL, cal, n);
-	w.OutputString(VT_ID_C_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 19, "", VT_CENTRE_MIDDLE);
+	w.OutputString(VT_ID_C_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 10 + TC_NameLength, "", VT_CENTRE_MIDDLE);	// "Calibrate " + the name
 	for (uint8_t k = 0; k < VT_C_LINES; k++) w.OutputString(VT_ID_C_LABEL_BASE + k, 180, 20, VT_ID_FONT_NORMAL, strlen(CLabel[k]), CLabel[k]);
-	w.OutputString(VT_ID_C_TYPE, 276, 20, VT_ID_FONT_NORMAL, 14, "");
-	w.OutputString(VT_ID_C_STEP, 276, 20, VT_ID_FONT_NORMAL, 23, "");
+	w.OutputString(VT_ID_C_TYPE, 276, 20, VT_ID_FONT_NORMAL, 14, "", VT_LEFT_MIDDLE, true);
+	w.OutputString(VT_ID_C_STEP, 276, 20, VT_ID_FONT_NORMAL, 23, "", VT_LEFT_MIDDLE, true);
 	// Cal PWM (motor types only, as RC): label and input in a container hidden for valve types
 	const VT_Child calPwm[] = {
-		{ static_cast<uint16_t>(VT_ID_C_LABEL_BASE + VT_C_LINE_CALPWM), 5, 2 },
-		{ VT_ID_C_CALPWM, 200, 0 } };
-	w.Container(VT_ID_C_CALPWM_CONTAINER, VT_MASK_SIZE, 26, calPwm, 2);
+		{ static_cast<uint16_t>(VT_ID_C_LABEL_BASE + VT_C_LINE_CALPWM), 5, 2 + VT_FRAME },
+		{ VT_ID_FRAME_24, 200 - VT_FRAME, 0 },
+		{ VT_ID_C_CALPWM, 200, VT_FRAME } };
+	w.Container(VT_ID_C_CALPWM_CONTAINER, VT_MASK_SIZE, 24 + 2 * VT_FRAME, calPwm, 3);
 	w.InputNumber(VT_ID_C_CALPWM, 110, 24, VT_ID_FONT_NORMAL, VT_ID_C_CALPWM_VAR, 0, 255, 1.0f, 0);
 	w.NumberVariable(VT_ID_C_CALPWM_VAR);
 	w.InputNumber(VT_ID_C_RATE, 110, 24, VT_ID_FONT_NORMAL, VT_ID_P_OPRATE_VAR, 0, 100000000UL, 0.1f, 1);	// the product page's base rate
 	w.OutputString(VT_ID_C_RATE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
-	w.OutputNumber(VT_ID_C_TARGET, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_TARGET_VAR, 0, 0.01f, 2);
+	w.OutputNumber(VT_ID_C_TARGET, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_TARGET_VAR, 0, 0.01f, 2, true);
 	w.NumberVariable(VT_ID_C_TARGET_VAR);
 	w.OutputString(VT_ID_C_TARGET_UNIT, 132, 20, VT_ID_FONT_NORMAL, 9, "");
-	w.OutputNumber(VT_ID_C_ACTUAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_ACTUAL_VAR, 0, 0.01f, 2);
+	w.OutputNumber(VT_ID_C_ACTUAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_ACTUAL_VAR, 0, 0.01f, 2, true);
 	w.NumberVariable(VT_ID_C_ACTUAL_VAR);
 	w.OutputString(VT_ID_C_ACTUAL_UNIT, 132, 20, VT_ID_FONT_NORMAL, 9, "");
-	w.OutputNumber(VT_ID_C_PWM, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_PWM_VAR, -100, 1.0f, 0);
+	w.OutputNumber(VT_ID_C_PWM, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_PWM_VAR, -100, 1.0f, 0, true);
 	w.NumberVariable(VT_ID_C_PWM_VAR);
 	w.OutputString(VT_ID_C_PWM_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
-	w.OutputNumber(VT_ID_C_PULSES, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_PULSES_VAR, 0, 1.0f, 0);
+	w.OutputNumber(VT_ID_C_PULSES, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_PULSES_VAR, 0, 1.0f, 0, true);
 	w.NumberVariable(VT_ID_C_PULSES_VAR);
-	w.OutputNumber(VT_ID_C_EXPECTED, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_EXPECTED_VAR, 0, 0.01f, 2);
+	w.OutputNumber(VT_ID_C_EXPECTED, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_EXPECTED_VAR, 0, 0.01f, 2, true);
 	w.NumberVariable(VT_ID_C_EXPECTED_VAR);
 	w.OutputString(VT_ID_C_EXPECTED_UNIT, 96, 20, VT_ID_FONT_NORMAL, 5, "");
 	w.InputNumber(VT_ID_C_MEASURED, 110, 24, VT_ID_FONT_NORMAL, VT_ID_C_MEASURED_VAR, 0, 10000000UL, 0.01f, 2);	// TC_CalMaxMeasured
 	w.NumberVariable(VT_ID_C_MEASURED_VAR);
 	w.OutputString(VT_ID_C_MEASURED_UNIT, 96, 20, VT_ID_FONT_NORMAL, 5, "");
-	w.OutputNumber(VT_ID_C_CAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_CAL_VAR, 0, 0.01f, 2);
+	w.OutputNumber(VT_ID_C_CAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_CAL_VAR, 0, 0.01f, 2, true);
 	w.NumberVariable(VT_ID_C_CAL_VAR);
-	w.OutputNumber(VT_ID_C_NEWCAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_NEWCAL_VAR, 0, 0.01f, 2);
+	w.OutputNumber(VT_ID_C_NEWCAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_NEWCAL_VAR, 0, 0.01f, 2, true);
 	w.NumberVariable(VT_ID_C_NEWCAL_VAR);
 
 	// calibration overview (§ 20.6, Setup page Cal): a row per product as RC's calibration form. Name button
 	// (opens the product calibration page) at 2, Cal button (selects it) at 124, then Step, Actual (/min),
 	// Pulses, Expected in the small font; rows y 78 + 45 r as the run page; test speed under them
-	const uint8_t OCount = 1 + 6 + VT_ROWS + 4;	// title, heads, rows, speed label / input / unit, message
+	const uint8_t OCount = 1 + 6 + VT_ROWS + 5;	// title, heads, rows, speed label / frame / input / unit, message
 	VT_Child over[OCount];
 	n = 0;
 	over[n++] = { VT_ID_O_TITLE, 0, 8 };
@@ -840,6 +1149,7 @@ FLASHMEM void VT_BuildPool()
 	for (uint8_t i = 0; i < 6; i++) over[n++] = { static_cast<uint16_t>(VT_ID_O_HEAD_BASE + i), OHeadX[i], 55 };
 	for (uint8_t r = 0; r < VT_ROWS; r++) over[n++] = { static_cast<uint16_t>(VT_ID_O_ROW_BASE + 20 * r + VT_O_CONTAINER), 0, static_cast<int16_t>(78 + 45 * r) };
 	over[n++] = { VT_ID_O_SPEED_LABEL, 5, 360 };
+	over[n++] = { VT_ID_FRAME_24, 200 - VT_FRAME, 356 - VT_FRAME };	// input frame (§ 21.12)
 	over[n++] = { VT_ID_C_SPEED, 200, 356 };
 	over[n++] = { VT_ID_C_SPEED_UNIT, 320, 360 };
 	over[n++] = { VT_ID_MESSAGE, 300, 440 };
@@ -864,11 +1174,11 @@ FLASHMEM void VT_BuildPool()
 		w.Container(base + VT_O_CONTAINER, VT_MASK_SIZE, 40, row, 6);
 		char name[10];
 		snprintf(name, sizeof(name), "Product %u", r + 1);
-		w.Button(base + VT_O_NAME_BUTTON, 118, 36, VT_KEYCODE_O_NAME_BASE + r, base + VT_O_NAME, 4, 8);
+		w.Button(base + VT_O_NAME_BUTTON, 118, 36, VT_KEYCODE_O_NAME_BASE + r, base + VT_O_NAME, 4, 8, VT_ID_BFRAME_NAME);
 		w.OutputString(base + VT_O_NAME, 110, 20, VT_ID_FONT_NORMAL, 9, name);
 		const VT_Child calSel[] = { { static_cast<uint16_t>(base + VT_O_CAL_BUTTON), 0, 0 } };
 		w.Container(base + VT_O_CAL_CONTAINER, 36, 36, calSel, 1);
-		w.Button(base + VT_O_CAL_BUTTON, 36, 36, VT_KEYCODE_O_CAL_BASE + r, base + VT_O_CAL_RECT, 3, 3);
+		w.Button(base + VT_O_CAL_BUTTON, 36, 36, VT_KEYCODE_O_CAL_BASE + r, base + VT_O_CAL_RECT, 4, 4, VT_ID_BFRAME_CAL);
 		w.Rectangle(base + VT_O_CAL_RECT, 28, 28, VT_ID_LINE_BLACK, base + VT_O_CAL_FILL);
 		w.FillAttributes(base + VT_O_CAL_FILL, VT_SILVER);
 		w.OutputString(base + VT_O_STEP, 68, 16, VT_ID_FONT_SMALL, 8, "");
@@ -883,6 +1193,8 @@ FLASHMEM void VT_BuildPool()
 	w.InputNumber(VT_ID_C_SPEED, 110, 24, VT_ID_FONT_NORMAL, VT_ID_C_SPEED_VAR, 5, 400, 0.1f, 1);	// 0.5 - 40.0 km/h (TC_CalMin/MaxSpeed)
 	w.NumberVariable(VT_ID_C_SPEED_VAR);
 	w.OutputString(VT_ID_C_SPEED_UNIT, 60, 20, VT_ID_FONT_NORMAL, 4, "km/h");
+
+	VT_BuildProductSettings();
 
 	snprintf(VT_Label, sizeof(VT_Label), "RC%05lX", (unsigned long)(VT_CRC32(VT_Pool) & 0xFFFFF));
 }
@@ -910,7 +1222,7 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_SPEED_SOURCE, VT_ID_SPEED_SOURCE, 14);
 	VT_SetSlot(VT_SLOT_TC_LINK, VT_ID_TC_LINK, 13);
 	VT_SetSlot(VT_SLOT_MESSAGE, VT_ID_MESSAGE, 22);
-	VT_SetSlot(VT_SLOT_P_TITLE, VT_ID_P_TITLE, 9);
+	VT_SetSlot(VT_SLOT_P_TITLE, VT_ID_P_TITLE, TC_NameLength);
 	VT_Str[VT_SLOT_P_TITLE].Centred = true;
 	VT_SetSlot(VT_SLOT_P_TARGET_UNIT, VT_ID_P_TARGET_UNIT, 8);
 	VT_SetSlot(VT_SLOT_P_ACTUAL_UNIT, VT_ID_P_ACTUAL_UNIT, 8);
@@ -920,7 +1232,7 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_P_CONTROL, VT_ID_P_CONTROL, 13);
 	VT_SetSlot(VT_SLOT_S_MODULE, VT_ID_S_MODULE, 3);
 	VT_SetSlot(VT_SLOT_S_DESCRIPTION, VT_ID_S_DESCRIPTION, 16);
-	VT_SetSlot(VT_SLOT_C_TITLE, VT_ID_C_TITLE, 19);
+	VT_SetSlot(VT_SLOT_C_TITLE, VT_ID_C_TITLE, 10 + TC_NameLength);
 	VT_Str[VT_SLOT_C_TITLE].Centred = true;
 	VT_SetSlot(VT_SLOT_C_TYPE, VT_ID_C_TYPE, 14);
 	VT_SetSlot(VT_SLOT_C_STEP, VT_ID_C_STEP, 23);
@@ -932,12 +1244,46 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_KEY_CAL_RUN, VT_ID_KEY_LABEL_BASE + VT_KEY_CAL_RUN, 5);
 	VT_Str[VT_SLOT_KEY_CAL_RUN].Centred = true;
 	for (uint8_t r = 0; r < VT_ROWS; r++) VT_SetSlot(VT_SLOT_O_STEP_BASE + r, VT_ID_O_ROW_BASE + 20 * r + VT_O_STEP, 8);
+	// product names (§ 21 V5): the run page and overview rows have room for 9 characters, the rest for all 12
+	for (uint8_t r = 0; r < VT_ROWS; r++)
+	{
+		VT_SetSlot(VT_SLOT_ROW_NAME_BASE + r, VT_RowID(r, VT_ROW_NAME), 9);
+		VT_SetSlot(VT_SLOT_O_NAME_BASE + r, VT_ID_O_ROW_BASE + 20 * r + VT_O_NAME, 9);
+	}
+	VT_SetSlot(VT_SLOT_SET_TITLE, VT_ID_SET_TITLE, TC_NameLength);
+	VT_Str[VT_SLOT_SET_TITLE].Centred = true;
+	VT_SetSlot(VT_SLOT_SET_NAME, VT_ID_SET_NAME, TC_NameLength);
+	VT_SetSlot(VT_SLOT_SET_MINVALUE_UNIT, VT_ID_SET_MINVALUE_UNIT, 4);
+	VT_SetSlot(VT_SLOT_SET_DENSITY_UNIT, VT_ID_SET_DENSITY_UNIT, 8);
+	VT_SetSlot(VT_SLOT_SET_STATUS, VT_ID_SET_STATUS, 40);
+	VT_SetSlot(VT_SLOT_PID_TITLE, VT_ID_PID_TITLE, 5 + TC_NameLength);
+	VT_Str[VT_SLOT_PID_TITLE].Centred = true;
+	VT_SetSlot(VT_SLOT_PID2_TITLE, VT_ID_PID2_TITLE, 7 + TC_NameLength);
+	VT_Str[VT_SLOT_PID2_TITLE].Centred = true;
 }
 
+// text longer than the slot's string is cut to it (a centred one would otherwise pad wrongly)
 void VT_Want(uint8_t slot, const char* text)
 {
-	strncpy(VT_Str[slot].Want, text, VT_MAX_TEXT);
-	VT_Str[slot].Want[VT_MAX_TEXT] = 0;
+	uint8_t max = (VT_Str[slot].Length < VT_MAX_TEXT) ? VT_Str[slot].Length : VT_MAX_TEXT;
+	strncpy(VT_Str[slot].Want, text, max);
+	VT_Str[slot].Want[max] = 0;
+}
+
+// the product's name, or "Product N" when none is set (§ 21)
+void VT_NameText(uint8_t r, char* out, size_t size)
+{
+	if (r < TCmaxRates && TCset.Name[r][0] != 0) snprintf(out, size, "%s", TCset.Name[r]);
+	else snprintf(out, size, "Product %u", r + 1);
+}
+
+// the product settings and PID pages' numbers are sent again (another product, or a refused change)
+void VT_ForgetSettingsSent()
+{
+	for (uint8_t i = 0; i < VT_SET_SENT_COUNT; i++) VT_SentSet[i] = VT_UNSENT;
+	for (uint8_t f = 0; f < VT_PID_FIELDS; f++) VT_SentPid[f] = VT_UNSENT;
+	VT_SentPidTimedShown = VT_UNSENT;
+	VT_Str[VT_SLOT_SET_NAME].SentValid = false;
 }
 
 // after a (re)connect: everything is sent again
@@ -974,6 +1320,7 @@ void VT_ForgetSent()
 		VT_SentOPulses[r] = VT_UNSENT;
 		VT_SentOExpected[r] = VT_UNSENT;
 	}
+	VT_ForgetSettingsSent();
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
 		VT_SentSectionShown[s] = VT_UNSENT;
@@ -1348,6 +1695,58 @@ const char* VT_PerMinUnit(uint8_t r)
 	return Result;
 }
 
+// an input enabled or disabled (Enable / Disable Object, VT version 4+), sent when it changes
+void VT_SendEnabled(uint16_t id, bool enabled, uint32_t& sent, uint8_t& budget)
+{
+	uint32_t value = enabled ? 1 : 0;
+	if (value != sent && budget > 0)
+	{
+		budget--;
+		auto command = enabled ? isobus::VirtualTerminalClient::EnableDisableObjectCommand::EnableObject : isobus::VirtualTerminalClient::EnableDisableObjectCommand::DisableObject;
+		if (ISOBUSvt->send_enable_disable_object(id, command)) sent = value;
+	}
+}
+
+// a 12 x 16 font object's colour (labels greyed with their disabled inputs), sent when it changes
+void VT_SendFontColour(uint16_t font, uint8_t colour, uint32_t& sent, uint8_t& budget)
+{
+	if (colour != sent && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_font_attributes(font, colour, static_cast<isobus::VirtualTerminalClient::FontSize>(VT_FONT_12X16), 0, 0)) sent = colour;
+	}
+}
+
+// the selected product's settings (§ 21): list indexes, density and minimum
+void VT_ScanSettings(uint8_t& budget)
+{
+	uint8_t r = VT_Selected;
+	uint8_t type = (Sensor[r].ControlType <= TimedCombo_ct) ? Sensor[r].ControlType : 0;
+	VT_SendNumber(VT_ID_SET_TYPE_VAR, type, VT_SentSet[VT_SET_SENT_TYPE], budget);
+	VT_SendNumber(VT_ID_SET_QTY_VAR, TCset.QuantityUnit[r], VT_SentSet[VT_SET_SENT_QTY], budget);
+	VT_SendNumber(VT_ID_SET_DENSITYON_VAR, TCset.DensityOn[r], VT_SentSet[VT_SET_SENT_DENSITYON], budget);
+	// density: mass units only, its value only with density on; disabled (labels grey) rather than hidden (§ 21.10)
+	bool mass = TC_QtyIsMass(TCset.QuantityUnit[r]);
+	bool density = mass && (TCset.DensityOn[r] == 1);
+	VT_SendEnabled(VT_ID_SET_DENSITYON, mass, VT_SentSet[VT_SET_SENT_DENSITYON_ENABLED], budget);
+	VT_SendFontColour(VT_ID_FONT_DENSITY, mass ? VT_BLACK : VT_GREY, VT_SentSet[VT_SET_SENT_DENSITY_COLOUR], budget);
+	VT_SendEnabled(VT_ID_SET_DENSITY, density, VT_SentSet[VT_SET_SENT_DENSITY_ENABLED], budget);
+	VT_SendFontColour(VT_ID_FONT_DENSITY_VALUE, density ? VT_BLACK : VT_GREY, VT_SentSet[VT_SET_SENT_DENSITY_VALUE_COLOUR], budget);
+	VT_SendNumber(VT_ID_SET_DENSITY_VAR, static_cast<uint32_t>(TCset.Density[r] * 1000.0f + 0.5f), VT_SentSet[VT_SET_SENT_DENSITY], budget);
+	VT_SendNumber(VT_ID_SET_MINMODE_VAR, TCset.MinMode[r], VT_SentSet[VT_SET_SENT_MINMODE], budget);
+	bool minimum = (TCset.MinMode[r] != TC_MIN_OFF);
+	VT_SendShown(VT_ID_SET_MINVALUE_CONTAINER, minimum, VT_SentSet[VT_SET_SENT_MINVALUE_SHOWN], budget);
+	if (minimum) VT_SendNumber(VT_ID_SET_MINVALUE_VAR, VT_Tenths(TCset.MinValue[r]), VT_SentSet[VT_SET_SENT_MINVALUE], budget);
+}
+
+// the selected product's PID fields: First - Last (the PID page or the advanced page)
+void VT_ScanPid(uint8_t first, uint8_t last, uint8_t& budget)
+{
+	uint8_t r = VT_Selected;
+	if (first == 0) VT_SendShown(VT_ID_PID_TIMED_CONTAINER, Sensor[r].ControlType == TimedCombo_ct, VT_SentPidTimedShown, budget);
+	for (uint8_t f = first; f <= last; f++) VT_SendNumber(VT_ID_PID_VAR_BASE + f, TC_PidGet(r, f), VT_SentPid[f], budget);
+}
+
 // strings of every page (sent only when they change); numbers only for the page shown (budget)
 void VT_Scan()
 {
@@ -1372,8 +1771,34 @@ void VT_Scan()
 		VT_Want(VT_SLOT_STATE_BASE + i, VT_StateText(i));
 	}
 
+	// names (§ 21 V5)
+	for (uint8_t i = 0; i < VT_ProductCount(); i++)
+	{
+		VT_NameText(i, text, sizeof(text));
+		VT_Want(VT_SLOT_ROW_NAME_BASE + i, text);
+		VT_Want(VT_SLOT_O_NAME_BASE + i, text);
+	}
+
+	// product settings and PID pages (the selected product)
+	VT_NameText(r, text, sizeof(text));
+	VT_Want(VT_SLOT_SET_TITLE, text);
+	VT_Want(VT_SLOT_SET_NAME, TCset.Name[r][0] ? TCset.Name[r] : " ");	// a space: an empty Want isn't sent
+	char pidTitle[VT_MAX_TEXT + 1];
+	snprintf(pidTitle, sizeof(pidTitle), "PID: %s", text);
+	VT_Want(VT_SLOT_PID_TITLE, pidTitle);
+	snprintf(pidTitle, sizeof(pidTitle), "PID 2: %s", text);
+	VT_Want(VT_SLOT_PID2_TITLE, pidTitle);
+	VT_Want(VT_SLOT_SET_MINVALUE_UNIT, (TCset.MinMode[r] == TC_MIN_SPEED) ? "km/h" : "UPM");
+	// density = quantity units per meter unit, for mass units only (§ 21.10): the meter is volumetric, so the unit
+	// is named as farmers use it (RC: lb/min / density = ft3/min). No unit shown for the others (§ 21.12).
+	const char* DensityUnit = " ";
+	if (TCset.QuantityUnit[r] == TC_QTY_LB) DensityUnit = "lb/ft3";
+	else if (TCset.QuantityUnit[r] == TC_QTY_KG) DensityUnit = "kg/L";
+	else if (TCset.QuantityUnit[r] == TC_QTY_TONNE) DensityUnit = "t/m3";
+	VT_Want(VT_SLOT_SET_DENSITY_UNIT, DensityUnit);
+	VT_Want(VT_SLOT_SET_STATUS, (TCset.UnitsPerISO[r] > 0.0f) ? " " : "Set the density value: rate not applied");
+
 	// product page
-	snprintf(text, sizeof(text), "Product %u", r + 1);
 	VT_Want(VT_SLOT_P_TITLE, text);
 	VT_Want(VT_SLOT_P_TARGET_UNIT, VT_UnitText(r));
 	VT_Want(VT_SLOT_P_ACTUAL_UNIT, VT_UnitText(r));
@@ -1394,9 +1819,11 @@ void VT_Scan()
 	if (TC_CalBin >= 0)
 	{
 		uint8_t c = TC_CalBin;
-		snprintf(text, sizeof(text), "Calibrate Product %u", c + 1);
+		char name[TC_NameLength + 1];
+		VT_NameText(c, name, sizeof(name));
+		snprintf(text, sizeof(text), "Calibrate %s", name);
 		VT_Want(VT_SLOT_C_TITLE, text);
-		VT_Want(VT_SLOT_C_TYPE, TC_ControlTypeName(Sensor[c].ControlType));	// set from RC for now (32509), later the product settings page
+		VT_Want(VT_SLOT_C_TYPE, TC_ControlTypeName(Sensor[c].ControlType));	// set on the product settings page (§ 21)
 		const char* step = TCset.CalLocked[c] ? "2: Catch test" : "1: Find PWM";
 		if (TC_CalRunP[c]) step = TC_CalStep2P[c] ? "2: Catch test, running" : "1: Find PWM, running";
 		VT_Want(VT_SLOT_C_STEP, step);
@@ -1417,7 +1844,10 @@ void VT_Scan()
 	TC_CalEvent = TC_CAL_EVENT_NONE;
 
 	VT_ScanKeys(budget);
-	if (VT_ActiveMask == VT_ID_MASK_CALO) VT_ScanCalOverview(budget);
+	if (VT_ActiveMask == VT_ID_MASK_PSET) VT_ScanSettings(budget);
+	else if (VT_ActiveMask == VT_ID_MASK_PID) VT_ScanPid(0, VT_PID_MAIN_LAST, budget);
+	else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ScanPid(VT_PID_MAIN_LAST + 1, VT_PID_FIELDS - 1, budget);
+	else if (VT_ActiveMask == VT_ID_MASK_CALO) VT_ScanCalOverview(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_CAL) VT_ScanCal(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PRODUCT) VT_ScanProduct(budget);
 	else if (VT_ActiveMask == VT_ID_MASK) VT_ScanRun(budget);
@@ -1565,6 +1995,8 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					TC_CalClose();					// the overview left: a run stops
 					VT_ShowMask(VT_ID_MASK_SETUP);
 				}
+				else if (VT_ActiveMask == VT_ID_MASK_PID || VT_ActiveMask == VT_ID_MASK_PIDA) VT_ShowMask(VT_ID_MASK_PSET);	// § 21 V6
+				else if (VT_ActiveMask == VT_ID_MASK_PSET) VT_ShowMask(VT_ID_MASK_PRODUCT);
 				else
 				{
 					VT_ShowMask(VT_ID_MASK);
@@ -1602,6 +2034,17 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_Message(error != nullptr ? error : "Meter cal saved");
 				break;
 			}
+			case VT_KEY_PSETUP:
+				VT_StopHold();
+				VT_ForgetSettingsSent();	// this product's values
+				VT_ShowMask(VT_ID_MASK_PSET);
+				break;
+			case VT_KEY_PID:
+				VT_ShowMask(VT_ID_MASK_PID);
+				break;
+			case VT_KEY_PID2:
+				VT_ShowMask(VT_ID_MASK_PIDA);
+				break;
 			}
 			VT_LastScan = millis() - VT_SCAN_MS;	// show the result at once
 		}
@@ -1682,7 +2125,49 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 		if (TC_CalBin < 0 || !TC_CalSetMeasured(TC_CalBin, event.value * 0.01f)) VT_Message("Amount out of range");
 		VT_SentCMeasured = VT_UNSENT;
 	}
+	else
+	{
+		VT_OnSettingsNumber(event.objectID, event.value);
+	}
 	VT_LastScan = millis() - VT_SCAN_MS;
+}
+
+// the product settings and PID pages (§ 21): a list's index or an input's value, for the selected product. A
+// refused change shows why, and the page shows the value kept.
+void VT_OnSettingsNumber(uint16_t id, uint32_t value)
+{
+	uint8_t r = VT_Selected;
+	const char* error = nullptr;
+	bool known = true;
+	if (id == VT_ID_SET_TYPE || id == VT_ID_SET_TYPE_VAR) error = TC_SetProductType(r, static_cast<uint8_t>(value));
+	else if (id == VT_ID_SET_QTY || id == VT_ID_SET_QTY_VAR) error = TC_SetQuantityUnit(r, static_cast<uint8_t>(value));
+	else if (id == VT_ID_SET_DENSITYON || id == VT_ID_SET_DENSITYON_VAR) error = TC_SetDensityOn(r, value != 0);
+	else if (id == VT_ID_SET_DENSITY || id == VT_ID_SET_DENSITY_VAR) error = TC_SetDensity(r, value * 0.001f);
+	else if (id == VT_ID_SET_MINMODE || id == VT_ID_SET_MINMODE_VAR) TC_SetMinMode(r, static_cast<uint8_t>(value));
+	else if (id == VT_ID_SET_MINVALUE || id == VT_ID_SET_MINVALUE_VAR)
+	{
+		if (!TC_SetMinValue(r, value * 0.1f)) error = "Out of range";
+	}
+	else if (id >= VT_ID_PID_INPUT_BASE && id < VT_ID_PID_INPUT_BASE + VT_PID_FIELDS) error = TC_PidSet(r, id - VT_ID_PID_INPUT_BASE, value);
+	else if (id >= VT_ID_PID_VAR_BASE && id < VT_ID_PID_VAR_BASE + VT_PID_FIELDS) error = TC_PidSet(r, id - VT_ID_PID_VAR_BASE, value);
+	else known = false;
+
+	if (known)
+	{
+		if (error != nullptr) VT_Message(error);
+		VT_ForgetSettingsSent();	// shows what was kept (a type or units change can also move other values)
+	}
+}
+
+// the name typed on the product settings page (§ 21)
+void VT_OnString(const isobus::VirtualTerminalClient::VTChangeStringValueEvent& event)
+{
+	if (event.objectID == VT_ID_SET_NAME)
+	{
+		TC_SetName(VT_Selected, event.value.c_str());
+		VT_Str[VT_SLOT_SET_NAME].SentValid = false;		// shows the name kept (trimmed)
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
 }
 
 // the first string that changed, at most one every VT_STRING_GAP_MS (one transport session at a time)
@@ -1758,6 +2243,7 @@ FLASHMEM void VT_Begin()
 	VT_KeyListener = ISOBUSvt->get_vt_soft_key_event_dispatcher().add_listener(VT_OnKey);
 	VT_NumberListener = ISOBUSvt->get_vt_change_numeric_value_event_dispatcher().add_listener(VT_OnNumber);
 	VT_ButtonListener = ISOBUSvt->get_vt_button_event_dispatcher().add_listener(VT_OnButton);
+	VT_StringListener = ISOBUSvt->get_vt_change_string_value_event_dispatcher().add_listener(VT_OnString);
 	ISOBUSvt->initialize(false);
 
 	Serial.print(F("VT: pool "));

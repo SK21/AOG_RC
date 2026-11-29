@@ -219,6 +219,9 @@ void ReadPGNs(byte data[], uint16_t len)
 				if (ParseModID(data[2]) == MDL.ID)
 				{
 					byte SensorID = ParseSenID(data[2]);
+#if ISOBUS_ENABLED && ISOBUS_VT
+					if (SensorID < MDL.SensorCount) TC_RCPidIgnored();	// the VT build sets PID on the VT (Group3_Step2 design § 21 P1)
+#else
 					if (SensorID < MDL.SensorCount)
 					{
 						Sensor[SensorID].MaxPWM = (255.0 * data[3] / 100.0);
@@ -265,6 +268,7 @@ void ReadPGNs(byte data[], uint16_t len)
 
 						SaveData();
 					}
+#endif
 				}
 			}
 		}
@@ -472,6 +476,9 @@ void ReadPGNs(byte data[], uint16_t len)
 		PGNlength = 15;
 		if (len > PGNlength - 1 && GoodCRC(data, PGNlength) && ParseModID(data[2]) == MDL.ID)
 		{
+#if ISOBUS_VT
+			TC_RCUnitsIgnored();	// the VT build sets these on the VT (Group3_Step2 design § 21 P1)
+#else
 			float Factor;
 			memcpy(&Factor, data + 5, 4);
 			TC_SetUnits(ParseSenID(data[2]), data[3] | data[4] << 8, Factor);
@@ -481,6 +488,7 @@ void ReadPGNs(byte data[], uint16_t len)
 			TC_SetMeterCal(ParseSenID(data[2]), Cal);
 
 			TC_SetControlType(ParseSenID(data[2]), data[13]);
+#endif
 		}
 		break;
 #endif

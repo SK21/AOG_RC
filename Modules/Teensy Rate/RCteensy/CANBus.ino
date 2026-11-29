@@ -16,6 +16,10 @@ uint32_t RC_LastRateCommand = 0;	// millis() of RC's last rate command for this 
 									// while the TC commands and it is ignored; for step 2's rate source (Group3_Step1 design § 9)
 #if ISOBUS_VT
 std::shared_ptr<isobus::PartneredControlFunction> ISOBUSvtPartner;	// the VT (ISOBUS_VT.ino); declared here, ISOBUS_TC.ino compiles before it
+// ISOBUS_TC.ino, used here and in Receive.ino (Visual Micro makes no prototypes for one-line functions)
+void TC_RCUnitsIgnored();
+void TC_RCPidIgnored();
+void TC_RCCalIgnored();
 #endif
 std::shared_ptr<isobus::DiagnosticProtocol> ISOBUSdiag;
 const std::size_t CANqueueSize = 64;	// receive/transmit queue depth; a firmware update block is 34 frames
@@ -430,10 +434,14 @@ void CANBus_Handle(const CAN_message_t& msg) {
 			// buf[0] ModSenId (CAN: low = module, high = sensor), buf[1-2] DDI, buf[3-6] float, buf[7] control type
 			if ((msg.buf[0] & 0x0F) == MDL.ID)
 			{
+#if ISOBUS_VT
+				TC_RCUnitsIgnored();	// set on the VT (Group3_Step2 design § 21 P1)
+#else
 				float Factor;
 				memcpy(&Factor, msg.buf + 3, 4);
 				TC_SetUnits(msg.buf[0] >> 4, msg.buf[1] | msg.buf[2] << 8, Factor);
 				TC_SetControlType(msg.buf[0] >> 4, msg.buf[7]);
+#endif
 			}
 			break;
 
@@ -441,9 +449,13 @@ void CANBus_Handle(const CAN_message_t& msg) {
 			// buf[0] ModSenId (CAN: low = module, high = sensor), buf[1-4] float pulses per metered unit
 			if ((msg.buf[0] & 0x0F) == MDL.ID)
 			{
+#if ISOBUS_VT
+				TC_RCUnitsIgnored();	// set on the VT (§ 21 P1)
+#else
 				float Cal;
 				memcpy(&Cal, msg.buf + 1, 4);
 				TC_SetMeterCal(msg.buf[0] >> 4, Cal);
+#endif
 			}
 			break;
 #endif
@@ -602,6 +614,9 @@ void CANBus_HandlePidSettings1(const CAN_message_t& msg) {
 	if (modId != MDL.ID) return;
 	if (senId >= MaxProductCount) return;
 
+#if ISOBUS_ENABLED && ISOBUS_VT
+	TC_RCPidIgnored();	// the VT build sets PID on the VT (Group3_Step2 design § 21 P1)
+#else
 	// MaxPWM/MinPWM sent as percentage, convert to 0-255 range
 	Sensor[senId].MaxPWM = (255.0 * msg.buf[1] / 100.0);
 	Sensor[senId].MinPWM = (255.0 * msg.buf[2] / 100.0);
@@ -624,6 +639,7 @@ void CANBus_HandlePidSettings1(const CAN_message_t& msg) {
 	Sensor[senId].Deadband = msg.buf[5] / 1000.0;  // Actual X 10, convert to fraction
 	Sensor[senId].BrakePoint = msg.buf[6];
 	Sensor[senId].PIDslowAdjust = msg.buf[7];
+#endif
 }
 
 void CANBus_HandlePidSettings2(const CAN_message_t& msg) {
@@ -635,11 +651,15 @@ void CANBus_HandlePidSettings2(const CAN_message_t& msg) {
 	if (modId != MDL.ID) return;
 	if (senId >= MaxProductCount) return;
 
+#if ISOBUS_ENABLED && ISOBUS_VT
+	TC_RCPidIgnored();	// § 21 P1
+#else
 	Sensor[senId].SlewRate = msg.buf[1];
 	Sensor[senId].MaxIntegral = msg.buf[2] / 10.0;  // Actual X 10
 	Sensor[senId].TimedAdjust = msg.buf[3] | (msg.buf[4] << 8);
 	Sensor[senId].TimedPause = msg.buf[5] | (msg.buf[6] << 8);
 	Sensor[senId].PIDtime = msg.buf[7];
+#endif
 }
 
 void CANBus_HandlePidSettings3(const CAN_message_t& msg) {
@@ -651,6 +671,9 @@ void CANBus_HandlePidSettings3(const CAN_message_t& msg) {
 	if (modId != MDL.ID) return;
 	if (senId >= MaxProductCount) return;
 
+#if ISOBUS_ENABLED && ISOBUS_VT
+	TC_RCPidIgnored();	// § 21 P1
+#else
 	Sensor[senId].TimedMinStart = msg.buf[1] / 100.0;
 	// PulseMinHz sent as Hz*10, convert to microseconds (max pulse time)
 	if (msg.buf[2] > 0) {
@@ -662,6 +685,7 @@ void CANBus_HandlePidSettings3(const CAN_message_t& msg) {
 		Sensor[senId].PulseMin = 1000000 / pulseMaxHz;  // Hz to micros
 	}
 	Sensor[senId].SampleWindow = constrain(msg.buf[5], 5, 200);	// flow window centiseconds (x10 ms), 50-2000 ms
+#endif
 }
 
 void CANBus_HandleWheelConfig(const CAN_message_t& msg) {
@@ -687,8 +711,12 @@ void CANBus_HandleFlowCal(const CAN_message_t& msg) {
 	if (modId != MDL.ID) return;
 	if (senId >= MaxProductCount) return;
 
+#if ISOBUS_ENABLED && ISOBUS_VT
+	TC_RCCalIgnored();	// the meter cal is set on the VT (calibration, § 20); 32500 itself is ignored (§ 21 P1)
+#else
 	uint32_t calRaw = msg.buf[1] | (msg.buf[2] << 8) | ((uint32_t)msg.buf[3] << 16);
 	Sensor[senId].MeterCal = calRaw / 1000.0;
+#endif
 }
 
 void CANBus_HandleMaxPressure(const CAN_message_t& msg) {
