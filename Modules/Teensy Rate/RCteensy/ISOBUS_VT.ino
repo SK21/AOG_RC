@@ -55,6 +55,7 @@ const uint8_t VT_WHITE = 1;			// input fields
 const uint8_t VT_SILVER = 7;		// mask background, as AOG-TaskController's pool
 const uint8_t VT_GREY = 8;			// section off
 const uint8_t VT_LIME = 10;			// section on
+const uint8_t VT_RED = 12;			// section switched off by the operator
 const uint8_t VT_FONT_8X12 = 2;
 const uint8_t VT_FONT_12X16 = 3;
 const uint8_t VT_FONT_16X24 = 5;
@@ -100,6 +101,10 @@ const uint8_t VT_ROW_STATE = 7;
 const uint16_t VT_ID_SECTION_CONTAINER_BASE = 2300;	// + s
 const uint16_t VT_ID_SECTION_RECT_BASE = 2320;		// + s
 const uint16_t VT_ID_SECTION_FILL_BASE = 2340;		// + s
+const uint16_t VT_ID_SECTION_BUTTON_BASE = 2360;	// + s: touch switches the section on / off (batch 15b)
+const uint8_t VT_KEYCODE_SECTION_BASE = 40;			// its key code: 40 + s
+const uint16_t VT_ID_RATE_AUTO = 2006;				// "Rate: Auto/Manual/Mixed", run screen header line 2
+const uint16_t VT_ID_SECTIONS_AUTO = 2007;			// "Sections: Auto/Manual", run screen header line 2
 const uint16_t VT_ID_SPEED_LABEL = 2400;
 const uint16_t VT_ID_SPEED = 2401;
 const uint16_t VT_ID_SPEED_VAR = 2402;
@@ -161,6 +166,8 @@ enum VT_Key : uint8_t
 	VT_KEY_YES,
 	VT_KEY_NO,
 	VT_KEY_VR_ALL,		// run page: VR for every product (as RC's one VR button)
+	VT_KEY_AUTO_ALL,	// run page: auto / manual for every product, "Man Rate" / "Auto Rate" (batch 15b)
+	VT_KEY_AUTO_SEC,	// run page: AOG's section control / manual sections, "Man Sec" / "Auto Sec" (batch 15b)
 	VT_KEY_COUNT
 };
 
@@ -243,6 +250,10 @@ enum VT_Slot : uint8_t
 	VT_SLOT_P_VARRATE,
 	VT_SLOT_P_OPRATE_UNIT,
 	VT_SLOT_KEY_AUTO,
+	VT_SLOT_KEY_AUTO_ALL,
+	VT_SLOT_KEY_AUTO_SEC,
+	VT_SLOT_RATE_AUTO,
+	VT_SLOT_SECTIONS_AUTO,
 	VT_SLOT_P_CONTROL,
 	VT_SLOT_S_MODE,
 	VT_SLOT_S_MODULE,
@@ -523,12 +534,14 @@ FLASHMEM void VT_BuildPool()
 	w.LineAttributes(VT_ID_LINE_BLACK, VT_BLACK, 1);
 
 	// data mask children
-	const uint8_t MaskCount = 3 + 5 + VT_ROWS + VT_SECTIONS + 10;	// title, master, VR, heads, rows, sections, footer (number variables are not children)
+	const uint8_t MaskCount = 5 + 5 + VT_ROWS + VT_SECTIONS + 10;	// title, master, VR, rate, sections state, heads, rows, sections, footer (number variables are not children)
 	VT_Child mask[MaskCount];
 	uint8_t n = 0;
 	mask[n++] = { VT_ID_TITLE, 5, 10 };		// the module is on the working set button
 	mask[n++] = { VT_ID_MASTER, 215, 14 };
 	mask[n++] = { VT_ID_VR_ALL, 365, 14 };
+	mask[n++] = { VT_ID_RATE_AUTO, 215, 36 };		// header line 2: what Man/Auto Rate and Man/Auto Sec set
+	mask[n++] = { VT_ID_SECTIONS_AUTO, 345, 36 };	// "Sections: Manual" is 128 wide: x 345 keeps it on the mask
 	const int16_t HeadX[5] = { 5, 122, 202, 290, 384 };
 	for (uint8_t i = 0; i < 5; i++) mask[n++] = { static_cast<uint16_t>(VT_ID_HEAD_BASE + i), HeadX[i], 55 };
 	for (uint8_t r = 0; r < VT_ROWS; r++) mask[n++] = { VT_RowID(r, VT_ROW_CONTAINER), 0, static_cast<int16_t>(78 + 45 * r) };
@@ -549,6 +562,8 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_TITLE, 180, 30, VT_ID_FONT_LARGE, 11, "RateControl");
 	w.OutputString(VT_ID_MASTER, 132, 20, VT_ID_FONT_NORMAL, 11, "Master:");
 	w.OutputString(VT_ID_VR_ALL, 110, 20, VT_ID_FONT_NORMAL, 9, "VR:");
+	w.OutputString(VT_ID_RATE_AUTO, 120, 16, VT_ID_FONT_SMALL, 12, "Rate:");
+	w.OutputString(VT_ID_SECTIONS_AUTO, 130, 16, VT_ID_FONT_SMALL, 16, "Sections:");
 	w.OutputString(VT_ID_MESSAGE, 176, 16, VT_ID_FONT_SMALL, 22, "");
 	const char* Heads[5] = { "Product", "Target", "Actual", "Unit", "State" };
 	for (uint8_t i = 0; i < 5; i++)
@@ -581,12 +596,14 @@ FLASHMEM void VT_BuildPool()
 		w.OutputString(VT_RowID(r, VT_ROW_STATE), 96, 20, VT_ID_FONT_NORMAL, 8, "");
 	}
 
-	// sections: each its own fill, so its colour changes alone
+	// sections: each a button (touch switches it on / off, batch 15b) in a container (hidden past the section
+	// count) holding its own fill, so its colour changes alone
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
-		const VT_Child sec[] = { { static_cast<uint16_t>(VT_ID_SECTION_RECT_BASE + s), 0, 0 } };
+		const VT_Child sec[] = { { static_cast<uint16_t>(VT_ID_SECTION_BUTTON_BASE + s), 0, 0 } };
 		w.Container(VT_ID_SECTION_CONTAINER_BASE + s, 26, 40, sec, 1);
-		w.Rectangle(VT_ID_SECTION_RECT_BASE + s, 26, 40, VT_ID_LINE_BLACK, VT_ID_SECTION_FILL_BASE + s);
+		w.Button(VT_ID_SECTION_BUTTON_BASE + s, 26, 40, VT_KEYCODE_SECTION_BASE + s, VT_ID_SECTION_RECT_BASE + s, 2, 2);
+		w.Rectangle(VT_ID_SECTION_RECT_BASE + s, 22, 36, VT_ID_LINE_BLACK, VT_ID_SECTION_FILL_BASE + s);
 		w.FillAttributes(VT_ID_SECTION_FILL_BASE + s, VT_GREY);
 	}
 
@@ -604,18 +621,25 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_SOURCE, 96, 16, VT_ID_FONT_SMALL, 12, "Source:");
 
 	// keys: a label filling each (key code = index + 1); + and - in the large font
-	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "VR", "Manual", "+", "-", "Back", "Mode", "Yes", "No", "VR" };	// Auto key: what it does, "Manual" / "Auto" (VT_SLOT_KEY_AUTO)
+	// Auto, Man/Auto Rate and Man/Auto Sec keys say what a press does (VT_SLOT_KEY_AUTO, _AUTO_ALL, _AUTO_SEC):
+	// their strings are as long as the longest text ("Auto\nRate" 9, "Auto\nSec" 8). Two lines (a line feed ends a
+	// line, ISO 11783-6): the bench VT draws keys ~65 px wide in the same font, so 8 characters on one line were cut off
+	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "VR", "Manual", "+", "-", "Back", "Mode", "Yes", "No", "VR", "Man\nRate", "Man\nSec" };
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		bool large = (k == VT_KEY_PLUS || k == VT_KEY_MINUS);
+		uint8_t length = strlen(KeyText[k]);
+		if (k == VT_KEY_AUTO_ALL) length = 9;
+		if (k == VT_KEY_AUTO_SEC) length = 8;
 		w.Key(VT_ID_KEY_BASE + k, k + 1, VT_ID_KEY_LABEL_BASE + k);
-		w.OutputString(VT_ID_KEY_LABEL_BASE + k, VT_DESIGNATOR_HEIGHT, VT_DESIGNATOR_HEIGHT, large ? VT_ID_FONT_LARGE : VT_ID_FONT_SMALL, strlen(KeyText[k]), KeyText[k], VT_CENTRE_MIDDLE);
+		w.OutputString(VT_ID_KEY_LABEL_BASE + k, VT_DESIGNATOR_HEIGHT, VT_DESIGNATOR_HEIGHT, large ? VT_ID_FONT_LARGE : VT_ID_FONT_SMALL, length, KeyText[k], VT_CENTRE_MIDDLE);
 	}
-	const uint16_t RunKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_VR_ALL, VT_ID_KEY_BASE + VT_KEY_SETUP };
+	const uint16_t RunKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_VR_ALL, VT_ID_KEY_BASE + VT_KEY_AUTO_ALL,
+		VT_ID_KEY_BASE + VT_KEY_AUTO_SEC, VT_ID_KEY_BASE + VT_KEY_SETUP };
 	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_VR, VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_PLUS, VT_ID_KEY_BASE + VT_KEY_MINUS, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_MODE, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t ConfirmKeys[] = { VT_ID_KEY_BASE + VT_KEY_YES, VT_ID_KEY_BASE + VT_KEY_NO };
-	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 3);
+	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 2);
 	w.SoftKeyMask(VT_ID_SKM_CONFIRM, ConfirmKeys, 2);
@@ -731,6 +755,12 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_P_OPRATE_UNIT, VT_ID_P_OPRATE_UNIT, 8);
 	VT_SetSlot(VT_SLOT_KEY_AUTO, VT_ID_KEY_LABEL_BASE + VT_KEY_AUTO, 6);
 	VT_Str[VT_SLOT_KEY_AUTO].Centred = true;
+	VT_SetSlot(VT_SLOT_KEY_AUTO_ALL, VT_ID_KEY_LABEL_BASE + VT_KEY_AUTO_ALL, 9);
+	VT_Str[VT_SLOT_KEY_AUTO_ALL].Centred = true;
+	VT_SetSlot(VT_SLOT_KEY_AUTO_SEC, VT_ID_KEY_LABEL_BASE + VT_KEY_AUTO_SEC, 8);
+	VT_Str[VT_SLOT_KEY_AUTO_SEC].Centred = true;
+	VT_SetSlot(VT_SLOT_RATE_AUTO, VT_ID_RATE_AUTO, 12);
+	VT_SetSlot(VT_SLOT_SECTIONS_AUTO, VT_ID_SECTIONS_AUTO, 16);
 	VT_SetSlot(VT_SLOT_P_CONTROL, VT_ID_P_CONTROL, 13);
 	VT_SetSlot(VT_SLOT_S_MODE, VT_ID_S_MODE, 8);
 	VT_SetSlot(VT_SLOT_S_MODULE, VT_ID_S_MODULE, 3);
@@ -967,13 +997,17 @@ void VT_ScanRun(uint8_t& budget)
 		}
 	}
 
-	// sections: the outputs actually driven
+	// sections: red = switched off on the VT, lime = output driven, grey = switched on, not driven (Q3 of § 17)
 	uint16_t driven = NewLo | (static_cast<uint16_t>(NewHi) << 8);
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
 		bool shown = s < TCset.SectionCount;
 		VT_SendShown(VT_ID_SECTION_CONTAINER_BASE + s, shown, VT_SentSectionShown[s], budget);
-		if (shown) VT_SendColour(VT_ID_SECTION_FILL_BASE + s, bitRead(driven, s) ? VT_LIME : VT_GREY, VT_SentSectionColour[s], budget);
+		if (shown)
+		{
+			uint8_t colour = !TC_SectionSwitchOn(s) ? VT_RED : (bitRead(driven, s) ? VT_LIME : VT_GREY);
+			VT_SendColour(VT_ID_SECTION_FILL_BASE + s, colour, VT_SentSectionColour[s], budget);
+		}
 	}
 
 	// footer
@@ -1011,6 +1045,12 @@ void VT_Scan()
 	VT_Want(VT_SLOT_MASTER, MasterOn ? "Master: On" : "Master: Off");
 	uint8_t vrOn = VT_ProductsWithVR();
 	VT_Want(VT_SLOT_VR_ALL, (vrOn == 0) ? "VR: Off" : ((vrOn == VT_ProductCount()) ? "VR: On" : "VR: Mixed"));
+	uint8_t rateAuto = TC_RateAutoState();		// fans don't count (always auto)
+	VT_Want(VT_SLOT_RATE_AUTO, (rateAuto == 0) ? "Rate: Auto" : ((rateAuto == 1) ? "Rate: Manual" : "Rate: Mixed"));
+	VT_Want(VT_SLOT_KEY_AUTO_ALL, (rateAuto == 0) ? "Man\nRate" : "Auto\nRate");		// what the key does, two lines
+	if (!TC_Terminal()) VT_Want(VT_SLOT_SECTIONS_AUTO, "Sections: RC");
+	else VT_Want(VT_SLOT_SECTIONS_AUTO, TC_AutoSections ? "Sections: Auto" : "Sections: Manual");
+	VT_Want(VT_SLOT_KEY_AUTO_SEC, TC_AutoSections ? "Man\nSec" : "Auto\nSec");		// what the key does, two lines
 	VT_Want(VT_SLOT_SPEED_SOURCE, VT_SpeedSourceText());
 	VT_Want(VT_SLOT_TC_LINK, ISOBUStc->get_is_connected() ? "TC: connected" : "TC: waiting");
 	if (VT_MessageUntil != 0 && static_cast<int32_t>(millis() - VT_MessageUntil) >= 0)
@@ -1177,6 +1217,14 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_Message("No VR in this build");
 #endif
 				break;
+			case VT_KEY_AUTO_ALL:
+				if (!TC_ToggleAutoAll()) VT_Message("RC app mode");
+				break;
+			case VT_KEY_AUTO_SEC:
+				if (!TC_SetAutoSections(!TC_AutoSections)) VT_Message("RC app mode");
+				else if (!TC_ProcessDataReady()) VT_Message("No TC");
+				else if (!TC_AogTcSeen()) VT_Message("Sections: on terminal");	// not AOG-TC: only the local off mask works
+				break;
 			case VT_KEY_AUTO:
 				if (!TC_Terminal()) VT_Message("RC app mode");
 				else if (Sensor[r].ControlType == Fan_ct && AutoOn[r]) VT_Message("A fan is always auto");
@@ -1207,7 +1255,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	}
 }
 
-// a product name on the run page touched: select that product and open its page
+// run page buttons: a product name selects that product and opens its page; a section switches it on / off
 void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 {
 	using Code = isobus::VirtualTerminalClient::KeyActivationCode;
@@ -1219,6 +1267,12 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			VT_Selected = r;
 			VT_ShowMask(VT_ID_MASK_PRODUCT);
 		}
+	}
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_SECTION_BUTTON_BASE && event.objectID < VT_ID_SECTION_BUTTON_BASE + VT_SECTIONS)
+	{
+		uint8_t s = static_cast<uint8_t>(event.objectID - VT_ID_SECTION_BUTTON_BASE);
+		if (!TC_SetSectionSwitch(s, !TC_SectionSwitchOn(s))) VT_Message(TC_Terminal() ? "No such section" : "RC app mode");
+		VT_LastScan = millis() - VT_SCAN_MS;	// the new colour at once
 	}
 }
 

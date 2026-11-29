@@ -127,6 +127,11 @@ float TC_TargetRate[TCmaxRates];		// from the TC, litres, kg or seeds per ha; RA
 bool TC_UnitsWarned[TCmaxRates];		// "units not set" printed once
 byte TC_SectionLo = 0;					// Terminal mode: the TC's sections, driven while master is on
 byte TC_SectionHi = 0;
+// Terminal mode, the operator's section switches (Group3_Step2 design § 17, batch 15b), RAM only: back to
+// all on + auto at power-up and on a mode change, kept through a TC loss or join (Q2)
+uint16_t TC_SectionSwitchOff = 0;		// a 1 = section switched off on the VT: held off on the board and in AOG
+bool TC_AutoSections = true;			// true = AOG's section control, false = manual sections (ON bits to AOG)
+bool TC_LinkChanged = false;			// a switch or Auto Sec changed: the master message goes at once
 int16_t TC_ManualPWM[TCmaxRates];		// Terminal mode, manual: the operator's PWM (-255 to 255), driven only
 										// while master and a section are on (Group3_Step2 design § 14 G7)
 
@@ -152,7 +157,7 @@ uint32_t TC_LastActualSectionReport = 0;
 // is shared by other open-source TCs, so an OEM or other TC gets nothing.
 // Bytes: 0-1 'R' 'C', 2 version (high nibble) + type (low nibble).
 //   type 1, board -> TC: 3 flags (bit 0 master on, bit 1 section control auto, bit 2 Terminal mode),
-//     4-7 section switches, 2 bits each (0 auto, 1 off, 2 on; 15a: all auto)
+//     4-7 section switches, 2 bits each (0 auto, 1 off, 2 on), section s at byte 4 + s / 4, bits 2 (s % 4)
 //   type 2, AOG-TC -> board (hello): 3 AOG-TC major version, 4 minor
 const uint32_t TC_PGN_PROPRIETARY_A = 0xEF00;
 const uint16_t TC_OPEN_AG_CODE = 1407;
@@ -531,6 +536,7 @@ bool TC_SetControlMode(uint8_t Mode)
 	else if (Mode != TCset.ControlMode)
 	{
 		TC_ClearOutputs();
+		TC_ResetSectionSwitches();
 		TCset.ControlMode = Mode;
 		TC_SaveSettings();
 		if (!TC_Terminal() && !TC_InCommand)
@@ -597,9 +603,14 @@ bool TC_SendMasterToTC(bool Leaving)
 		const bool On = MasterOn && TC_Terminal();
 		uint8_t data[8] = { 'R', 'C', static_cast<uint8_t>((TC_PA_VERSION << 4) | TC_PA_MASTER), 0, 0, 0, 0, 0 };
 		if (On) data[3] |= 0x01;
-		data[3] |= 0x02;					// section control auto (15a always; 15b adds the Auto Sec key)
+		if (TC_AutoSections) data[3] |= 0x02;	// section control auto (Auto Sec)
 		if (TC_Terminal()) data[3] |= 0x04;
-		// bytes 4-7: section switches, all 0 = auto in 15a (15b)
+		// bytes 4-7: section switches, 2 bits each: 0 auto, 1 off, 2 on (manual sections)
+		for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
+		{
+			uint8_t state = !TC_SectionSwitchOn(s) ? 1 : (TC_AutoSections ? 0 : 2);
+			data[4 + s / 4] |= static_cast<uint8_t>(state << (2 * (s % 4)));
+		}
 		Result = isobus::CANNetworkManager::CANNetwork.send_can_message(TC_PGN_PROPRIETARY_A, data, sizeof(data), ISOBUSicf, ISOBUStcPartner);
 		if (Result)
 		{
@@ -619,6 +630,11 @@ void TC_UpdateMasterLink()
 		TC_LastMasterOn = MasterOn;
 		Changed = true;
 		if (TC_ProcessDataReady()) ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualWorkState));
+	}
+	if (TC_LinkChanged)
+	{
+		TC_LinkChanged = false;
+		Changed = true;		// a section switch or Auto Sec: at once (15b)
 	}
 
 	const bool Terminal = TC_Terminal();
@@ -688,6 +704,108 @@ void TC_SetManualPWM(uint8_t r, int16_t PWM)
 		if (PWM > 255) PWM = 255;
 		TC_ManualPWM[r] = PWM;
 	}
+}
+
+// ---- section switches, Auto Sec, auto / manual for all products (§ 17, batch 15b) ----
+
+// the TC's sections the operator hasn't switched off (Terminal mode, before the master gate)
+void TC_SwitchedSections(byte& Lo, byte& Hi)
+{
+	Lo = TC_SectionLo & static_cast<byte>(~TC_SectionSwitchOff & 0xFF);
+	Hi = TC_SectionHi & static_cast<byte>((~TC_SectionSwitchOff >> 8) & 0xFF);
+}
+
+bool TC_SectionSwitchOn(uint8_t s)
+{
+	return (s < TCmaxSections) && !bitRead(TC_SectionSwitchOff, s);
+}
+
+// section s (0-15) switched on / off on the VT (Terminal mode only). Off: held off on the board at once
+// and in AOG; on: back to AOG's auto, or turned on in AOG with manual sections (Q1: the board waits for AOG)
+bool TC_SetSectionSwitch(uint8_t s, bool On)
+{
+	bool Result = false;
+	if (!TC_Terminal())
+	{
+		Serial.println(F("TC: sections come from RC in RC app mode"));
+	}
+	else if (s >= TCset.SectionCount)
+	{
+		Serial.println(F("TC: no such section"));
+	}
+	else
+	{
+		if (On) bitClear(TC_SectionSwitchOff, s); else bitSet(TC_SectionSwitchOff, s);
+		TC_LinkChanged = true;
+		Serial.print(F("TC: section "));
+		Serial.print(s + 1);
+		Serial.println(On ? F(" switched on") : F(" switched off"));
+		Result = true;
+	}
+	return Result;
+}
+
+// Auto Sec: AOG's section control (true) or manual sections (Terminal mode only)
+bool TC_SetAutoSections(bool On)
+{
+	bool Result = false;
+	if (!TC_Terminal())
+	{
+		Serial.println(F("TC: section control comes from RC in RC app mode"));
+	}
+	else
+	{
+		TC_AutoSections = On;
+		TC_LinkChanged = true;
+		Serial.println(On ? F("TC: sections auto (AOG's section control)") : F("TC: sections manual"));
+		Result = true;
+	}
+	return Result;
+}
+
+// the operator's section choices back to all on + auto (power-up, mode change; Q2)
+void TC_ResetSectionSwitches()
+{
+	TC_SectionSwitchOff = 0;
+	TC_AutoSections = true;
+	TC_LinkChanged = true;
+}
+
+// products other than fans (a fan is always auto): 0 all auto, 1 all manual, 2 mixed; all auto with none
+uint8_t TC_RateAutoState()
+{
+	uint8_t Auto = 0;
+	uint8_t Manual = 0;
+	for (uint8_t r = 0; r < TC_RateCount(); r++)
+	{
+		if (Sensor[r].ControlType != Fan_ct)
+		{
+			if (AutoOn[r]) Auto++; else Manual++;
+		}
+	}
+	uint8_t Result = 0;
+	if (Manual > 0) Result = (Auto > 0) ? 2 : 1;
+	return Result;
+}
+
+// one key for all products, as RC's Auto / Manual button: all auto -> all manual, otherwise all auto
+bool TC_ToggleAutoAll()
+{
+	bool Result = false;
+	if (!TC_Terminal())
+	{
+		Serial.println(F("TC: auto / manual comes from RC in RC app mode"));
+	}
+	else
+	{
+		bool ToAuto = (TC_RateAutoState() != 0);
+		for (uint8_t r = 0; r < TC_RateCount(); r++)
+		{
+			if (Sensor[r].ControlType != Fan_ct) TC_SetAuto(r, ToAuto);
+		}
+		Result = true;
+	}
+	return Result;
 }
 
 // the operator's rate for a product, per ha; also the DDOP default rate (re-uploaded once master is off)
@@ -849,11 +967,13 @@ void TC_ApplyCondensedWorkState(int32_t value)
 	}
 	if (TC_Terminal())
 	{
-		// the operator's master gates the TC's sections (TC_Update)
+		// the operator's master and section switches gate the TC's sections (TC_Update)
 		TC_SectionLo = Lo;
 		TC_SectionHi = Hi;
-		RelayLo = MasterOn ? Lo : 0;
-		RelayHi = MasterOn ? Hi : 0;
+		byte SwLo, SwHi;
+		TC_SwitchedSections(SwLo, SwHi);
+		RelayLo = MasterOn ? SwLo : 0;
+		RelayHi = MasterOn ? SwHi : 0;
 	}
 	else
 	{
@@ -1255,6 +1375,16 @@ void TC_PrintStatus()
 		Serial.print((millis() - TC_MasterSentAt) / 1000.0f, 1);
 		Serial.println(F(" s ago"));
 	}
+	Serial.print(F("  sections "));
+	Serial.print(TC_AutoSections ? F("auto") : F("manual"));
+	Serial.print(F(", switches 1-"));
+	Serial.print(TCset.SectionCount);
+	Serial.print(F(": "));
+	for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++) Serial.print(TC_SectionSwitchOn(s) ? F("1") : F("0"));
+	Serial.print(F(", TC asks 0x"));
+	Serial.print(TC_SectionHi, HEX);
+	Serial.print(F(" "));
+	Serial.println(TC_SectionLo, HEX);
 	for (uint8_t r = 0; r < TC_RateCount(); r++)
 	{
 		Serial.print(F("  bin "));
@@ -1290,6 +1420,9 @@ void TC_PrintStatus()
 //   o<bin> <r>  operator rate for the bin, per ha (e.g. o0 120)
 //   v<bin>      the operator's VR on / off for the bin (off: 158 stays 0, operator rate)
 //   a<bin>      auto / manual for the bin (Terminal mode; manual + / - on the VT's product page)
+//   A           auto / manual for all products (Terminal mode; all auto -> all manual, otherwise all auto)
+//   s<n>        section n (1-16) switched on / off (Terminal mode)
+//   S           Auto Sec: AOG's section control / manual sections (Terminal mode)
 //   ?           status
 // Bench tools for the Group 2 step 3 tests (TC_RX_DDIS):
 //   r<bin>      refuse the next 158 = 1 (answer 0)
@@ -1331,6 +1464,19 @@ void TC_SerialCommands()
 				{
 					TC_SetAuto(Bin, !AutoOn[Bin]);
 				}
+				else if (Cmd == 'A')
+				{
+					TC_ToggleAutoAll();
+				}
+				else if (Cmd == 's' && Len > 1 && atoi(Line + 1) >= 1)
+				{
+					uint8_t s = static_cast<uint8_t>(atoi(Line + 1) - 1);
+					TC_SetSectionSwitch(s, !TC_SectionSwitchOn(s));
+				}
+				else if (Cmd == 'S')
+				{
+					TC_SetAutoSections(!TC_AutoSections);
+				}
 #if TC_RX_DDIS
 				else if (Cmd == 'v' && BinOk)
 				{
@@ -1365,9 +1511,9 @@ void TC_SerialCommands()
 				else
 				{
 #if TC_RX_DDIS
-					Serial.println(F("TC: t, M, o<bin> <rate>, v<bin>, a<bin>, ?; bench r<bin>, x<bin> [n], d"));
+					Serial.println(F("TC: t, M, o<bin> <rate>, v<bin>, a<bin>, A, s<n>, S, ?; bench r<bin>, x<bin> [n], d"));
 #else
-					Serial.println(F("TC: t, M, o<bin> <rate>, a<bin>, ?"));
+					Serial.println(F("TC: t, M, o<bin> <rate>, a<bin>, A, s<n>, S, ?"));
 #endif
 				}
 			}
@@ -1394,9 +1540,12 @@ void TC_Update()
 
 	if (TC_Terminal())
 	{
-		// the operator's master gates the TC's sections
-		RelayLo = MasterOn ? TC_SectionLo : 0;
-		RelayHi = MasterOn ? TC_SectionHi : 0;
+		// the operator's master and section switches gate the TC's sections (a switched-off section
+		// stops here at once, without waiting for AOG; also with an OEM TC)
+		byte SwLo, SwHi;
+		TC_SwitchedSections(SwLo, SwHi);
+		RelayLo = MasterOn ? SwLo : 0;
+		RelayHi = MasterOn ? SwHi : 0;
 
 		// manual drives only with master and a section on (Q1, D3: no application without the TC's sections)
 		bool CanApply = MasterOn && (RelayLo || RelayHi);
