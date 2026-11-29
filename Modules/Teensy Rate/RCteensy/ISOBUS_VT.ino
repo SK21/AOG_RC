@@ -1,19 +1,20 @@
 // ISOBUS_VT.ino - run screen and controls on a virtual terminal (ISOBUS build with ISOBUS_VT only)
 // Group 3 step 1 (IsoBus\Group3_Step1_VT_Run_Screen_Design.md): the run screen. Per product:
-// target, actual, unit and state; the sections; speed, width, the TC link and the command source
-// (RC / TC / Term / None). No RC link line: RC sends no rate commands to an ISOBUS product's board
-// (it goes through AOG-TaskController), and Source already shows RC when RC drives the board.
-// Group 3 step 2a-2 (Group3_Step2_Rate_Source_Design.md § 14): soft keys and pages.
-// - Run: keys Master, VR (all products), Setup; header master and VR state. Each product name is a
-//   button (the VT's own border): touch it, or on a VT without touch move the VT's focus to it and
-//   press Enter, to open that product's page.
-// - Product page (selected product): values, rate source, operator rate input, VR, auto / manual
-//   and the manual PWM; keys VR, Auto/Man, +, -, Back.
-// - Setup: control mode, firmware, module, description; keys Mode, Back. Mode opens a Yes / No
-//   confirm page.
-// The keys call ISOBUS_TC.ino (TC_SetMaster, TC_SetVrOff, TC_SetAuto, TC_SetManualPWM,
-// TC_SetOperatorRate, TC_SetControlMode). Master, auto / manual and + / - work in Terminal mode
-// only (RC sets them in RC app mode); a refused key shows a footer message for 3 s.
+// target, actual, unit and state; the sections; speed, width and the TC link.
+// The VT build is always Terminal mode (Group3_Step2_Rate_Source_Design.md § 18): the VT controls the
+// board and, through AOG-TaskController, AOG's auto and section buttons.
+// Group 3 step 2a-2 (§ 14), 15b (§ 17), keys as RC's main screen (§ 19):
+// - Run: keys Master, Rx (all products), Auto Rate (all products), Auto Sec, Setup. Each key's
+//   background colour shows its state (lime on, red off for Master, silver off, yellow mixed, red Rx on
+//   without a map rate), as RC's buttons do; no header status lines. Each product name is a button
+//   (the VT's own border): touch it, or on a VT without touch move the VT's focus to it and press
+//   Enter, to open that product's page. Each section is a button: touch switches it off / on.
+// - Product page (selected product): values, Rx state, base rate input, auto / manual and the PWM;
+//   keys Rx, Auto (coloured for the product), +, -, Back.
+// - Setup: firmware, module, description; key Back.
+// The keys call ISOBUS_TC.ino (TC_SetMaster, TC_SetVrOff, TC_SetAuto, TC_ToggleAutoAll,
+// TC_SetAutoSections, TC_SetSectionSwitch, TC_SetManualPWM, TC_SetOperatorRate); a refused key shows
+// a footer message for 3 s.
 //
 // The object pool is built in code at start-up (ISO 11783-6 binary records: object ID, type,
 // attributes), the same method as AOG-TaskController's rate source page (assign_page.cpp). All 6
@@ -55,7 +56,8 @@ const uint8_t VT_WHITE = 1;			// input fields
 const uint8_t VT_SILVER = 7;		// mask background, as AOG-TaskController's pool
 const uint8_t VT_GREY = 8;			// section off
 const uint8_t VT_LIME = 10;			// section on
-const uint8_t VT_RED = 12;			// section switched off by the operator
+const uint8_t VT_RED = 12;			// section switched off by the operator; Master off; Rx on without a map rate
+const uint8_t VT_YELLOW = 14;		// key: mixed (some products one way, some the other)
 const uint8_t VT_FONT_8X12 = 2;
 const uint8_t VT_FONT_12X16 = 3;
 const uint8_t VT_FONT_16X24 = 5;
@@ -74,22 +76,17 @@ const uint16_t VT_ID_LINE_BLACK = 110;
 const uint16_t VT_ID_MASK = 1000;			// run screen
 const uint16_t VT_ID_MASK_PRODUCT = 1001;
 const uint16_t VT_ID_MASK_SETUP = 1002;
-const uint16_t VT_ID_MASK_CONFIRM = 1003;
 const uint16_t VT_ID_SKM_RUN = 1100;		// soft key masks
 const uint16_t VT_ID_SKM_PRODUCT = 1101;
 const uint16_t VT_ID_SKM_SETUP = 1102;
-const uint16_t VT_ID_SKM_CONFIRM = 1103;
 const uint16_t VT_ID_KEY_BASE = 1200;		// key k: 1200 + k, its label 1300 + k
 const uint16_t VT_ID_KEY_LABEL_BASE = 1300;
 const uint16_t VT_ID_TITLE = 2000;
-const uint16_t VT_ID_SOURCE = 2002;
-const uint16_t VT_ID_MASTER = 2003;			// "Master: On/Off", run screen top right
 const uint16_t VT_ID_MESSAGE = 2004;		// footer message (refused key), on every mask
 const uint16_t VT_ID_HEAD_BASE = 2090;		// 2090-2094 column heads
 const uint16_t VT_ID_ROW_BASE = 2100;		// row r: 2100 + 10 r + offset below
 const uint16_t VT_ID_ROW_BUTTON_BASE = 2200;	// row r's name as a button: touch selects the product
-const uint8_t VT_KEYCODE_ROW_BASE = 20;		// its key code: 20 + r (soft keys use 1-14)
-const uint16_t VT_ID_VR_ALL = 2005;			// "VR: On/Off/Mixed", run screen header
+const uint8_t VT_KEYCODE_ROW_BASE = 20;		// its key code: 20 + r (soft keys use 1-10)
 const uint8_t VT_ROW_CONTAINER = 0;
 const uint8_t VT_ROW_NAME = 1;
 const uint8_t VT_ROW_TARGET = 2;
@@ -103,8 +100,6 @@ const uint16_t VT_ID_SECTION_RECT_BASE = 2320;		// + s
 const uint16_t VT_ID_SECTION_FILL_BASE = 2340;		// + s
 const uint16_t VT_ID_SECTION_BUTTON_BASE = 2360;	// + s: touch switches the section on / off (batch 15b)
 const uint8_t VT_KEYCODE_SECTION_BASE = 40;			// its key code: 40 + s
-const uint16_t VT_ID_RATE_AUTO = 2006;				// "Rate: Auto/Manual/Mixed", run screen header line 2
-const uint16_t VT_ID_SECTIONS_AUTO = 2007;			// "Sections: Auto/Manual", run screen header line 2
 const uint16_t VT_ID_SPEED_LABEL = 2400;
 const uint16_t VT_ID_SPEED = 2401;
 const uint16_t VT_ID_SPEED_VAR = 2402;
@@ -139,35 +134,26 @@ const uint8_t VT_P_LINES = 7;
 // setup page
 const uint16_t VT_ID_S_TITLE = 2600;
 const uint16_t VT_ID_S_LABEL_BASE = 2610;
-const uint16_t VT_ID_S_MODE = 2620;
 const uint16_t VT_ID_S_FIRMWARE = 2621;
 const uint16_t VT_ID_S_MODULE = 2622;
 const uint16_t VT_ID_S_DESCRIPTION = 2623;
 const uint16_t VT_ID_S_HINT = 2624;
-const uint8_t VT_S_LINES = 4;
+const uint8_t VT_S_LINES = 3;
 
-// mode change confirm page
-const uint16_t VT_ID_C_TITLE = 2700;
-const uint16_t VT_ID_C_QUESTION = 2701;
-const uint16_t VT_ID_C_LINE1 = 2702;
-const uint16_t VT_ID_C_LINE2 = 2703;
-
-// keys (index k: object 1200 + k, label 1300 + k, key code k + 1)
+// keys (index k: object 1200 + k, label 1300 + k, key code k + 1). Fixed labels; the background colour
+// shows the state (§ 19), as RC's main screen buttons
 enum VT_Key : uint8_t
 {
 	VT_KEY_MASTER = 0,
 	VT_KEY_SETUP,
-	VT_KEY_VR,
-	VT_KEY_AUTO,
+	VT_KEY_RX,			// product page: Rx for the selected product
+	VT_KEY_AUTO,		// product page: auto / manual for the selected product
 	VT_KEY_PLUS,
 	VT_KEY_MINUS,
 	VT_KEY_BACK,
-	VT_KEY_MODE,
-	VT_KEY_YES,
-	VT_KEY_NO,
-	VT_KEY_VR_ALL,		// run page: VR for every product (as RC's one VR button)
-	VT_KEY_AUTO_ALL,	// run page: auto / manual for every product, "Man Rate" / "Auto Rate" (batch 15b)
-	VT_KEY_AUTO_SEC,	// run page: AOG's section control / manual sections, "Man Sec" / "Auto Sec" (batch 15b)
+	VT_KEY_RX_ALL,		// run page: Rx for every product (as RC's one Rx button)
+	VT_KEY_AUTO_RATE,	// run page: auto / manual for every product
+	VT_KEY_AUTO_SEC,	// run page: AOG's section control / manual sections
 	VT_KEY_COUNT
 };
 
@@ -199,6 +185,7 @@ uint32_t VT_SentPTarget;
 uint32_t VT_SentPActual;
 uint32_t VT_SentPOpRate;
 uint32_t VT_SentPPWM;
+uint32_t VT_SentKeyColour[VT_KEY_COUNT];
 
 // pages and keys
 uint16_t VT_ActiveMask = VT_ID_MASK;
@@ -235,13 +222,10 @@ struct VT_StringSlot
 enum VT_Slot : uint8_t
 {
 	VT_SLOT_DESIGNATOR = 0,
-	VT_SLOT_SOURCE,
 	VT_SLOT_UNIT_BASE,							// + r
 	VT_SLOT_STATE_BASE = VT_SLOT_UNIT_BASE + VT_ROWS,	// + r
 	VT_SLOT_SPEED_SOURCE = VT_SLOT_STATE_BASE + VT_ROWS,
 	VT_SLOT_TC_LINK,
-	VT_SLOT_MASTER,
-	VT_SLOT_VR_ALL,
 	VT_SLOT_MESSAGE,
 	VT_SLOT_P_TITLE,
 	VT_SLOT_P_TARGET_UNIT,
@@ -249,19 +233,9 @@ enum VT_Slot : uint8_t
 	VT_SLOT_P_STATE,
 	VT_SLOT_P_VARRATE,
 	VT_SLOT_P_OPRATE_UNIT,
-	VT_SLOT_KEY_AUTO,
-	VT_SLOT_KEY_AUTO_ALL,
-	VT_SLOT_KEY_AUTO_SEC,
-	VT_SLOT_RATE_AUTO,
-	VT_SLOT_SECTIONS_AUTO,
 	VT_SLOT_P_CONTROL,
-	VT_SLOT_S_MODE,
 	VT_SLOT_S_MODULE,
 	VT_SLOT_S_DESCRIPTION,
-	VT_SLOT_S_HINT,
-	VT_SLOT_C_QUESTION,
-	VT_SLOT_C_LINE1,
-	VT_SLOT_C_LINE2,
 	VT_SLOT_COUNT
 };
 
@@ -534,14 +508,10 @@ FLASHMEM void VT_BuildPool()
 	w.LineAttributes(VT_ID_LINE_BLACK, VT_BLACK, 1);
 
 	// data mask children
-	const uint8_t MaskCount = 5 + 5 + VT_ROWS + VT_SECTIONS + 10;	// title, master, VR, rate, sections state, heads, rows, sections, footer (number variables are not children)
+	const uint8_t MaskCount = 1 + 5 + VT_ROWS + VT_SECTIONS + 9;	// title, heads, rows, sections, footer (number variables are not children)
 	VT_Child mask[MaskCount];
 	uint8_t n = 0;
-	mask[n++] = { VT_ID_TITLE, 5, 10 };		// the module is on the working set button
-	mask[n++] = { VT_ID_MASTER, 215, 14 };
-	mask[n++] = { VT_ID_VR_ALL, 365, 14 };
-	mask[n++] = { VT_ID_RATE_AUTO, 215, 36 };		// header line 2: what Man/Auto Rate and Man/Auto Sec set
-	mask[n++] = { VT_ID_SECTIONS_AUTO, 345, 36 };	// "Sections: Manual" is 128 wide: x 345 keeps it on the mask
+	mask[n++] = { VT_ID_TITLE, 0, 10 };		// centred; the module is on the working set button; the keys show master, Rx and auto (§ 19)
 	const int16_t HeadX[5] = { 5, 122, 202, 290, 384 };
 	for (uint8_t i = 0; i < 5; i++) mask[n++] = { static_cast<uint16_t>(VT_ID_HEAD_BASE + i), HeadX[i], 55 };
 	for (uint8_t r = 0; r < VT_ROWS; r++) mask[n++] = { VT_RowID(r, VT_ROW_CONTAINER), 0, static_cast<int16_t>(78 + 45 * r) };
@@ -554,16 +524,11 @@ FLASHMEM void VT_BuildPool()
 	mask[n++] = { VT_ID_WIDTH, 345, 410 };
 	mask[n++] = { VT_ID_WIDTH_UNIT, 410, 410 };
 	mask[n++] = { VT_ID_TC_LINK, 5, 440 };
-	mask[n++] = { VT_ID_SOURCE, 160, 440 };		// technical detail: in the footer, under the speed source
 	mask[n++] = { VT_ID_MESSAGE, 300, 440 };
 	w.DataMask(VT_ID_MASK, VT_ID_SKM_RUN, mask, n);
 
 	// header and column heads
-	w.OutputString(VT_ID_TITLE, 180, 30, VT_ID_FONT_LARGE, 11, "RateControl");
-	w.OutputString(VT_ID_MASTER, 132, 20, VT_ID_FONT_NORMAL, 11, "Master:");
-	w.OutputString(VT_ID_VR_ALL, 110, 20, VT_ID_FONT_NORMAL, 9, "VR:");
-	w.OutputString(VT_ID_RATE_AUTO, 120, 16, VT_ID_FONT_SMALL, 12, "Rate:");
-	w.OutputString(VT_ID_SECTIONS_AUTO, 130, 16, VT_ID_FONT_SMALL, 16, "Sections:");
+	w.OutputString(VT_ID_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 11, "RateControl", VT_CENTRE_MIDDLE);
 	w.OutputString(VT_ID_MESSAGE, 176, 16, VT_ID_FONT_SMALL, 22, "");
 	const char* Heads[5] = { "Product", "Target", "Actual", "Unit", "State" };
 	for (uint8_t i = 0; i < 5; i++)
@@ -618,34 +583,27 @@ FLASHMEM void VT_BuildPool()
 	w.NumberVariable(VT_ID_WIDTH_VAR);
 	w.OutputString(VT_ID_WIDTH_UNIT, 16, 16, VT_ID_FONT_SMALL, 1, "m");
 	w.OutputString(VT_ID_TC_LINK, 120, 16, VT_ID_FONT_SMALL, 13, "");
-	w.OutputString(VT_ID_SOURCE, 96, 16, VT_ID_FONT_SMALL, 12, "Source:");
 
-	// keys: a label filling each (key code = index + 1); + and - in the large font
-	// Auto, Man/Auto Rate and Man/Auto Sec keys say what a press does (VT_SLOT_KEY_AUTO, _AUTO_ALL, _AUTO_SEC):
-	// their strings are as long as the longest text ("Auto\nRate" 9, "Auto\nSec" 8). Two lines (a line feed ends a
-	// line, ISO 11783-6): the bench VT draws keys ~65 px wide in the same font, so 8 characters on one line were cut off
-	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "VR", "Manual", "+", "-", "Back", "Mode", "Yes", "No", "VR", "Man\nRate", "Man\nSec" };
+	// keys: a fixed label filling each (key code = index + 1); + and - in the large font. The background colour
+	// shows the state (§ 19, VT_ScanKeys). Two lines (a line feed ends a line, ISO 11783-6): the bench VT draws
+	// keys ~65 px wide in the same font, so 8 characters on one line were cut off
+	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "+", "-", "Back", "Rx", "Auto\nRate", "Auto\nSec" };
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		bool large = (k == VT_KEY_PLUS || k == VT_KEY_MINUS);
-		uint8_t length = strlen(KeyText[k]);
-		if (k == VT_KEY_AUTO_ALL) length = 9;
-		if (k == VT_KEY_AUTO_SEC) length = 8;
 		w.Key(VT_ID_KEY_BASE + k, k + 1, VT_ID_KEY_LABEL_BASE + k);
-		w.OutputString(VT_ID_KEY_LABEL_BASE + k, VT_DESIGNATOR_HEIGHT, VT_DESIGNATOR_HEIGHT, large ? VT_ID_FONT_LARGE : VT_ID_FONT_SMALL, length, KeyText[k], VT_CENTRE_MIDDLE);
+		w.OutputString(VT_ID_KEY_LABEL_BASE + k, VT_DESIGNATOR_HEIGHT, VT_DESIGNATOR_HEIGHT, large ? VT_ID_FONT_LARGE : VT_ID_FONT_SMALL, strlen(KeyText[k]), KeyText[k], VT_CENTRE_MIDDLE);
 	}
-	const uint16_t RunKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_VR_ALL, VT_ID_KEY_BASE + VT_KEY_AUTO_ALL,
+	const uint16_t RunKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_RX_ALL, VT_ID_KEY_BASE + VT_KEY_AUTO_RATE,
 		VT_ID_KEY_BASE + VT_KEY_AUTO_SEC, VT_ID_KEY_BASE + VT_KEY_SETUP };
-	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_VR, VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_PLUS, VT_ID_KEY_BASE + VT_KEY_MINUS, VT_ID_KEY_BASE + VT_KEY_BACK };
-	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_MODE, VT_ID_KEY_BASE + VT_KEY_BACK };
-	const uint16_t ConfirmKeys[] = { VT_ID_KEY_BASE + VT_KEY_YES, VT_ID_KEY_BASE + VT_KEY_NO };
+	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_RX, VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_PLUS, VT_ID_KEY_BASE + VT_KEY_MINUS, VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_BACK };
 	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 5);
-	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 2);
-	w.SoftKeyMask(VT_ID_SKM_CONFIRM, ConfirmKeys, 2);
+	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 1);
 
 	// product page (the selected product): label at x 5, value at x 200, a line every 38 from y 60
-	const char* PLabel[VT_P_LINES] = { "Target", "Actual", "State", "Variable rate", "Base rate", "Control", "PWM output" };
+	const char* PLabel[VT_P_LINES] = { "Target", "Actual", "State", "Rx", "Base rate", "Control", "PWM output" };
 	VT_Child page[2 + 2 * VT_P_LINES + 6];
 	n = 0;
 	page[n++] = { VT_ID_P_TITLE, 0, 10 };
@@ -683,39 +641,26 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_P_PWM_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
 
 	// setup page: label at x 5, value at x 220, a line every 40 from y 70; hint under them
-	const char* SLabel[VT_S_LINES] = { "Control mode", "Firmware", "Module", "Description" };
+	const char* SLabel[VT_S_LINES] = { "Firmware", "Module", "Description" };
 	VT_Child setup[2 + 2 * VT_S_LINES + 2];
 	n = 0;
 	setup[n++] = { VT_ID_S_TITLE, 0, 10 };
 	for (uint8_t k = 0; k < VT_S_LINES; k++) setup[n++] = { static_cast<uint16_t>(VT_ID_S_LABEL_BASE + k), 5, static_cast<int16_t>(70 + 40 * k) };
-	setup[n++] = { VT_ID_S_MODE, 220, 70 };
-	setup[n++] = { VT_ID_S_FIRMWARE, 220, 110 };
-	setup[n++] = { VT_ID_S_MODULE, 220, 150 };
-	setup[n++] = { VT_ID_S_DESCRIPTION, 220, 190 };
-	setup[n++] = { VT_ID_S_HINT, 5, 250 };
+	setup[n++] = { VT_ID_S_FIRMWARE, 220, 70 };
+	setup[n++] = { VT_ID_S_MODULE, 220, 110 };
+	setup[n++] = { VT_ID_S_DESCRIPTION, 220, 150 };
+	setup[n++] = { VT_ID_S_HINT, 5, 210 };
 	setup[n++] = { VT_ID_MESSAGE, 300, 440 };
 	w.DataMask(VT_ID_MASK_SETUP, VT_ID_SKM_SETUP, setup, n);
 	w.OutputString(VT_ID_S_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 5, "Setup", VT_CENTRE_MIDDLE);
 	for (uint8_t k = 0; k < VT_S_LINES; k++) w.OutputString(VT_ID_S_LABEL_BASE + k, 200, 20, VT_ID_FONT_NORMAL, strlen(SLabel[k]), SLabel[k]);
-	w.OutputString(VT_ID_S_MODE, 120, 20, VT_ID_FONT_NORMAL, 8, "");
 	char firmware[8];
 	snprintf(firmware, sizeof(firmware), "%u", InoID);
 	w.OutputString(VT_ID_S_FIRMWARE, 120, 20, VT_ID_FONT_NORMAL, strlen(firmware), firmware);
 	w.OutputString(VT_ID_S_MODULE, 120, 20, VT_ID_FONT_NORMAL, 3, "");
 	w.OutputString(VT_ID_S_DESCRIPTION, 256, 20, VT_ID_FONT_NORMAL, 16, "");
-	w.OutputString(VT_ID_S_HINT, 470, 16, VT_ID_FONT_SMALL, 58, "");
-
-	// mode change confirm page
-	const VT_Child confirm[] = {
-		{ VT_ID_C_TITLE, 0, 10 },
-		{ VT_ID_C_QUESTION, 0, 100 },
-		{ VT_ID_C_LINE1, 5, 160 },
-		{ VT_ID_C_LINE2, 5, 185 } };
-	w.DataMask(VT_ID_MASK_CONFIRM, VT_ID_SKM_CONFIRM, confirm, 4);
-	w.OutputString(VT_ID_C_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 12, "Control mode", VT_CENTRE_MIDDLE);
-	w.OutputString(VT_ID_C_QUESTION, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 22, "", VT_CENTRE_MIDDLE);
-	w.OutputString(VT_ID_C_LINE1, 470, 16, VT_ID_FONT_SMALL, 58, "");
-	w.OutputString(VT_ID_C_LINE2, 470, 16, VT_ID_FONT_SMALL, 58, "");
+	const char* Hint = "This terminal sets master, rates, Rx, auto and sections.";
+	w.OutputString(VT_ID_S_HINT, 470, 16, VT_ID_FONT_SMALL, strlen(Hint), Hint);
 
 	snprintf(VT_Label, sizeof(VT_Label), "RC%05lX", (unsigned long)(VT_CRC32(VT_Pool) & 0xFFFFF));
 }
@@ -735,7 +680,6 @@ FLASHMEM void VT_InitSlots()
 {
 	VT_SetSlot(VT_SLOT_DESIGNATOR, VT_ID_DESIGNATOR, 5);
 	VT_Str[VT_SLOT_DESIGNATOR].Centred = true;
-	VT_SetSlot(VT_SLOT_SOURCE, VT_ID_SOURCE, 12);
 	for (uint8_t r = 0; r < VT_ROWS; r++)
 	{
 		VT_SetSlot(VT_SLOT_UNIT_BASE + r, VT_RowID(r, VT_ROW_UNIT), 8);
@@ -743,8 +687,6 @@ FLASHMEM void VT_InitSlots()
 	}
 	VT_SetSlot(VT_SLOT_SPEED_SOURCE, VT_ID_SPEED_SOURCE, 14);
 	VT_SetSlot(VT_SLOT_TC_LINK, VT_ID_TC_LINK, 13);
-	VT_SetSlot(VT_SLOT_MASTER, VT_ID_MASTER, 11);
-	VT_SetSlot(VT_SLOT_VR_ALL, VT_ID_VR_ALL, 9);
 	VT_SetSlot(VT_SLOT_MESSAGE, VT_ID_MESSAGE, 22);
 	VT_SetSlot(VT_SLOT_P_TITLE, VT_ID_P_TITLE, 9);
 	VT_Str[VT_SLOT_P_TITLE].Centred = true;
@@ -753,23 +695,9 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_P_STATE, VT_ID_P_STATE, 13);
 	VT_SetSlot(VT_SLOT_P_VARRATE, VT_ID_P_VARRATE, 22);
 	VT_SetSlot(VT_SLOT_P_OPRATE_UNIT, VT_ID_P_OPRATE_UNIT, 8);
-	VT_SetSlot(VT_SLOT_KEY_AUTO, VT_ID_KEY_LABEL_BASE + VT_KEY_AUTO, 6);
-	VT_Str[VT_SLOT_KEY_AUTO].Centred = true;
-	VT_SetSlot(VT_SLOT_KEY_AUTO_ALL, VT_ID_KEY_LABEL_BASE + VT_KEY_AUTO_ALL, 9);
-	VT_Str[VT_SLOT_KEY_AUTO_ALL].Centred = true;
-	VT_SetSlot(VT_SLOT_KEY_AUTO_SEC, VT_ID_KEY_LABEL_BASE + VT_KEY_AUTO_SEC, 8);
-	VT_Str[VT_SLOT_KEY_AUTO_SEC].Centred = true;
-	VT_SetSlot(VT_SLOT_RATE_AUTO, VT_ID_RATE_AUTO, 12);
-	VT_SetSlot(VT_SLOT_SECTIONS_AUTO, VT_ID_SECTIONS_AUTO, 16);
 	VT_SetSlot(VT_SLOT_P_CONTROL, VT_ID_P_CONTROL, 13);
-	VT_SetSlot(VT_SLOT_S_MODE, VT_ID_S_MODE, 8);
 	VT_SetSlot(VT_SLOT_S_MODULE, VT_ID_S_MODULE, 3);
 	VT_SetSlot(VT_SLOT_S_DESCRIPTION, VT_ID_S_DESCRIPTION, 16);
-	VT_SetSlot(VT_SLOT_S_HINT, VT_ID_S_HINT, 58);
-	VT_SetSlot(VT_SLOT_C_QUESTION, VT_ID_C_QUESTION, 22);
-	VT_Str[VT_SLOT_C_QUESTION].Centred = true;
-	VT_SetSlot(VT_SLOT_C_LINE1, VT_ID_C_LINE1, 58);
-	VT_SetSlot(VT_SLOT_C_LINE2, VT_ID_C_LINE2, 58);
 }
 
 void VT_Want(uint8_t slot, const char* text)
@@ -791,6 +719,7 @@ void VT_ForgetSent()
 	VT_SentPActual = VT_UNSENT;
 	VT_SentPOpRate = VT_UNSENT;
 	VT_SentPPWM = VT_UNSENT;
+	for (uint8_t k = 0; k < VT_KEY_COUNT; k++) VT_SentKeyColour[k] = VT_UNSENT;
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
 		VT_SentSectionShown[s] = VT_UNSENT;
@@ -879,16 +808,6 @@ void VT_RowValues(uint8_t r, uint32_t& target, uint32_t& actual)
 	}
 }
 
-bool VT_AnySensorConnected()
-{
-	bool Result = false;
-	for (uint8_t i = 0; i < MaxProductCount; i++)
-	{
-		if (SensorConnected[i]) Result = true;
-	}
-	return Result;
-}
-
 const char* VT_SpeedSourceText()
 {
 	const char* Result = "None";
@@ -962,16 +881,73 @@ const char* VT_PerHaUnit(uint8_t r)
 	return Result;
 }
 
+// a product's Rx: 0 off, 1 on with the map rate, 2 on without one (no job / no map: base rate, RC's red)
+const uint8_t VT_RX_OFF = 0;
+const uint8_t VT_RX_MAP = 1;
+const uint8_t VT_RX_NO_MAP = 2;
+uint8_t VT_RxState(uint8_t r)
+{
+	uint8_t Result = VT_RX_NO_MAP;
+	if (TC_InCommand && TC_Rx[r] == 1) Result = VT_RX_MAP;
+	else if (TCset.VrOff[r]) Result = VT_RX_OFF;
+	return Result;
+}
+
 // in the operator's words: is the map driving the product, and if not, why the base rate is used
 const char* VT_VariableRateText(uint8_t r)
 {
-	const char* Result = "Off (base rate)";
-	if (!TC_DrivesProducts()) Result = "Set by RateControl";
-	else if (TC_InCommand && TC_Rx[r] == 1) Result = "On (map rate)";
-	else if (TCset.VrOff[r]) Result = "Off (base rate)";
+	const char* Result = "On, no map (base rate)";
+	uint8_t rx = VT_RxState(r);
+	if (rx == VT_RX_MAP) Result = "On (map rate)";
+	else if (rx == VT_RX_OFF) Result = "Off (base rate)";
 	else if (!TC_InCommand) Result = "On, no job (base rate)";
-	else Result = "On, no map (base rate)";
 	return Result;
+}
+
+// key background colour, sent when it changes (Change Background Colour, ISO 11783-6)
+void VT_SendKeyColour(uint8_t key, uint8_t colour, uint8_t& budget)
+{
+	if (colour != VT_SentKeyColour[key] && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_background_colour(VT_ID_KEY_BASE + key, colour)) VT_SentKeyColour[key] = colour;
+	}
+}
+
+// the keys show their state as RC's main screen buttons (§ 19): lime on, silver off (Master red), yellow mixed,
+// Rx red when on without a map rate
+void VT_ScanKeys(uint8_t& budget)
+{
+	VT_SendKeyColour(VT_KEY_MASTER, MasterOn ? VT_LIME : VT_RED, budget);
+
+	uint8_t rxAll = VT_SILVER;
+#if TC_RX_DDIS
+	uint8_t on = 0;
+	bool noMap = false;
+	for (uint8_t i = 0; i < VT_ProductCount(); i++)
+	{
+		uint8_t rx = VT_RxState(i);
+		if (rx != VT_RX_OFF) on++;
+		if (rx == VT_RX_NO_MAP) noMap = true;
+	}
+	if (noMap) rxAll = VT_RED;
+	else if (on > 0) rxAll = (on == VT_ProductCount()) ? VT_LIME : VT_YELLOW;
+#endif
+	VT_SendKeyColour(VT_KEY_RX_ALL, rxAll, budget);
+
+	uint8_t rateAuto = TC_RateAutoState();		// fans don't count (always auto)
+	VT_SendKeyColour(VT_KEY_AUTO_RATE, (rateAuto == 0) ? VT_LIME : ((rateAuto == 1) ? VT_SILVER : VT_YELLOW), budget);
+	VT_SendKeyColour(VT_KEY_AUTO_SEC, TC_AutoSections ? VT_LIME : VT_SILVER, budget);
+
+	// product page: the selected product
+	uint8_t r = VT_Selected;
+	uint8_t rx = VT_SILVER;
+#if TC_RX_DDIS
+	uint8_t state = VT_RxState(r);
+	rx = (state == VT_RX_MAP) ? VT_LIME : ((state == VT_RX_NO_MAP) ? VT_RED : VT_SILVER);
+#endif
+	VT_SendKeyColour(VT_KEY_RX, rx, budget);
+	VT_SendKeyColour(VT_KEY_AUTO, AutoOn[r] ? VT_LIME : VT_SILVER, budget);
 }
 
 void VT_Message(const char* text)
@@ -1039,18 +1015,6 @@ void VT_Scan()
 	// designator, header and footer
 	snprintf(text, sizeof(text), "RC %u", MDL.ID);
 	VT_Want(VT_SLOT_DESIGNATOR, text);
-	const char* source = TC_Terminal() ? "Term" : (TC_InCommand ? "TC" : (VT_AnySensorConnected() ? "RC" : "None"));
-	snprintf(text, sizeof(text), "Source: %s", source);
-	VT_Want(VT_SLOT_SOURCE, text);
-	VT_Want(VT_SLOT_MASTER, MasterOn ? "Master: On" : "Master: Off");
-	uint8_t vrOn = VT_ProductsWithVR();
-	VT_Want(VT_SLOT_VR_ALL, (vrOn == 0) ? "VR: Off" : ((vrOn == VT_ProductCount()) ? "VR: On" : "VR: Mixed"));
-	uint8_t rateAuto = TC_RateAutoState();		// fans don't count (always auto)
-	VT_Want(VT_SLOT_RATE_AUTO, (rateAuto == 0) ? "Rate: Auto" : ((rateAuto == 1) ? "Rate: Manual" : "Rate: Mixed"));
-	VT_Want(VT_SLOT_KEY_AUTO_ALL, (rateAuto == 0) ? "Man\nRate" : "Auto\nRate");		// what the key does, two lines
-	if (!TC_Terminal()) VT_Want(VT_SLOT_SECTIONS_AUTO, "Sections: RC");
-	else VT_Want(VT_SLOT_SECTIONS_AUTO, TC_AutoSections ? "Sections: Auto" : "Sections: Manual");
-	VT_Want(VT_SLOT_KEY_AUTO_SEC, TC_AutoSections ? "Man\nSec" : "Auto\nSec");		// what the key does, two lines
 	VT_Want(VT_SLOT_SPEED_SOURCE, VT_SpeedSourceText());
 	VT_Want(VT_SLOT_TC_LINK, ISOBUStc->get_is_connected() ? "TC: connected" : "TC: waiting");
 	if (VT_MessageUntil != 0 && static_cast<int32_t>(millis() - VT_MessageUntil) >= 0)
@@ -1073,31 +1037,16 @@ void VT_Scan()
 	VT_Want(VT_SLOT_P_VARRATE, VT_VariableRateText(r));
 	VT_Want(VT_SLOT_P_OPRATE_UNIT, VT_PerHaUnit(r));
 	VT_Want(VT_SLOT_P_CONTROL, AutoOn[r] ? "Auto" : "Manual");
-	VT_Want(VT_SLOT_KEY_AUTO, AutoOn[r] ? "Manual" : "Auto");	// what the key does
 
-	// setup and confirm pages
-	VT_Want(VT_SLOT_S_MODE, TC_Terminal() ? "Terminal" : "RC app");
+	// setup page
 	snprintf(text, sizeof(text), "%u", MDL.ID);
 	VT_Want(VT_SLOT_S_MODULE, text);
 	char description[17];
 	memcpy(description, MDLboard.Text, 16);
 	description[16] = 0;
 	VT_Want(VT_SLOT_S_DESCRIPTION, description[0] ? description : "-");
-	VT_Want(VT_SLOT_S_HINT, TC_Terminal() ? "This terminal sets master, rates, VR and auto / manual."
-		: "RateControl sets master and auto / manual.");
-	if (TC_Terminal())
-	{
-		VT_Want(VT_SLOT_C_QUESTION, "Change to RC app?");
-		VT_Want(VT_SLOT_C_LINE1, "The board takes RateControl's commands again.");
-		VT_Want(VT_SLOT_C_LINE2, "Its products show No comm until RateControl sends them.");
-	}
-	else
-	{
-		VT_Want(VT_SLOT_C_QUESTION, "Change to Terminal?");
-		VT_Want(VT_SLOT_C_LINE1, "RateControl's rate, master and section commands");
-		VT_Want(VT_SLOT_C_LINE2, "are ignored; this terminal and the TC take over.");
-	}
 
+	VT_ScanKeys(budget);
 	if (VT_ActiveMask == VT_ID_MASK_PRODUCT) VT_ScanProduct(budget);
 	else if (VT_ActiveMask == VT_ID_MASK) VT_ScanRun(budget);
 }
@@ -1157,8 +1106,7 @@ void VT_PlusMinus(int8_t dir, isobus::VirtualTerminalClient::KeyActivationCode c
 	uint8_t r = VT_Selected;
 	if (code == Code::ButtonPressedOrLatched)
 	{
-		if (!TC_Terminal()) VT_Message("RC app mode");
-		else if (AutoOn[r]) VT_Message("Auto: press Auto/Man");
+		if (AutoOn[r]) VT_Message("Auto: press Auto");
 		else
 		{
 			VT_HeldDir = dir;
@@ -1192,42 +1140,42 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			switch (key)
 			{
 			case VT_KEY_MASTER:
-				if (!TC_SetMaster(!MasterOn)) VT_Message("RC app mode");
-				else if (MasterOn && !TC_ProcessDataReady()) VT_Message("Master on: no TC");
+				TC_SetMaster(!MasterOn);
+				if (MasterOn && !TC_ProcessDataReady()) VT_Message("Master on: no TC");
 				else if (MasterOn && !TC_AogTcSeen()) VT_Message("Sections: on terminal");	// not AOG-TC: no PGN 234 to AOG
 				break;
 			case VT_KEY_SETUP:
 				VT_ShowMask(VT_ID_MASK_SETUP);
 				break;
-			case VT_KEY_VR:
+			case VT_KEY_RX:
 #if TC_RX_DDIS
 				TC_SetVrOff(r, !TCset.VrOff[r]);
 #else
-				VT_Message("No VR in this build");
+				VT_Message("No Rx in this build");
 #endif
 				break;
-			case VT_KEY_VR_ALL:
+			case VT_KEY_RX_ALL:
 #if TC_RX_DDIS
 			{
-				// as RC's one VR button: all on -> all off, otherwise all on
+				// as RC's one Rx button: all on -> all off, otherwise all on
 				bool AllOn = (VT_ProductsWithVR() == VT_ProductCount());
 				for (uint8_t i = 0; i < VT_ProductCount(); i++) TC_SetVrOff(i, AllOn);
 			}
 #else
-				VT_Message("No VR in this build");
+				VT_Message("No Rx in this build");
 #endif
 				break;
-			case VT_KEY_AUTO_ALL:
-				if (!TC_ToggleAutoAll()) VT_Message("RC app mode");
+			case VT_KEY_AUTO_RATE:
+				VT_StopHold();
+				TC_ToggleAutoAll();
 				break;
 			case VT_KEY_AUTO_SEC:
-				if (!TC_SetAutoSections(!TC_AutoSections)) VT_Message("RC app mode");
-				else if (!TC_ProcessDataReady()) VT_Message("No TC");
+				TC_SetAutoSections(!TC_AutoSections);
+				if (!TC_ProcessDataReady()) VT_Message("No TC");
 				else if (!TC_AogTcSeen()) VT_Message("Sections: on terminal");	// not AOG-TC: only the local off mask works
 				break;
 			case VT_KEY_AUTO:
-				if (!TC_Terminal()) VT_Message("RC app mode");
-				else if (Sensor[r].ControlType == Fan_ct && AutoOn[r]) VT_Message("A fan is always auto");
+				if (Sensor[r].ControlType == Fan_ct && AutoOn[r]) VT_Message("A fan is always auto");
 				else
 				{
 					VT_StopHold();
@@ -1237,17 +1185,6 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			case VT_KEY_BACK:
 				VT_StopHold();
 				VT_ShowMask(VT_ID_MASK);
-				break;
-			case VT_KEY_MODE:
-				if (MasterOn) VT_Message("Turn master off first");
-				else VT_ShowMask(VT_ID_MASK_CONFIRM);
-				break;
-			case VT_KEY_YES:
-				if (!TC_SetControlMode(TC_Terminal() ? TC_MODE_RC_APP : TC_MODE_TERMINAL)) VT_Message("Turn master off first");
-				VT_ShowMask(VT_ID_MASK_SETUP);
-				break;
-			case VT_KEY_NO:
-				VT_ShowMask(VT_ID_MASK_SETUP);
 				break;
 			}
 			VT_LastScan = millis() - VT_SCAN_MS;	// show the result at once
@@ -1271,7 +1208,7 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_SECTION_BUTTON_BASE && event.objectID < VT_ID_SECTION_BUTTON_BASE + VT_SECTIONS)
 	{
 		uint8_t s = static_cast<uint8_t>(event.objectID - VT_ID_SECTION_BUTTON_BASE);
-		if (!TC_SetSectionSwitch(s, !TC_SectionSwitchOn(s))) VT_Message(TC_Terminal() ? "No such section" : "RC app mode");
+		if (!TC_SetSectionSwitch(s, !TC_SectionSwitchOn(s))) VT_Message("No such section");
 		VT_LastScan = millis() - VT_SCAN_MS;	// the new colour at once
 	}
 }

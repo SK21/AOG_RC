@@ -9,13 +9,13 @@
 // under the boom ("Rate 1" ... "Rate 6") with its own target and actual rate DDIs, so a TC can
 // give each its own product (Group2_Step1_Channels_Design.md D3). All share the boom's sections.
 //
-// Control mode (TCset.ControlMode, Group3_Step2_Rate_Source_Design.md § 2):
-// - RC app (0, default): command authority as below.
-// - Terminal (1): RC's rate and relay commands are always ignored (config, cal, telemetry and
-//   firmware update still accepted). The board drives its products itself, with or without a TC:
-//   master from the operator (serial M, later the VT), sections only from the TC, each product's
-//   rate from the rate rule below. TC lost: sections cleared, the board stays in Terminal.
-//   Changed only with master off; a change clears targets, master and sections.
+// Control mode, fixed by the build (Group3_Step2_Rate_Source_Design.md § 2, § 18):
+// - Non-VT ISOBUS build (Groups 1 / 2): RC app, command authority as below.
+// - VT build (ISOBUS_VT, Group 3): always Terminal. RC's rate and relay commands are always ignored
+//   (config, telemetry and firmware update still accepted; RC's calibration too, so calibration waits
+//   for the VT). The board drives its products itself, with or without a TC: master, auto / manual,
+//   Rx and the section switches from the VT, sections from the TC, each product's rate from the rate
+//   rule below. TC lost: sections cleared, master and the operator's choices kept.
 //
 // Rate rule (both modes, § 3): TC rate while prescription control is on (DDI 158 = 1), else the
 // operator's rate for the product (TCset.OperatorRate, per ha). 158 is reported 1 only when the TC
@@ -71,11 +71,10 @@ const uint16_t TC_OBJ_DPT_WIDTH_BASE = 3100;
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
 const int TCsettingsAddr = 1024;		// after the sensors (253 + 6 x 124 = 997); nothing after it
-const uint16_t TCsettingsID = 0x5448;	// change when TCsettings changes shape (0x5444: one rate; 0x5445: no meter cal;
-										// 0x5446: no control type; 0x5447: 2 bins, no operator rate / VR / mode)
+const uint16_t TCsettingsID = 0x5449;	// change when TCsettings changes shape (0x5444: one rate; 0x5445: no meter cal;
+										// 0x5446: no control type; 0x5447: 2 bins, no operator rate / VR / mode;
+										// 0x5448: with the control mode byte, removed in § 18)
 const uint8_t TCnoControlType = 255;	// TCsettings.ControlType not set by RC yet
-const uint8_t TC_MODE_RC_APP = 0;
-const uint8_t TC_MODE_TERMINAL = 1;
 const float TC_MaxOperatorRate = 1.0e7f;	// per ha (seeds per ha reach millions)
 
 // Prescription control (DDI 158 / 287 / 288) and the default rate per bin (Group2_Step3_Prescription_State_Design.md,
@@ -119,7 +118,6 @@ struct TCsettings
 													// which an ISOBUS product gets instead of 32500): 0 valve ... 5 timed combo
 	float OperatorRate[TCmaxRates] = { 0.0f };		// per sensor, the operator's rate per ha; 0 = nothing applies until set
 	uint8_t VrOff[TCmaxRates] = { 0 };				// per sensor, 1 = the operator turned VR off (158 stays 0)
-	uint8_t ControlMode = TC_MODE_RC_APP;			// TC_MODE_RC_APP or TC_MODE_TERMINAL
 };
 
 TCsettings TCset;
@@ -171,7 +169,6 @@ uint16_t TC_HelloVersion = 0;
 uint32_t TC_MasterSentAt = 0;		// millis() of the last master message sent, 0 = never
 bool TC_MasterSentOn = false;
 bool TC_LastMasterOn = false;
-bool TC_WasTerminal = false;
 
 void TC_LoadSettings()
 {
@@ -205,12 +202,16 @@ void TC_LoadSettings()
 		TC_IgnoreCount[r] = 0;
 		TC_IgnoreRequestUntil[r] = 0;
 	}
-	if (TCset.ControlMode > TC_MODE_TERMINAL) TCset.ControlMode = TC_MODE_RC_APP;
 }
 
+// Terminal mode = the VT build (§ 18): the VT controls the board and AOG; the non-VT build is RC app
 bool TC_Terminal()
 {
-	return TCset.ControlMode == TC_MODE_TERMINAL;
+#if ISOBUS_VT
+	return true;
+#else
+	return false;
+#endif
 }
 
 // the board's ISOBUS side sets the products' targets: the TC commands, or Terminal mode
@@ -521,40 +522,6 @@ void TC_RefreshCommandTime()
 	for (uint8_t r = 0; r < TC_RateCount(); r++) Sensor[r].CommTime = millis();
 }
 
-// control mode RC app <-> Terminal; refused with master on. Clears targets, master and sections.
-bool TC_SetControlMode(uint8_t Mode)
-{
-	bool Result = false;
-	if (Mode > TC_MODE_TERMINAL)
-	{
-		Serial.println(F("TC: unknown control mode"));
-	}
-	else if (MasterOn)
-	{
-		Serial.println(F("TC: control mode not changed, turn master off first"));
-	}
-	else if (Mode != TCset.ControlMode)
-	{
-		TC_ClearOutputs();
-		TC_ResetSectionSwitches();
-		TCset.ControlMode = Mode;
-		TC_SaveSettings();
-		if (!TC_Terminal() && !TC_InCommand)
-		{
-			// back to RC app: RC's comm-loss state until RC's next command
-			for (uint8_t i = 0; i < MDL.SensorCount; i++) Sensor[i].CommTime = millis() - 5000;
-		}
-		Serial.println(TC_Terminal() ? F("TC: control mode Terminal, RC rate and relay commands ignored")
-			: F("TC: control mode RC app"));
-		Result = true;
-	}
-	else
-	{
-		Result = true;
-	}
-	return Result;
-}
-
 // the operator's master (Terminal mode only; in RC app mode RC or the TC's sections set it)
 bool TC_SetMaster(bool On)
 {
@@ -594,17 +561,18 @@ void TC_OnProprietaryA(const isobus::CANMessage& message, void*)
 	}
 }
 
-// the master message to AOG-TC (§ 16 B4); Leaving = the one message with bit 2 = 0 after a change to RC app mode
-bool TC_SendMasterToTC(bool Leaving)
+// the master message to AOG-TC (§ 16 B4), Terminal mode (the VT build) only. Bit 2 (Terminal) is always set;
+// AOG-TC still handles bit 2 = 0 (older firmware left Terminal mode that way, § 18 M4).
+bool TC_SendMasterToTC()
 {
 	bool Result = false;
-	if ((TC_Terminal() || Leaving) && TC_ProcessDataReady() && TC_AogTcSeen())
+	if (TC_Terminal() && TC_ProcessDataReady() && TC_AogTcSeen())
 	{
-		const bool On = MasterOn && TC_Terminal();
+		const bool On = MasterOn;
 		uint8_t data[8] = { 'R', 'C', static_cast<uint8_t>((TC_PA_VERSION << 4) | TC_PA_MASTER), 0, 0, 0, 0, 0 };
 		if (On) data[3] |= 0x01;
 		if (TC_AutoSections) data[3] |= 0x02;	// section control auto (Auto Sec)
-		if (TC_Terminal()) data[3] |= 0x04;
+		data[3] |= 0x04;						// Terminal mode
 		// bytes 4-7: section switches, 2 bits each: 0 auto, 1 off, 2 on (manual sections)
 		for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
 		{
@@ -637,17 +605,9 @@ void TC_UpdateMasterLink()
 		Changed = true;		// a section switch or Auto Sec: at once (15b)
 	}
 
-	const bool Terminal = TC_Terminal();
-	const bool Leaving = TC_WasTerminal && !Terminal;
-	TC_WasTerminal = Terminal;
-
-	if (Leaving)
+	if (TC_Terminal() && (Changed || (millis() - TC_MasterSentAt >= TC_MasterSendMs)))
 	{
-		TC_SendMasterToTC(true);
-	}
-	else if (Terminal && (Changed || (millis() - TC_MasterSentAt >= TC_MasterSendMs)))
-	{
-		TC_SendMasterToTC(false);
+		TC_SendMasterToTC();
 	}
 }
 
@@ -763,13 +723,6 @@ bool TC_SetAutoSections(bool On)
 	return Result;
 }
 
-// the operator's section choices back to all on + auto (power-up, mode change; Q2)
-void TC_ResetSectionSwitches()
-{
-	TC_SectionSwitchOff = 0;
-	TC_AutoSections = true;
-	TC_LinkChanged = true;
-}
 
 // products other than fans (a fan is always auto): 0 all auto, 1 all manual, 2 mixed; all auto with none
 uint8_t TC_RateAutoState()
@@ -1330,14 +1283,11 @@ FLASHMEM void TC_Begin()
 	// AOG-TaskController's hello (§ 16 A7)
 	isobus::CANNetworkManager::CANNetwork.add_any_control_function_parameter_group_number_callback(TC_PGN_PROPRIETARY_A, TC_OnProprietaryA, nullptr);
 	TC_LastMasterOn = MasterOn;
-	TC_WasTerminal = TC_Terminal();
 }
 
 void TC_PrintStatus()
 {
-	Serial.print(F("TC status: mode "));
-	Serial.print(TC_Terminal() ? F("Terminal") : F("RC app"));
-	Serial.print(F(", master "));
+	Serial.print(F("TC status: master "));
 	Serial.print(MasterOn ? F("on") : F("off"));
 	Serial.print(F(", TC "));
 	Serial.print(ISOBUStc->get_is_connected() ? (TC_InCommand ? F("commanding") : F("connected")) : F("not connected"));
@@ -1415,8 +1365,7 @@ void TC_PrintStatus()
 }
 
 // Serial commands, stand-ins for the VT keys until batch 2a-2, then service tools:
-//   t           control mode RC app <-> Terminal (master off only)
-//   M           master on / off (Terminal mode)
+//   M         master on / off (Terminal mode)
 //   o<bin> <r>  operator rate for the bin, per ha (e.g. o0 120)
 //   v<bin>      the operator's VR on / off for the bin (off: 158 stays 0, operator rate)
 //   a<bin>      auto / manual for the bin (Terminal mode; manual + / - on the VT's product page)
@@ -1444,11 +1393,7 @@ void TC_SerialCommands()
 				char Cmd = Line[0];
 				int Bin = (Len > 1 && Line[1] >= '0' && Line[1] <= '9') ? Line[1] - '0' : -1;
 				bool BinOk = Bin >= 0 && Bin < TC_RateCount();
-				if (Cmd == 't')
-				{
-					TC_SetControlMode(TC_Terminal() ? TC_MODE_RC_APP : TC_MODE_TERMINAL);
-				}
-				else if (Cmd == 'M')
+				if (Cmd == 'M')
 				{
 					TC_SetMaster(!MasterOn);
 				}
@@ -1511,9 +1456,9 @@ void TC_SerialCommands()
 				else
 				{
 #if TC_RX_DDIS
-					Serial.println(F("TC: t, M, o<bin> <rate>, v<bin>, a<bin>, A, s<n>, S, ?; bench r<bin>, x<bin> [n], d"));
+					Serial.println(F("TC: M, o<bin> <rate>, v<bin>, a<bin>, A, s<n>, S, ?; bench r<bin>, x<bin> [n], d"));
 #else
-					Serial.println(F("TC: t, M, o<bin> <rate>, a<bin>, A, s<n>, S, ?"));
+					Serial.println(F("TC: M, o<bin> <rate>, a<bin>, A, s<n>, S, ?"));
 #endif
 				}
 			}
