@@ -83,7 +83,7 @@ const uint16_t VT_ID_FONT_SMALL = 102;		// 8 x 12
 const uint16_t VT_ID_FONT_DENSITY = 103;	// 12 x 16, the "Density" label: grey when disabled (§ 21.10)
 const uint16_t VT_ID_FONT_DENSITY_VALUE = 104;	// 12 x 16, the "Density value" label
 const uint16_t VT_ID_LINE_BLACK = 110;
-const uint16_t VT_ID_LINE_INPUT = 111;		// input frames: black, 2 px
+const uint16_t VT_ID_LINE_INPUT = 111;		// input frames: black, 1 px (was 2, § 21.12)
 const uint16_t VT_ID_FILL_INPUT = 112;
 const uint16_t VT_ID_FILL_MESSAGE = 113;	// the message bar's fill (§ 21.15)
 // input frames (§ 21.12): a rectangle 2 px larger on each side, placed at the input's x - 2, y - 2 just before it;
@@ -293,7 +293,7 @@ enum VT_Key : uint8_t
 	VT_KEY_RX_ALL,		// run page: Rx for every product (as RC's one Rx button)
 	VT_KEY_AUTO_RATE,	// run page: auto / manual for every product
 	VT_KEY_AUTO_SEC,	// run page: AOG's section control / manual sections
-	VT_KEY_CAL,			// Setup page: opens the calibration overview (§ 20.6, the one way in)
+	VT_KEY_CAL,			// Setup and product settings pages: opens the calibration overview (§ 20.6, § 21.16)
 	VT_KEY_CAL_RUN,		// calibration overview: "Start" / "Stop" for the selected products (lime while running)
 	VT_KEY_CAL_LOCK,	// calibration page: lock on / off, lime when locked (RC's lock button; locking skips step 1)
 	VT_KEY_CAL_SAVE,	// calibration page: save the new meter cal
@@ -369,6 +369,7 @@ uint32_t VT_SentPidTimedShown;
 
 // pages and keys
 uint16_t VT_ActiveMask = VT_ID_MASK;
+uint16_t VT_CalReturnMask = VT_ID_MASK_SETUP;	// Back on the calibration overview goes here: Setup or the product settings (§ 21.16)
 uint8_t VT_Selected = 0;				// selected product (row)
 uint32_t VT_MessageUntil = 0;			// message shown until (millis), 0 = none
 char VT_MessageText[VT_MESSAGE_LENGTH + 1] = "";
@@ -929,7 +930,7 @@ FLASHMEM void VT_BuildPool()
 	w.FontAttributes(VT_ID_FONT_NORMAL, VT_FONT_12X16);
 	w.FontAttributes(VT_ID_FONT_LARGE, VT_FONT_16X24);
 	w.FontAttributes(VT_ID_FONT_SMALL, VT_FONT_8X12);
-	w.LineAttributes(VT_ID_LINE_INPUT, VT_BLACK, VT_FRAME);
+	w.LineAttributes(VT_ID_LINE_INPUT, VT_BLACK, 1);	// 1 px (user 2026-11-29); the frame stays VT_FRAME larger, its fill matches the input
 	w.FillAttributes(VT_ID_FILL_INPUT, VT_INPUT_FILL);
 	w.Rectangle(VT_ID_FRAME_24, 110 + 2 * VT_FRAME, 24 + 2 * VT_FRAME, VT_ID_LINE_INPUT, VT_ID_FILL_INPUT);
 	w.Rectangle(VT_ID_FRAME_28, 110 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, VT_ID_LINE_INPUT, VT_ID_FILL_INPUT);
@@ -1040,13 +1041,13 @@ FLASHMEM void VT_BuildPool()
 		VT_ID_KEY_BASE + VT_KEY_PSETUP, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t BackKeys[] = { VT_ID_KEY_BASE + VT_KEY_BACK };
-	const uint16_t SetKeys[] = { VT_ID_KEY_BASE + VT_KEY_PID, VT_ID_KEY_BASE + VT_KEY_PID2, VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t SetKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_PID, VT_ID_KEY_BASE + VT_KEY_PID2, VT_ID_KEY_BASE + VT_KEY_BACK };	// Cal on top (§ 21.16)
 	const uint16_t CalKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL_LOCK, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t CalOKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL_RUN, VT_ID_KEY_BASE + VT_KEY_BACK };
 	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 6);
 	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 2);
-	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 3);
+	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 4);
 	w.SoftKeyMask(VT_ID_SKM_PID, BackKeys, 1);
 	w.SoftKeyMask(VT_ID_SKM_CAL, CalKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_CALO, CalOKeys, 2);
@@ -2056,7 +2057,8 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else if (VT_ActiveMask == VT_ID_MASK_CALO)
 				{
 					TC_CalClose();					// the overview left: a run stops
-					VT_ShowMask(VT_ID_MASK_SETUP);
+					if (VT_CalReturnMask == VT_ID_MASK_PSET) VT_ForgetSettingsSent();	// shows a meter cal just saved (§ 21.16 C3)
+					VT_ShowMask(VT_CalReturnMask);
 				}
 				else if (VT_ActiveMask == VT_ID_MASK_PID || VT_ActiveMask == VT_ID_MASK_PIDA) VT_ShowMask(VT_ID_MASK_PSET);	// § 21 V6
 				else if (VT_ActiveMask == VT_ID_MASK_PSET) VT_ShowMask(VT_ID_MASK_PRODUCT);
@@ -2067,12 +2069,23 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				break;
 			case VT_KEY_CAL:
 			{
-				// Setup page: the calibration overview, the one way in (§ 20.6)
+				// the calibration overview (§ 20.6), from Setup or from a product's settings (§ 21.16): from a product,
+				// that product is ticked and Back returns to its settings
 				const char* error = TC_CalOpen();
 				if (error != nullptr) VT_Message(error);
 				else
 				{
 					VT_SentCMeasured = VT_UNSENT;	// selections and catches start empty
+					if (VT_ActiveMask == VT_ID_MASK_PSET)
+					{
+						VT_CalReturnMask = VT_ID_MASK_PSET;
+						const char* selectError = TC_CalSelect(VT_Selected, true);
+						if (selectError != nullptr) VT_Message(selectError);
+					}
+					else
+					{
+						VT_CalReturnMask = VT_ID_MASK_SETUP;
+					}
 					VT_ShowMask(VT_ID_MASK_CALO);
 				}
 				break;
@@ -2326,6 +2339,7 @@ void VT_Update()
 	{
 		VT_ForgetSent();
 		VT_ActiveMask = VT_ID_MASK;				// the working set's active mask after a (re)load
+		VT_CalReturnMask = VT_ID_MASK_SETUP;	// § 21.16 C4
 		VT_LastScan = millis() - VT_SCAN_MS;	// scan at once
 	}
 	if (!connected) VT_StopHold();
