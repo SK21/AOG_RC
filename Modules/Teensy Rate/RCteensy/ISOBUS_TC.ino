@@ -175,6 +175,8 @@ std::shared_ptr<isobus::TaskControllerClient> ISOBUStc;
 std::shared_ptr<isobus::PartneredControlFunction> ISOBUStcPartner;	// the TC (also addressed by the master message)
 bool TC_InCommand = false;			// command authority: true = TC, false = RC
 bool TC_DDOPNeedsReupload = false;
+uint32_t TC_ReuploadAt = 0;		// when the board last started a DDOP re-upload: the VT's No TC warning counts from it (§ 21.15 F7)
+std::vector<std::uint8_t> TC_DDOPBinary;	// the re-uploaded DDOP (F8): AgIsoStack keeps a pointer to it
 uint32_t TC_LastReport = 0;
 uint32_t TC_ProcessDataReadyAt = 0;
 bool TC_WasConnected = false;
@@ -270,6 +272,11 @@ void TC_LoadSettings()
 		TCset.RateDDI[r] = TC_QtyDDI[TCset.QuantityUnit[r]];	// the VT build works them out from the VT's settings (§ 21 P3)
 		if (!TC_QtyIsMass(TCset.QuantityUnit[r])) TCset.DensityOn[r] = 0;	// density: mass units only (§ 21.10)
 		TCset.UnitsPerISO[r] = TC_UnitsPerISO(r);
+		if (Sensor[r].ControlType == Fan_ct)	// no fan on the VT yet (§ 21.14): a stored fan becomes a standard valve
+		{
+			Sensor[r].ControlType = StandardValve_ct;
+			TCset.ControlType[r] = StandardValve_ct;
+		}
 #endif
 		TC_TargetRate[r] = 0.0f;
 		TC_UnitsWarned[r] = false;
@@ -599,15 +606,22 @@ const char* TC_SetDensity(uint8_t r, float Density)
 	return Result;
 }
 
-// RC's control types 0-5; a fan is always auto
+// RC's control types 0-5 without Fan: no fan on the VT until a fan batch (§ 21.14)
 const char* TC_SetProductType(uint8_t r, uint8_t Type)
 {
 	const char* Result = TC_SettingsLockError();
-	if (Result == nullptr && r < TC_RateCount() && Type <= TimedCombo_ct)
-	{
-		TC_SetControlType(r, Type);
-		if (Type == Fan_ct) AutoOn[r] = true;
-	}
+	if (Result == nullptr && Type == Fan_ct) Result = "No fan on the VT yet";
+	if (Result == nullptr && r < TC_RateCount() && Type <= TimedCombo_ct) TC_SetControlType(r, Type);
+	return Result;
+}
+
+// meter cal from the VT (§ 21.14), pulses per unit, RC's range; any time except during a calibration
+const char* TC_SetMeterCalVT(uint8_t r, float Cal)
+{
+	const char* Result = nullptr;
+	if (TC_CalRunning) Result = "Stop calibration first";
+	else if (!(Cal > 0.0f && Cal < 16701.0f)) Result = "Out of range";
+	else if (r < TC_RateCount()) TC_SetMeterCal(r, Cal);
 	return Result;
 }
 
@@ -2167,6 +2181,8 @@ void TC_PrintStatus()
 		Serial.print(TC_ControlTypeName(Sensor[r].ControlType));
 		Serial.print(F(", quantity "));
 		Serial.print(TCset.QuantityUnit[r]);
+		Serial.print(F(", meter cal "));
+		Serial.print(Sensor[r].MeterCal, 3);
 		Serial.print(TCset.DensityOn[r] ? F(", density ") : F(", density off "));
 		Serial.print(TCset.Density[r], 3);
 		Serial.print(F(", "));
@@ -2401,7 +2417,23 @@ void TC_Update()
 	if (TC_DDOPNeedsReupload && ISOBUStc->get_is_connected())
 	{
 		TC_DDOPNeedsReupload = false;
-		ISOBUStc->reupload_device_descriptor_object_pool(TC_CreateDDOP());
+		TC_ReuploadAt = millis() | 1;
+		// F8 (§ 21.15): AgIsoStack's re-upload of a DeviceDescriptorObjectPool clears its binary, then goes deactivate ->
+		// delete -> request transfer without regenerating it, so it asks for a 0-byte transfer, the TC times the client
+		// out and only the full reconnect uploads (~10 s). The board builds the binary itself and uses the pointer form,
+		// which takes its size from here. TC_DDOPBinary stays alive: a later reconnect reads it again.
+		auto ddop = TC_CreateDDOP();
+		uint8_t serverVersion = static_cast<uint8_t>(ISOBUStc->get_connected_tc_version());
+		if (serverVersion < ddop->get_task_controller_compatibility_level()) ddop->set_task_controller_compatibility_level(serverVersion);	// as AgIsoStack's ProcessDDOP
+		TC_DDOPBinary.clear();
+		if (ddop->generate_binary_object_pool(TC_DDOPBinary) && !TC_DDOPBinary.empty())
+		{
+			ISOBUStc->reupload_device_descriptor_object_pool(TC_DDOPBinary.data(), static_cast<std::uint32_t>(TC_DDOPBinary.size()));
+		}
+		else
+		{
+			Serial.println(F("TC: DDOP binary not generated, not re-uploaded"));
+		}
 	}
 
 	if (TC_ProcessDataReady() && (millis() - TC_LastReport >= 1000))

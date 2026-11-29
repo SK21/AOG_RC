@@ -17,7 +17,7 @@
 // - Setup: firmware, module, description; keys Cal (calibration, § 20), Back.
 // The keys call ISOBUS_TC.ino (TC_SetMaster, TC_SetVrOff, TC_SetAuto, TC_ToggleAutoAll,
 // TC_SetAutoSections, TC_SetSectionSwitch, TC_SetManualPWM, TC_SetOperatorRate); a refused key shows
-// a footer message for 3 s.
+// a message for 4 s in the message bar at the bottom (§ 21.15), which also warns while the TC isn't connected.
 //
 // The object pool is built in code at start-up (ISO 11783-6 binary records: object ID, type,
 // attributes), the same method as AOG-TaskController's rate source page (assign_page.cpp). All 6
@@ -65,6 +65,7 @@ const uint8_t VT_RED = 12;			// section switched off by the operator; Master off
 const uint8_t VT_YELLOW = 14;		// key: mixed (some products one way, some the other)
 const uint8_t VT_INPUT_FILL = 230;	// inputs: light yellow #FFFFCC (colour cube 16 + 36 r + 6 g + b), in a 2 px black
 									// frame; read-only values are white without one (§ 21.12)
+const uint8_t VT_MESSAGE_FILL = 223;	// message bar: light orange #FFCC99 (cube r 5, g 4, b 3), not an input's yellow (§ 21.15)
 const uint8_t VT_FONT_8X12 = 2;
 const uint8_t VT_FONT_12X16 = 3;
 const uint8_t VT_FONT_16X24 = 5;
@@ -84,6 +85,7 @@ const uint16_t VT_ID_FONT_DENSITY_VALUE = 104;	// 12 x 16, the "Density value" l
 const uint16_t VT_ID_LINE_BLACK = 110;
 const uint16_t VT_ID_LINE_INPUT = 111;		// input frames: black, 2 px
 const uint16_t VT_ID_FILL_INPUT = 112;
+const uint16_t VT_ID_FILL_MESSAGE = 113;	// the message bar's fill (§ 21.15)
 // input frames (§ 21.12): a rectangle 2 px larger on each side, placed at the input's x - 2, y - 2 just before it;
 // shared by every input of that size
 const uint16_t VT_ID_FRAME_24 = 120;		// number inputs 110 x 24
@@ -107,7 +109,12 @@ const uint16_t VT_ID_SKM_CAL = 1103;
 const uint16_t VT_ID_KEY_BASE = 1200;		// key k: 1200 + k, its label 1300 + k
 const uint16_t VT_ID_KEY_LABEL_BASE = 1300;
 const uint16_t VT_ID_TITLE = 2000;
-const uint16_t VT_ID_MESSAGE = 2004;		// footer message (refused key), on every mask
+const uint16_t VT_ID_MESSAGE = 2004;		// the message bar's text (a refused key, or the No TC warning)
+const uint16_t VT_ID_MESSAGE_BAR = 2005;	// container at the bottom of every mask, hidden with nothing to show (§ 21.15)
+const uint16_t VT_ID_MESSAGE_RECT = 2006;	// its light orange box, 1 px black frame
+const int16_t VT_MESSAGE_BAR_Y = 450;
+const uint16_t VT_MESSAGE_BAR_HEIGHT = 30;
+const uint8_t VT_MESSAGE_LENGTH = 39;		// 12 x 16 font in 468 px
 const uint16_t VT_ID_HEAD_BASE = 2090;		// 2090-2094 column heads
 const uint16_t VT_ID_ROW_BASE = 2100;		// row r: 2100 + 10 r + offset below
 const uint16_t VT_ID_ROW_BUTTON_BASE = 2200;	// row r's name as a button: touch selects the product
@@ -134,7 +141,6 @@ const uint16_t VT_ID_WIDTH_LABEL = 2405;
 const uint16_t VT_ID_WIDTH = 2406;
 const uint16_t VT_ID_WIDTH_VAR = 2407;
 const uint16_t VT_ID_WIDTH_UNIT = 2408;
-const uint16_t VT_ID_TC_LINK = 2409;
 
 // product page: label k at 2500 + k, value objects below
 const uint16_t VT_ID_P_TITLE = 2490;
@@ -233,9 +239,10 @@ const uint16_t VT_ID_SKM_PID = 1107;			// Back only, both PID pages
 // product settings page: label k at 3410 + k
 const uint16_t VT_ID_SET_TITLE = 3400;
 const uint16_t VT_ID_SET_LABEL_BASE = 3410;
-const uint8_t VT_SET_LINES = 7;					// Name, Type, Quantity, Density (off / on), Density value, Minimum, Min value (as RC)
-const uint8_t VT_SET_LINE_DENSITY = 4;			// its label is in the density container
-const uint8_t VT_SET_LINE_MINVALUE = 6;			// in the min value container
+const uint8_t VT_SET_LINES = 8;					// Name, Type, Quantity, Meter cal, Density (off / on), Density value, Minimum, Min value (as RC)
+const uint8_t VT_SET_LINE_DENSITY = 5;			// its label is in the density container
+const uint8_t VT_SET_LINE_MINVALUE = 7;			// in the min value container
+const uint8_t VT_TYPE_ITEMS = 5;				// RC's control types without Fan (§ 21.14)
 const uint16_t VT_ID_SET_NAME = 3420;			// input string
 const uint16_t VT_ID_SET_TYPE = 3421;			// input lists and their variables
 const uint16_t VT_ID_SET_TYPE_VAR = 3422;
@@ -254,6 +261,9 @@ const uint16_t VT_ID_SET_MINVALUE = 3434;		// input number, tenths of UPM or km/
 const uint16_t VT_ID_SET_MINVALUE_VAR = 3435;
 const uint16_t VT_ID_SET_MINVALUE_UNIT = 3436;
 const uint16_t VT_ID_SET_STATUS = 3437;			// "Units incomplete ..." when the factor can't be worked out
+const uint16_t VT_ID_SET_METERCAL = 3438;		// input number, thousandths of pulses per unit (§ 21.14)
+const uint16_t VT_ID_SET_METERCAL_VAR = 3439;
+const uint16_t VT_ID_SET_METERCAL_UNIT = 3440;	// "/Unit"
 const uint16_t VT_ID_SET_TYPE_ITEM_BASE = 3450;		// list items (output strings)
 const uint16_t VT_ID_SET_QTY_ITEM_BASE = 3460;		// 8 items
 const uint16_t VT_ID_SET_DENSITYON_ITEM_BASE = 3470;
@@ -351,7 +361,8 @@ const uint8_t VT_SET_SENT_MINVALUE_SHOWN = 7;
 const uint8_t VT_SET_SENT_DENSITY_ENABLED = 8;
 const uint8_t VT_SET_SENT_DENSITY_COLOUR = 9;
 const uint8_t VT_SET_SENT_DENSITY_VALUE_COLOUR = 10;
-const uint8_t VT_SET_SENT_COUNT = 11;
+const uint8_t VT_SET_SENT_METERCAL = 11;
+const uint8_t VT_SET_SENT_COUNT = 12;
 uint32_t VT_SentSet[VT_SET_SENT_COUNT];
 uint32_t VT_SentPid[VT_PID_FIELDS];
 uint32_t VT_SentPidTimedShown;
@@ -359,7 +370,9 @@ uint32_t VT_SentPidTimedShown;
 // pages and keys
 uint16_t VT_ActiveMask = VT_ID_MASK;
 uint8_t VT_Selected = 0;				// selected product (row)
-uint32_t VT_MessageUntil = 0;			// footer message shown until (millis), 0 = none
+uint32_t VT_MessageUntil = 0;			// message shown until (millis), 0 = none
+char VT_MessageText[VT_MESSAGE_LENGTH + 1] = "";
+uint32_t VT_SentMessageShown;			// the message bar shown / hidden
 int8_t VT_HeldDir = 0;					// + / - held: 1 / -1, 0 = none
 uint32_t VT_HeldSince = 0;
 uint32_t VT_HeldLastEvent = 0;			// last pressed / still-held event: a lost release times out
@@ -371,7 +384,9 @@ const uint8_t VT_HOLD_MAX_STEP = 10;
 const int16_t VT_MOTOR_STEP = 10;		// RC's ManualMotorStepSize
 const int16_t VT_VALVE_RAMP = 15;		// RC's ValveRampPerTick
 const uint32_t VT_HOLD_TIMEOUT_MS = 1500;
-const uint32_t VT_MESSAGE_MS = 3000;
+const uint32_t VT_MESSAGE_MS = 4000;
+const uint32_t VT_NO_TC_AFTER_MS = 10000;	// the No TC warning waits until the TC has been down this long (§ 21.15 F5)
+const char* const VT_NO_TC_TEXT = "No TC: AOG rates and sections stopped";
 isobus::EventCallbackHandle VT_KeyListener;
 isobus::EventCallbackHandle VT_NumberListener;
 isobus::EventCallbackHandle VT_ButtonListener;
@@ -395,7 +410,6 @@ enum VT_Slot : uint8_t
 	VT_SLOT_UNIT_BASE,							// + r
 	VT_SLOT_STATE_BASE = VT_SLOT_UNIT_BASE + VT_ROWS,	// + r
 	VT_SLOT_SPEED_SOURCE = VT_SLOT_STATE_BASE + VT_ROWS,
-	VT_SLOT_TC_LINK,
 	VT_SLOT_MESSAGE,
 	VT_SLOT_P_TITLE,
 	VT_SLOT_P_TARGET_UNIT,
@@ -719,6 +733,23 @@ uint32_t VT_CRC32(const std::vector<uint8_t>& data)
 	return ~crc;
 }
 
+// the type list has no Fan (§ 21.14): list index 0-3 = control types 0-3, index 4 = Combo Timed (5)
+uint8_t VT_TypeFromIndex(uint32_t Index)
+{
+	uint8_t Result = StandardValve_ct;
+	if (Index < Fan_ct) Result = static_cast<uint8_t>(Index);
+	else if (Index == Fan_ct) Result = TimedCombo_ct;
+	return Result;
+}
+
+uint8_t VT_IndexFromType(uint8_t Type)
+{
+	uint8_t Result = 0;
+	if (Type < Fan_ct) Result = Type;
+	else if (Type == TimedCombo_ct) Result = Fan_ct;
+	return Result;
+}
+
 // product settings (§ 21): a product's settings (from its product page's Setup key), PID and PID 2. The pages
 // show the selected product (VT_Selected); the scan fills in its values. Appends to VT_Pool (its own writer: a
 // free function can't take a VT_Writer, the generated prototypes come before the class).
@@ -729,8 +760,8 @@ FLASHMEM void VT_BuildProductSettings()
 
 	// product settings, as RC's: label at x 5, value at x 200, a line every 44 from y 56; the density value and
 	// min value in containers (label + input + unit) hidden when they don't apply
-	const char* SetLabel[VT_SET_LINES] = { "Name", "Type", "Quantity", "Density", "Density value", "Minimum", "Min value" };
-	VT_Child set[1 + VT_SET_LINES + 8 + 5];
+	const char* SetLabel[VT_SET_LINES] = { "Name", "Type", "Quantity", "Meter cal", "Density", "Density value", "Minimum", "Min value" };
+	VT_Child set[1 + VT_SET_LINES + 8 + 8];
 	n = 0;
 	set[n++] = { VT_ID_SET_TITLE, 0, 8 };
 	for (uint8_t k = 0; k < VT_SET_LINES; k++)
@@ -744,14 +775,17 @@ FLASHMEM void VT_BuildProductSettings()
 	set[n++] = { VT_ID_SET_TYPE, 200, 98 };
 	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 142 - VT_FRAME };
 	set[n++] = { VT_ID_SET_QTY, 200, 142 };
-	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 186 - VT_FRAME };
-	set[n++] = { VT_ID_SET_DENSITYON, 200, 186 };
-	set[n++] = { VT_ID_SET_DENSITY_CONTAINER, 0, 230 - VT_FRAME };
-	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 274 - VT_FRAME };
-	set[n++] = { VT_ID_SET_MINMODE, 200, 274 };
-	set[n++] = { VT_ID_SET_MINVALUE_CONTAINER, 0, 318 - VT_FRAME };
-	set[n++] = { VT_ID_SET_STATUS, 5, 380 };
-	set[n++] = { VT_ID_MESSAGE, 300, 440 };
+	set[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 186 - VT_FRAME };	// meter cal under the quantity (§ 21.14)
+	set[n++] = { VT_ID_SET_METERCAL, 200, 186 };
+	set[n++] = { VT_ID_SET_METERCAL_UNIT, 320, 192 };
+	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 230 - VT_FRAME };
+	set[n++] = { VT_ID_SET_DENSITYON, 200, 230 };
+	set[n++] = { VT_ID_SET_DENSITY_CONTAINER, 0, 274 - VT_FRAME };
+	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 318 - VT_FRAME };
+	set[n++] = { VT_ID_SET_MINMODE, 200, 318 };
+	set[n++] = { VT_ID_SET_MINVALUE_CONTAINER, 0, 362 - VT_FRAME };
+	set[n++] = { VT_ID_SET_STATUS, 5, 410 };
+	set[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PSET, VT_ID_SKM_PSET, set, n);
 	w.OutputString(VT_ID_SET_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
 	for (uint8_t k = 0; k < VT_SET_LINES; k++)
@@ -764,14 +798,15 @@ FLASHMEM void VT_BuildProductSettings()
 	}
 	w.InputString(VT_ID_SET_NAME, 160, 28, VT_ID_FONT_NORMAL, TC_NameLength);
 
-	const char* TypeItems[6] = { "Standard valve", "Combo Close", "Motor", "Motor/Weight", "Fan", "Combo Timed" };	// RC's, as TC_ControlTypeName
+	// RC's, as TC_ControlTypeName, without Fan (§ 21.14: no fan on the VT until a fan batch); VT_TypeIndex maps
+	const char* TypeItems[VT_TYPE_ITEMS] = { "Standard valve", "Combo Close", "Motor", "Motor/Weight", "Combo Timed" };
 	const char* QtyItems[TC_QTY_COUNT] = { "Imp. gallons", "US gallons", "Litres", "Lbs", "kg", "Tonnes", "Seeds", "kSeeds" };	// RC's, UnitTable order
 	const char* DensityItems[2] = { "Off", "On" };
 	const char* MinItems[TC_MIN_MODES] = { "Off", "Fixed UPM", "By speed" };
-	w.InputList(VT_ID_SET_TYPE, 200, 28, VT_ID_SET_TYPE_VAR, VT_ID_SET_TYPE_ITEM_BASE, 6);
+	w.InputList(VT_ID_SET_TYPE, 200, 28, VT_ID_SET_TYPE_VAR, VT_ID_SET_TYPE_ITEM_BASE, VT_TYPE_ITEMS);
 	w.NumberVariable(VT_ID_SET_TYPE_VAR);
 	// list items as fields in the input colour: the list shows as an input box (§ 21.11, 21.12)
-	for (uint8_t i = 0; i < 6; i++) w.OutputString(VT_ID_SET_TYPE_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(TypeItems[i]), TypeItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	for (uint8_t i = 0; i < VT_TYPE_ITEMS; i++) w.OutputString(VT_ID_SET_TYPE_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(TypeItems[i]), TypeItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
 	w.InputList(VT_ID_SET_QTY, 200, 28, VT_ID_SET_QTY_VAR, VT_ID_SET_QTY_ITEM_BASE, TC_QTY_COUNT);
 	w.NumberVariable(VT_ID_SET_QTY_VAR);
 	for (uint8_t i = 0; i < TC_QTY_COUNT; i++) w.OutputString(VT_ID_SET_QTY_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(QtyItems[i]), QtyItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
@@ -781,6 +816,11 @@ FLASHMEM void VT_BuildProductSettings()
 	w.InputList(VT_ID_SET_MINMODE, 200, 28, VT_ID_SET_MINMODE_VAR, VT_ID_SET_MINMODE_ITEM_BASE, TC_MIN_MODES);
 	w.NumberVariable(VT_ID_SET_MINMODE_VAR);
 	for (uint8_t i = 0; i < TC_MIN_MODES; i++) w.OutputString(VT_ID_SET_MINMODE_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(MinItems[i]), MinItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+
+	// meter cal, pulses per unit, RC's range (TC_SetMeterCalVT)
+	w.InputNumber(VT_ID_SET_METERCAL, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_METERCAL_VAR, 1, 16700000UL, 0.001f, 3);
+	w.NumberVariable(VT_ID_SET_METERCAL_VAR);
+	w.OutputString(VT_ID_SET_METERCAL_UNIT, 60, 20, VT_ID_FONT_NORMAL, 5, "/Unit");
 
 	// containers 2 px higher than the line, so the input's frame fits inside them
 	const VT_Child density[] = {
@@ -842,7 +882,7 @@ FLASHMEM void VT_BuildProductSettings()
 		pid[n++] = { static_cast<uint16_t>(VT_ID_PID_UNIT_BASE + f), 320, static_cast<int16_t>(y + 6) };
 	}
 	pid[n++] = { VT_ID_PID_TIMED_CONTAINER, 0, 56 + 40 * TC_PID_TMINSTART - VT_FRAME };
-	pid[n++] = { VT_ID_MESSAGE, 300, 440 };
+	pid[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PID, VT_ID_SKM_PID, pid, n);
 	VT_Child timed[4 * 3];
 	n = 0;
@@ -868,12 +908,12 @@ FLASHMEM void VT_BuildProductSettings()
 		pida[n++] = { static_cast<uint16_t>(VT_ID_PID_INPUT_BASE + f), 200, y };
 		pida[n++] = { static_cast<uint16_t>(VT_ID_PID_UNIT_BASE + f), 320, static_cast<int16_t>(y + 6) };
 	}
-	pida[n++] = { VT_ID_MESSAGE, 300, 440 };
+	pida[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PIDA, VT_ID_SKM_PID, pida, n);
 }
 
 // Layout (design § 3): header y 0-50, column heads y 55, rows y 78 + 45 r, sections y 350,
-// footer y 410 and 440. Text widths: 12 px a character in the normal font, 8 in the small one.
+// speed and width y 410, message bar y 450-480 (§ 21.15). Text widths: 12 px a character in the normal font, 8 in the small one.
 FLASHMEM void VT_BuildPool()
 {
 	VT_Pool.clear();
@@ -901,8 +941,15 @@ FLASHMEM void VT_BuildPool()
 	w.FontAttributes(VT_ID_FONT_DENSITY_VALUE, VT_FONT_12X16);
 	w.LineAttributes(VT_ID_LINE_BLACK, VT_BLACK, 1);
 
+	// the message bar (§ 21.15): a light orange box with a 1 px black frame, the text inside, at the bottom of every mask
+	w.FillAttributes(VT_ID_FILL_MESSAGE, VT_MESSAGE_FILL);
+	w.Rectangle(VT_ID_MESSAGE_RECT, VT_MASK_SIZE, VT_MESSAGE_BAR_HEIGHT, VT_ID_LINE_BLACK, VT_ID_FILL_MESSAGE);
+	const VT_Child bar[] = { { VT_ID_MESSAGE_RECT, 0, 0 }, { VT_ID_MESSAGE, 6, 7 } };
+	w.Container(VT_ID_MESSAGE_BAR, VT_MASK_SIZE, VT_MESSAGE_BAR_HEIGHT, bar, 2);
+	w.OutputString(VT_ID_MESSAGE, VT_MASK_SIZE - 12, 16, VT_ID_FONT_NORMAL, VT_MESSAGE_LENGTH, "");
+
 	// data mask children
-	const uint8_t MaskCount = 1 + 5 + VT_ROWS + VT_SECTIONS + 9;	// title, heads, rows, sections, footer (number variables are not children)
+	const uint8_t MaskCount = 1 + 5 + VT_ROWS + VT_SECTIONS + 8;	// title, heads, rows, sections, speed / width line + message bar (number variables are not children)
 	VT_Child mask[MaskCount];
 	uint8_t n = 0;
 	mask[n++] = { VT_ID_TITLE, 0, 10 };		// centred; the module is on the working set button; the keys show master, Rx and auto (§ 19)
@@ -917,13 +964,11 @@ FLASHMEM void VT_BuildPool()
 	mask[n++] = { VT_ID_WIDTH_LABEL, 300, 410 };
 	mask[n++] = { VT_ID_WIDTH, 345, 410 };
 	mask[n++] = { VT_ID_WIDTH_UNIT, 410, 410 };
-	mask[n++] = { VT_ID_TC_LINK, 5, 440 };
-	mask[n++] = { VT_ID_MESSAGE, 300, 440 };
+	mask[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK, VT_ID_SKM_RUN, mask, n);
 
 	// header and column heads
 	w.OutputString(VT_ID_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 11, "RateControl", VT_CENTRE_MIDDLE);
-	w.OutputString(VT_ID_MESSAGE, 176, 16, VT_ID_FONT_SMALL, 22, "");
 	const char* Heads[5] = { "Product", "Target", "Actual", "Unit", "State" };
 	for (uint8_t i = 0; i < 5; i++)
 	{
@@ -977,7 +1022,6 @@ FLASHMEM void VT_BuildPool()
 	w.OutputNumber(VT_ID_WIDTH, 60, 16, VT_ID_FONT_SMALL, VT_ID_WIDTH_VAR);
 	w.NumberVariable(VT_ID_WIDTH_VAR);
 	w.OutputString(VT_ID_WIDTH_UNIT, 16, 16, VT_ID_FONT_SMALL, 1, "m");
-	w.OutputString(VT_ID_TC_LINK, 120, 16, VT_ID_FONT_SMALL, 13, "");
 
 	// keys: a fixed label filling each (key code = index + 1); + and - in the large font. The background colour
 	// shows the state (§ 19, VT_ScanKeys). Two lines (a line feed ends a line, ISO 11783-6): the bench VT draws
@@ -1025,7 +1069,7 @@ FLASHMEM void VT_BuildPool()
 	page[n++] = { VT_ID_P_CONTROL, 200, 250 };
 	page[n++] = { VT_ID_P_PWM, 200, 288 };
 	page[n++] = { VT_ID_P_PWM_UNIT, 320, 288 };
-	page[n++] = { VT_ID_MESSAGE, 300, 440 };
+	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PRODUCT, VT_ID_SKM_PRODUCT, page, n);
 	w.OutputString(VT_ID_P_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
 	for (uint8_t k = 0; k < VT_P_LINES; k++) w.OutputString(VT_ID_P_LABEL_BASE + k, 180, 20, VT_ID_FONT_NORMAL, strlen(PLabel[k]), PLabel[k]);
@@ -1056,7 +1100,7 @@ FLASHMEM void VT_BuildPool()
 	setup[n++] = { VT_ID_S_MODULE, 220, 110 };
 	setup[n++] = { VT_ID_S_DESCRIPTION, 220, 150 };
 	setup[n++] = { VT_ID_S_HINT, 5, 210 };
-	setup[n++] = { VT_ID_MESSAGE, 300, 440 };
+	setup[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_SETUP, VT_ID_SKM_SETUP, setup, n);
 	w.OutputString(VT_ID_S_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 5, "Setup", VT_CENTRE_MIDDLE);
 	for (uint8_t k = 0; k < VT_S_LINES; k++) w.OutputString(VT_ID_S_LABEL_BASE + k, 200, 20, VT_ID_FONT_NORMAL, strlen(SLabel[k]), SLabel[k]);
@@ -1099,7 +1143,7 @@ FLASHMEM void VT_BuildPool()
 	cal[n++] = { VT_ID_C_MEASURED_UNIT, 320, 336 };
 	cal[n++] = { VT_ID_C_CAL, 200, 368 };
 	cal[n++] = { VT_ID_C_NEWCAL, 200, 400 };
-	cal[n++] = { VT_ID_MESSAGE, 300, 440 };
+	cal[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_CAL, VT_ID_SKM_CAL, cal, n);
 	w.OutputString(VT_ID_C_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 10 + TC_NameLength, "", VT_CENTRE_MIDDLE);	// "Calibrate " + the name
 	for (uint8_t k = 0; k < VT_C_LINES; k++) w.OutputString(VT_ID_C_LABEL_BASE + k, 180, 20, VT_ID_FONT_NORMAL, strlen(CLabel[k]), CLabel[k]);
@@ -1152,7 +1196,7 @@ FLASHMEM void VT_BuildPool()
 	over[n++] = { VT_ID_FRAME_24, 200 - VT_FRAME, 356 - VT_FRAME };	// input frame (§ 21.12)
 	over[n++] = { VT_ID_C_SPEED, 200, 356 };
 	over[n++] = { VT_ID_C_SPEED_UNIT, 320, 360 };
-	over[n++] = { VT_ID_MESSAGE, 300, 440 };
+	over[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_CALO, VT_ID_SKM_CALO, over, n);
 	w.OutputString(VT_ID_O_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 11, "Calibration", VT_CENTRE_MIDDLE);
 	for (uint8_t i = 0; i < 6; i++)
@@ -1220,8 +1264,7 @@ FLASHMEM void VT_InitSlots()
 		VT_SetSlot(VT_SLOT_STATE_BASE + r, VT_RowID(r, VT_ROW_STATE), 8);
 	}
 	VT_SetSlot(VT_SLOT_SPEED_SOURCE, VT_ID_SPEED_SOURCE, 14);
-	VT_SetSlot(VT_SLOT_TC_LINK, VT_ID_TC_LINK, 13);
-	VT_SetSlot(VT_SLOT_MESSAGE, VT_ID_MESSAGE, 22);
+	VT_SetSlot(VT_SLOT_MESSAGE, VT_ID_MESSAGE, VT_MESSAGE_LENGTH);
 	VT_SetSlot(VT_SLOT_P_TITLE, VT_ID_P_TITLE, TC_NameLength);
 	VT_Str[VT_SLOT_P_TITLE].Centred = true;
 	VT_SetSlot(VT_SLOT_P_TARGET_UNIT, VT_ID_P_TARGET_UNIT, 8);
@@ -1295,6 +1338,7 @@ void VT_ForgetSent()
 		VT_SentActual[r] = VT_UNSENT;
 		VT_SentRowShown[r] = VT_UNSENT;
 	}
+	VT_SentMessageShown = VT_UNSENT;
 	VT_SentPTarget = VT_UNSENT;
 	VT_SentPActual = VT_UNSENT;
 	VT_SentPOpRate = VT_UNSENT;
@@ -1557,7 +1601,9 @@ void VT_ScanKeys(uint8_t& budget)
 
 void VT_Message(const char* text)
 {
-	VT_Want(VT_SLOT_MESSAGE, text);
+	strncpy(VT_MessageText, text, VT_MESSAGE_LENGTH);
+	VT_MessageText[VT_MESSAGE_LENGTH] = 0;
+	VT_Want(VT_SLOT_MESSAGE, VT_MessageText);
 	VT_MessageUntil = millis() + VT_MESSAGE_MS;
 	if (VT_MessageUntil == 0) VT_MessageUntil = 1;
 }
@@ -1721,9 +1767,9 @@ void VT_SendFontColour(uint16_t font, uint8_t colour, uint32_t& sent, uint8_t& b
 void VT_ScanSettings(uint8_t& budget)
 {
 	uint8_t r = VT_Selected;
-	uint8_t type = (Sensor[r].ControlType <= TimedCombo_ct) ? Sensor[r].ControlType : 0;
-	VT_SendNumber(VT_ID_SET_TYPE_VAR, type, VT_SentSet[VT_SET_SENT_TYPE], budget);
+	VT_SendNumber(VT_ID_SET_TYPE_VAR, VT_IndexFromType(Sensor[r].ControlType), VT_SentSet[VT_SET_SENT_TYPE], budget);
 	VT_SendNumber(VT_ID_SET_QTY_VAR, TCset.QuantityUnit[r], VT_SentSet[VT_SET_SENT_QTY], budget);
+	VT_SendNumber(VT_ID_SET_METERCAL_VAR, static_cast<uint32_t>(Sensor[r].MeterCal * 1000.0f + 0.5f), VT_SentSet[VT_SET_SENT_METERCAL], budget);
 	VT_SendNumber(VT_ID_SET_DENSITYON_VAR, TCset.DensityOn[r], VT_SentSet[VT_SET_SENT_DENSITYON], budget);
 	// density: mass units only, its value only with density on; disabled (labels grey) rather than hidden (§ 21.10)
 	bool mass = TC_QtyIsMass(TCset.QuantityUnit[r]);
@@ -1759,12 +1805,29 @@ void VT_Scan()
 	snprintf(text, sizeof(text), "RC %u", MDL.ID);
 	VT_Want(VT_SLOT_DESIGNATOR, text);
 	VT_Want(VT_SLOT_SPEED_SOURCE, VT_SpeedSourceText());
-	VT_Want(VT_SLOT_TC_LINK, ISOBUStc->get_is_connected() ? "TC: connected" : "TC: waiting");
-	if (VT_MessageUntil != 0 && static_cast<int32_t>(millis() - VT_MessageUntil) >= 0)
+	// message bar (§ 21.15): a message for 4 s, else the No TC warning (TC down 10 s), else hidden
+	if (VT_MessageUntil != 0 && static_cast<int32_t>(millis() - VT_MessageUntil) >= 0) VT_MessageUntil = 0;
+	// F5: only after 10 s down in a row, so a boot connect or a DDOP re-upload (a units change) doesn't show it
+	static uint32_t tcDownSince = 0;	// 0 = connected
+	bool noTC = false;
+	if (ISOBUStc->get_is_connected()) tcDownSince = 0;
+	else
 	{
-		VT_MessageUntil = 0;
-		VT_Want(VT_SLOT_MESSAGE, " ");
+		if (tcDownSince == 0) tcDownSince = millis() | 1;
+		// F7: a re-upload the board started itself restarts the count, so several quick units changes don't show it
+		uint32_t from = tcDownSince;
+		if (TC_ReuploadAt != 0 && static_cast<int32_t>(TC_ReuploadAt - from) > 0) from = TC_ReuploadAt;
+		noTC = (millis() - from >= VT_NO_TC_AFTER_MS);
 	}
+	if (VT_MessageUntil != 0) VT_Want(VT_SLOT_MESSAGE, VT_MessageText);
+	else if (noTC) VT_Want(VT_SLOT_MESSAGE, VT_NO_TC_TEXT);
+	// F6: shown only once its new text is on the VT (no stale text); hidden at once; kept shown while its text changes
+	bool barWanted = (VT_MessageUntil != 0) || noTC;
+	const VT_StringSlot& bar = VT_Str[VT_SLOT_MESSAGE];
+	bool textThere = bar.SentValid && (strcmp(bar.Want, bar.Sent) == 0);
+	bool barShown = (VT_SentMessageShown == 1);
+	uint8_t barBudget = 1;		// its own: the pages' number budget is spent below
+	VT_SendShown(VT_ID_MESSAGE_BAR, barWanted && (textThere || barShown), VT_SentMessageShown, barBudget);
 	for (uint8_t i = 0; i < VT_ProductCount(); i++)
 	{
 		VT_Want(VT_SLOT_UNIT_BASE + i, VT_UnitText(i));
@@ -2139,8 +2202,9 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 	uint8_t r = VT_Selected;
 	const char* error = nullptr;
 	bool known = true;
-	if (id == VT_ID_SET_TYPE || id == VT_ID_SET_TYPE_VAR) error = TC_SetProductType(r, static_cast<uint8_t>(value));
+	if (id == VT_ID_SET_TYPE || id == VT_ID_SET_TYPE_VAR) error = TC_SetProductType(r, VT_TypeFromIndex(value));
 	else if (id == VT_ID_SET_QTY || id == VT_ID_SET_QTY_VAR) error = TC_SetQuantityUnit(r, static_cast<uint8_t>(value));
+	else if (id == VT_ID_SET_METERCAL || id == VT_ID_SET_METERCAL_VAR) error = TC_SetMeterCalVT(r, value * 0.001f);
 	else if (id == VT_ID_SET_DENSITYON || id == VT_ID_SET_DENSITYON_VAR) error = TC_SetDensityOn(r, value != 0);
 	else if (id == VT_ID_SET_DENSITY || id == VT_ID_SET_DENSITY_VAR) error = TC_SetDensity(r, value * 0.001f);
 	else if (id == VT_ID_SET_MINMODE || id == VT_ID_SET_MINMODE_VAR) TC_SetMinMode(r, static_cast<uint8_t>(value));
