@@ -14,7 +14,8 @@
 // - Product settings (§ 21, the product page's Setup key): name, type, quantity unit, density and minimum
 //   flow as RC's; keys PID, PID 2, Back (to the product page). PID and PID 2: Back (to the settings).
 //   RC's 32509 / 32502 are ignored in this build.
-// - Setup: firmware, module, description; keys Cal (calibration, § 20), Back.
+// - Setup: firmware, module, description; keys Cal (calibration, § 20), Boom (§ 24, the Sections page: section count and
+//   widths, the board being the authority for any TC; Same sets every width to section 1's).
 // The keys call ISOBUS_TC.ino (TC_SetMaster, TC_SetVrOff, TC_SetAuto, TC_ToggleAutoAll,
 // TC_SetAutoSections, TC_SetSectionSwitch, TC_SetManualPWM, TC_SetOperatorRate); a refused key shows
 // a message for 4 s in the message bar at the bottom (§ 21.15), which also warns while the TC isn't connected.
@@ -240,6 +241,26 @@ const uint16_t VT_ID_Q_TITLE = 3630;		// the confirm page's question, two lines
 const uint16_t VT_ID_Q_LINE2 = 3631;
 const uint16_t VT_ID_M_TITLE = 3640;		// More page: "<name>: density, minimum"
 
+// Sections page (§ 24 U2, Setup's Sections key): the count, and each section's width in cm in two columns of 8.
+// Section s: its number, input frame and input in container 3710 + s (hidden past the count)
+const uint16_t VT_ID_MASK_SECTIONS = 1012;
+const uint16_t VT_ID_SKM_SECTIONS = 1112;
+const uint16_t VT_ID_W_TITLE = 3700;
+const uint16_t VT_ID_W_COUNT_LABEL = 3701;
+const uint16_t VT_ID_W_COUNT = 3702;		// input number, 1-16
+const uint16_t VT_ID_W_COUNT_VAR = 3703;
+const uint16_t VT_ID_W_HEAD_BASE = 3704;	// 3704-3705 "Width, cm" over each column
+const uint16_t VT_ID_W_HEAD2_CONTAINER = 3706;	// the second column's head: hidden with 8 sections or fewer
+const uint16_t VT_ID_W_TOTAL_LABEL = 3707;		// "Total", right of the count: the sections' full width, to check
+const uint16_t VT_ID_W_TOTAL_FRAME = 3708;		// read-only frame, 84 wide
+const uint16_t VT_ID_W_TOTAL = 3709;			// cm in hundredths of m: 2 decimals
+const uint16_t VT_ID_W_TOTAL_VAR = 3790;
+const uint16_t VT_ID_W_TOTAL_UNIT = 3791;
+const uint16_t VT_ID_W_CONTAINER_BASE = 3710;	// + s
+const uint16_t VT_ID_W_NUMBER_BASE = 3730;		// + s
+const uint16_t VT_ID_W_INPUT_BASE = 3750;		// + s, input number, cm
+const uint16_t VT_ID_W_VAR_BASE = 3770;			// + s
+
 // setup page
 const uint16_t VT_ID_S_TITLE = 2600;
 const uint16_t VT_ID_S_LABEL_BASE = 2610;
@@ -394,6 +415,8 @@ enum VT_Key : uint8_t
 	VT_KEY_RESET_AREA,	// tank page: asks, then clears the applied area (RC: area reset button)
 	VT_KEY_YES,			// confirm page
 	VT_KEY_NO,
+	VT_KEY_SECTIONS,	// Setup page: the Sections page (§ 24 U1), labelled "Boom" ("Sections" doesn't fit a key)
+	VT_KEY_SAME,		// Sections page: every width = section 1's (§ 24 U3)
 	VT_KEY_COUNT
 };
 
@@ -443,6 +466,11 @@ uint32_t VT_SentTLeft;			// tank page
 uint32_t VT_SentTSize;
 uint32_t VT_SentTApplied;
 uint32_t VT_SentTArea;
+uint32_t VT_SentWCount;			// Sections page (§ 24)
+uint32_t VT_SentWHead2Shown;
+uint32_t VT_SentWTotal;
+uint32_t VT_SentWShown[VT_SECTIONS];
+uint32_t VT_SentWWidth[VT_SECTIONS];
 uint32_t VT_SentKeyColour[VT_KEY_COUNT];
 uint32_t VT_SentKeyLabel[VT_KEY_COUNT];		// the label a state key's pointer shows (K3)
 uint32_t VT_SentCSpeed;
@@ -1083,6 +1111,60 @@ FLASHMEM void VT_BuildProductSettings()
 	w.DataMask(VT_ID_MASK_PIDA, VT_ID_SKM_PID, pida, n);
 }
 
+// Sections page (§ 24 U2): the count at y 54, "Width, cm" over two columns, sections 1-8 at x 5 and 9-16 at x 250,
+// a row every 40 from y 108. Each section's number, input frame and input in a container, hidden past the count.
+FLASHMEM void VT_BuildSections()
+{
+	VT_Writer w(VT_Pool);
+	VT_Child page[1 + 3 + 4 + 2 + VT_SECTIONS + 1];
+	uint8_t n = 0;
+	page[n++] = { VT_ID_W_TITLE, 0, 8 };
+	page[n++] = { VT_ID_W_COUNT_LABEL, 5, 60 };
+	page[n++] = { VT_ID_FRAME_28, 110 - VT_FRAME, 54 - VT_FRAME };	// just after "Sections" (96 px from x 5; bench 2026-11-30)
+	page[n++] = { VT_ID_W_COUNT, 110, 54 };
+	// the total width on the same line (user 2026-11-30: to confirm the widths), read-only with its frame (§ 21.17)
+	page[n++] = { VT_ID_W_TOTAL_LABEL, 240, 60 };
+	page[n++] = { VT_ID_W_TOTAL_FRAME, 310 - VT_FRAME, 60 - VT_FRAME };
+	page[n++] = { VT_ID_W_TOTAL, 310, 60 };
+	page[n++] = { VT_ID_W_TOTAL_UNIT, 400, 60 };
+	page[n++] = { VT_ID_W_HEAD_BASE + 0, 40, 90 };
+	page[n++] = { VT_ID_W_HEAD2_CONTAINER, 285, 90 };
+	for (uint8_t s = 0; s < VT_SECTIONS; s++)
+	{
+		int16_t x = (s < 8) ? 5 : 250;
+		int16_t y = 108 + 40 * (s % 8) - VT_FRAME;		// the container starts 2 px higher, for the input's frame
+		page[n++] = { static_cast<uint16_t>(VT_ID_W_CONTAINER_BASE + s), x, y };
+	}
+	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
+	w.DataMask(VT_ID_MASK_SECTIONS, VT_ID_SKM_SECTIONS, page, n);
+	w.OutputString(VT_ID_W_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 8, "Sections", VT_CENTRE_MIDDLE);
+	w.OutputString(VT_ID_W_COUNT_LABEL, 180, 20, VT_ID_FONT_NORMAL, 8, "Sections");
+	w.InputNumber(VT_ID_W_COUNT, 110, 28, VT_ID_FONT_NORMAL, VT_ID_W_COUNT_VAR, 1, TCmaxSections, 1.0f, 0);
+	w.NumberVariable(VT_ID_W_COUNT_VAR);
+	w.OutputString(VT_ID_W_TOTAL_LABEL, 60, 20, VT_ID_FONT_NORMAL, 5, "Total");
+	w.Rectangle(VT_ID_W_TOTAL_FRAME, 84 + 2 * VT_FRAME, 20 + 2 * VT_FRAME, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
+	w.OutputNumber(VT_ID_W_TOTAL, 84, 20, VT_ID_FONT_NORMAL, VT_ID_W_TOTAL_VAR, 0, 0.01f, 2);	// 320.00 m at most
+	w.NumberVariable(VT_ID_W_TOTAL_VAR);
+	w.OutputString(VT_ID_W_TOTAL_UNIT, 12, 20, VT_ID_FONT_NORMAL, 1, "m");
+	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_W_HEAD_BASE + i, 110, 16, VT_ID_FONT_SMALL, 9, "Width, cm", VT_RIGHT_MIDDLE);	// over the right-aligned inputs
+	const VT_Child head2[] = { { static_cast<uint16_t>(VT_ID_W_HEAD_BASE + 1), 0, 0 } };
+	w.Container(VT_ID_W_HEAD2_CONTAINER, 110, 16, head2, 1, true);	// shown by the scan with more than 8 sections
+	for (uint8_t s = 0; s < VT_SECTIONS; s++)
+	{
+		const VT_Child sec[] = {
+			{ static_cast<uint16_t>(VT_ID_W_NUMBER_BASE + s), 0, 6 + VT_FRAME },
+			{ VT_ID_FRAME_28, 35 - VT_FRAME, 0 },
+			{ static_cast<uint16_t>(VT_ID_W_INPUT_BASE + s), 35, VT_FRAME } };
+		// hidden in the pool: the scan shows those in use, so the unused ones don't flash on the first open (bench 2026-11-30)
+		w.Container(VT_ID_W_CONTAINER_BASE + s, 35 + 110 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, sec, 3, true);
+		char number[3];
+		snprintf(number, sizeof(number), "%u", s + 1);
+		w.OutputString(VT_ID_W_NUMBER_BASE + s, 30, 20, VT_ID_FONT_NORMAL, 2, number, VT_RIGHT_MIDDLE);
+		w.InputNumber(VT_ID_W_INPUT_BASE + s, 110, 28, VT_ID_FONT_NORMAL, VT_ID_W_VAR_BASE + s, 1, TC_MaxSectionWidthCm, 1.0f, 0);
+		w.NumberVariable(VT_ID_W_VAR_BASE + s);
+	}
+}
+
 // Layout (design § 3): header y 0-50, column heads y 55, rows y 78 + 45 r, sections y 350,
 // speed and width y 410, message bar y 450-480 (§ 21.15). Text widths: 12 px a character in the normal font, 8 in the small one.
 FLASHMEM void VT_BuildPool()
@@ -1218,7 +1300,8 @@ FLASHMEM void VT_BuildPool()
 	// ends a line, ISO 11783-6): the bench VT draws keys ~65 px wide in the same font, so 8 characters on one line
 	// were cut off
 	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "Home", "Back", "Rx", "Auto\nRate", "Auto\nSec",
-		"Cal", "Start", "Lock", "Save", "Setup", "PID", "PID 2", "Tank", "More", "Fill", "Reset\nQty", "Reset\nArea", "Yes", "No" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
+		"Cal", "Start", "Lock", "Save", "Setup", "PID", "PID 2", "Tank", "More", "Fill", "Reset\nQty", "Reset\nArea", "Yes", "No",
+		"Boom", "Same" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		// 12 x 16 (K1): the VT scales the 80 px key down to ~62 px, so 8 x 12 was too small; "Master" (6 x 12 = 72)
@@ -1246,7 +1329,8 @@ FLASHMEM void VT_BuildPool()
 		VT_ID_KEY_BASE + VT_KEY_AUTO_SEC, VT_ID_KEY_BASE + VT_KEY_SETUP };
 	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_RX, VT_ID_KEY_BASE + VT_KEY_AUTO,
 		VT_ID_KEY_BASE + VT_KEY_TANK, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// + / - are buttons beside PWM output (§ 21.18 P1); Tank (§ 23)
-	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL };
+	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_SECTIONS };	// § 24 U1
+	const uint16_t SectionsKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_SAME, VT_ID_KEY_BASE + VT_KEY_BACK };	// § 24 U2
 	const uint16_t BackKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t SetKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_PID,
 		VT_ID_KEY_BASE + VT_KEY_PID2, VT_ID_KEY_BASE + VT_KEY_MORE, VT_ID_KEY_BASE + VT_KEY_BACK };	// More (§ 23 V6)
@@ -1258,7 +1342,8 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t CalOKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_RUN, VT_ID_KEY_BASE + VT_KEY_BACK };
 	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 5);
-	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 2);
+	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 3);
+	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 6);
 	w.SoftKeyMask(VT_ID_SKM_TANK, TankKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_MORE, BackKeys, 2);
@@ -1549,6 +1634,7 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_C_SPEED_UNIT, 60, 20, VT_ID_FONT_NORMAL, 4, "km/h");
 
 	VT_BuildProductSettings();
+	VT_BuildSections();
 
 	snprintf(VT_Label, sizeof(VT_Label), "RC%05lX", (unsigned long)(VT_CRC32(VT_Pool) & 0xFFFFF));
 }
@@ -1652,6 +1738,19 @@ void VT_ForgetSettingsSent()
 	VT_Str[VT_SLOT_SET_NAME].SentValid = false;
 }
 
+// the Sections page's values are sent again (opened, or a refused change shows the value kept)
+void VT_ForgetSectionsSent()
+{
+	VT_SentWCount = VT_UNSENT;
+	VT_SentWHead2Shown = VT_UNSENT;
+	VT_SentWTotal = VT_UNSENT;
+	for (uint8_t s = 0; s < VT_SECTIONS; s++)
+	{
+		VT_SentWShown[s] = VT_UNSENT;
+		VT_SentWWidth[s] = VT_UNSENT;
+	}
+}
+
 // after a (re)connect: everything is sent again
 void VT_ForgetSent()
 {
@@ -1676,6 +1775,7 @@ void VT_ForgetSent()
 	VT_SentTSize = VT_UNSENT;
 	VT_SentTApplied = VT_UNSENT;
 	VT_SentTArea = VT_UNSENT;
+	VT_ForgetSectionsSent();
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		VT_SentKeyColour[k] = VT_UNSENT;
@@ -2027,6 +2127,22 @@ void VT_ScanTank(uint8_t& budget)
 	VT_SendNumber(VT_ID_T_AREA_VAR, VT_Hundredths(TCtk.AreaHa[r]), VT_SentTArea, budget);
 }
 
+// § 24 U2: the Sections page: the count, sections past it hidden, the widths (33 sends at most: two scans)
+void VT_ScanSections(uint8_t& budget)
+{
+	VT_SendNumber(VT_ID_W_COUNT_VAR, TCset.SectionCount, VT_SentWCount, budget);
+	VT_SendShown(VT_ID_W_HEAD2_CONTAINER, TCset.SectionCount > 8, VT_SentWHead2Shown, budget);
+	uint32_t totalCm = 0;		// the sections in use (TC_FullWidthM), in cm = hundredths of m
+	for (uint8_t s = 0; s < TCset.SectionCount && s < VT_SECTIONS; s++) totalCm += TCset.SectionWidthCm[s];
+	VT_SendNumber(VT_ID_W_TOTAL_VAR, totalCm, VT_SentWTotal, budget);
+	for (uint8_t s = 0; s < VT_SECTIONS; s++)
+	{
+		bool shown = s < TCset.SectionCount;
+		VT_SendShown(VT_ID_W_CONTAINER_BASE + s, shown, VT_SentWShown[s], budget);
+		if (shown) VT_SendNumber(VT_ID_W_VAR_BASE + s, TCset.SectionWidthCm[s], VT_SentWWidth[s], budget);
+	}
+}
+
 // § 23 V4: the selected product's status for the message bar (the old State and Rx lines)
 void VT_StatusText(uint8_t r, char* out, size_t size)
 {
@@ -2336,6 +2452,7 @@ void VT_Scan()
 	VT_ScanKeys(budget);
 	if (VT_ActiveMask == VT_ID_MASK_PSET || VT_ActiveMask == VT_ID_MASK_MORE) VT_ScanSettings(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_TANK) VT_ScanTank(budget);
+	else if (VT_ActiveMask == VT_ID_MASK_SECTIONS) VT_ScanSections(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PID) VT_ScanPid(0, VT_PID_MAIN_LAST, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ScanPid(VT_PID_MAIN_LAST + 1, VT_PID_FIELDS - 1, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_CALO) VT_ScanCalOverview(budget);
@@ -2504,6 +2621,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				}
 				else if (VT_ActiveMask == VT_ID_MASK_PID || VT_ActiveMask == VT_ID_MASK_PIDA || VT_ActiveMask == VT_ID_MASK_MORE) VT_ShowMask(VT_ID_MASK_PSET);	// § 21 V6, § 23 V7
 				else if (VT_ActiveMask == VT_ID_MASK_TANK) VT_ShowMask(VT_ID_MASK_PRODUCT);	// § 23 V8
+				else if (VT_ActiveMask == VT_ID_MASK_SECTIONS) VT_ShowMask(VT_ID_MASK_SETUP);	// § 24 U4
 				else if (VT_ActiveMask == VT_ID_MASK_PSET) VT_ShowMask(VT_ID_MASK_PRODUCT);
 				else
 				{
@@ -2611,6 +2729,25 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_ConfirmAction = VT_CONFIRM_NONE;
 				VT_ShowMask(VT_ConfirmReturnMask);
 				break;
+			// § 24: the Sections page, and Same (every width = section 1's)
+			case VT_KEY_SECTIONS:
+				VT_ForgetSectionsSent();
+				VT_ShowMask(VT_ID_MASK_SECTIONS);
+				break;
+			case VT_KEY_SAME:
+			{
+				uint16_t cm = TCset.SectionWidthCm[0];
+				const char* error = TC_SetAllWidths(cm);
+				if (error != nullptr) VT_Message(error);
+				else
+				{
+					char text[VT_MESSAGE_LENGTH + 1];
+					snprintf(text, sizeof(text), "All sections %u cm", cm);
+					VT_Message(text);
+				}
+				VT_ForgetSectionsSent();
+				break;
+			}
 			}
 			VT_LastScan = millis() - VT_SCAN_MS;	// show the result at once
 		}
@@ -2710,6 +2847,22 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 		const char* error = TC_SetTankLeft(VT_Selected, event.value * 0.1f);
 		if (error != nullptr) VT_Message(error);
 		VT_SentTLeft = VT_UNSENT;		// shows the value kept
+	}
+	else if (event.objectID == VT_ID_W_COUNT || event.objectID == VT_ID_W_COUNT_VAR)
+	{
+		// § 24 U4: the section count; a refusal shows why and the count kept
+		const char* error = TC_SetSectionCount(static_cast<uint8_t>(event.value > TCmaxSections ? 0 : event.value));
+		if (error != nullptr) VT_Message(error);
+		VT_ForgetSectionsSent();
+	}
+	else if ((event.objectID >= VT_ID_W_INPUT_BASE && event.objectID < VT_ID_W_INPUT_BASE + VT_SECTIONS) ||
+		(event.objectID >= VT_ID_W_VAR_BASE && event.objectID < VT_ID_W_VAR_BASE + VT_SECTIONS))
+	{
+		// § 24 U4: a section's width, cm
+		uint8_t s = static_cast<uint8_t>((event.objectID >= VT_ID_W_VAR_BASE) ? event.objectID - VT_ID_W_VAR_BASE : event.objectID - VT_ID_W_INPUT_BASE);
+		const char* error = TC_SetSectionWidth(s, static_cast<uint16_t>(event.value > TC_MaxSectionWidthCm ? 0 : event.value));
+		if (error != nullptr) VT_Message(error);
+		VT_ForgetSectionsSent();
 	}
 	else
 	{

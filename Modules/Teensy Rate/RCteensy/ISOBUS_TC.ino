@@ -1309,6 +1309,88 @@ bool TC_SetSectionSwitch(uint8_t s, bool On)
 	return Result;
 }
 
+// ---- section count and widths on the VT (Group3_Step2 design § 24, S1) ----
+// The board is the authority: under any ISO TC its DDOP sections are what the TC uses for section control and
+// coverage. A change is saved (TCsettings, same shape) and re-uploads the DDOP. Refused with master on or during a
+// calibration run; returns why, nullptr = done.
+const uint16_t TC_MaxSectionWidthCm = 2000;
+
+const char* TC_SectionEditRefused()
+{
+	const char* Result = nullptr;
+	if (TC_CalRunning) Result = "Stop calibration first";
+	else if (MasterOn) Result = "Master off first";
+	return Result;
+}
+
+const char* TC_SetSectionCount(uint8_t Count)
+{
+	const char* Result = TC_SectionEditRefused();
+	if (Result == nullptr)
+	{
+		if (Count < 1 || Count > TCmaxSections) Result = "1 to 16 sections";
+		else if (Count != TCset.SectionCount)
+		{
+			TCset.SectionCount = Count;
+			// the operator's off switches above the new count are cleared (a later larger count starts them on)
+			if (Count < 16) TC_SectionSwitchOff &= static_cast<uint16_t>((1U << Count) - 1);
+			TC_LinkChanged = true;
+			TC_GeometryChanged();
+			Serial.print(F("TC: section count "));
+			Serial.println(Count);
+		}
+	}
+	return Result;
+}
+
+const char* TC_SetSectionWidth(uint8_t s, uint16_t Cm)
+{
+	const char* Result = TC_SectionEditRefused();
+	if (Result == nullptr)
+	{
+		if (s >= TCmaxSections) Result = "No such section";
+		else if (Cm < 1 || Cm > TC_MaxSectionWidthCm) Result = "Width 1 to 2000 cm";
+		else if (Cm != TCset.SectionWidthCm[s])
+		{
+			TCset.SectionWidthCm[s] = Cm;
+			TC_GeometryChanged();
+			Serial.print(F("TC: section "));
+			Serial.print(s + 1);
+			Serial.print(F(" width "));
+			Serial.print(Cm);
+			Serial.println(F(" cm"));
+		}
+	}
+	return Result;
+}
+
+// every section (also those past the count) the same width
+const char* TC_SetAllWidths(uint16_t Cm)
+{
+	const char* Result = TC_SectionEditRefused();
+	if (Result == nullptr)
+	{
+		if (Cm < 1 || Cm > TC_MaxSectionWidthCm) Result = "Width 1 to 2000 cm";
+		else
+		{
+			bool Changed = false;
+			for (uint8_t s = 0; s < TCmaxSections; s++)
+			{
+				if (TCset.SectionWidthCm[s] != Cm)
+				{
+					TCset.SectionWidthCm[s] = Cm;
+					Changed = true;
+				}
+			}
+			if (Changed) TC_GeometryChanged();
+			Serial.print(F("TC: all section widths "));
+			Serial.print(Cm);
+			Serial.println(F(" cm"));
+		}
+	}
+	return Result;
+}
+
 // Auto Sec: AOG's section control (true) or manual sections (Terminal mode only)
 bool TC_SetAutoSections(bool On)
 {
@@ -2288,7 +2370,9 @@ FLASHMEM void TC_Begin()
 	// command, and with no VT on the bus the request can't be sent and the TC client resets every 6 s (bench
 	// 2026-11-27). nullptr asks globally, which any terminal answers.
 	ISOBUStc = std::make_shared<isobus::TaskControllerClient>(ISOBUStcPartner, ISOBUSicf, nullptr);
-	ISOBUStc->configure(TC_CreateDDOP(), 1, TCset.SectionCount, 0, true, false, false, false, true);
+	// the most sections the board can have (§ 24 S2): the TC gets this in the technical data once per connection, so
+	// a count raised later on the VT still fits; the DDOP says how many there are
+	ISOBUStc->configure(TC_CreateDDOP(), 1, TCmaxSections, 0, true, false, false, false, true);
 	ISOBUStc->add_request_value_callback(TC_RequestValue, nullptr);
 	ISOBUStc->add_value_command_callback(TC_ValueCommand, nullptr);
 	ISOBUStc->initialize(false);
@@ -2348,6 +2432,15 @@ void TC_PrintStatus()
 	Serial.print(TC_SectionHi, HEX);
 	Serial.print(F(" "));
 	Serial.println(TC_SectionLo, HEX);
+	Serial.print(F("  section widths, cm:"));	// § 24 S3
+	for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
+	{
+		Serial.print(F(" "));
+		Serial.print(TCset.SectionWidthCm[s]);
+	}
+	Serial.print(F(" (full width "));
+	Serial.print(TC_FullWidthM(), 2);
+	Serial.println(F(" m)"));
 	if (TC_CalActive)
 	{
 		Serial.print(F("  calibration open, test speed "));
