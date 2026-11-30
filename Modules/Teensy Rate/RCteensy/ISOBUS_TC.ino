@@ -488,6 +488,217 @@ void TC_SaveSettings()
 }
 
 #if ISOBUS_VT
+// ---- tank (Group3_Step2 design § 23, batch 2b) ----
+// A record of its own after TCsettings (1024, ~315 bytes), so TCsettings keeps its shape and nothing is erased.
+// Amounts in the product's quantity unit (TCset.QuantityUnit), area in ha.
+const int TC_TankAddr = 1536;
+const uint16_t TC_TankID = 0x5441;
+const float TC_MaxTank = 1000000.0f;
+const uint32_t TC_TankSaveMs = 60000;		// at most once a minute while counting (EEPROM wear)
+struct TCtank
+{
+	uint16_t Identifier = TC_TankID;
+	float Size[TCmaxRates] = { 0.0f };		// 0 = not set
+	float Left[TCmaxRates] = { 0.0f };
+	float Applied[TCmaxRates] = { 0.0f };	// since the last reset; calibration runs don't count (Q5 a)
+	float AreaHa[TCmaxRates] = { 0.0f };
+	uint8_t ShowLeft = 1;					// product page Tank button: 1 tank left, 0 applied (global, as RC)
+	uint8_t ShowAreaLeft = 1;				// Area button: 1 area left, 0 area applied
+};
+TCtank TCtk;
+static_assert(TCsettingsAddr + sizeof(TCsettings) <= TC_TankAddr, "TCsettings would overlap the tank record");
+static_assert(TC_TankAddr + sizeof(TCtank) <= 4284, "tank record past the Teensy 4.1 EEPROM");
+uint32_t TC_TankLastPulses[TCmaxRates];
+bool TC_TankSeeded[TCmaxRates];
+uint32_t TC_TankLastUpdate = 0;
+uint32_t TC_TankLastSave = 0;
+bool TC_TankDirty = false;					// counted since the last save
+bool TC_TankMasterWas = false;
+
+bool TC_TankValid(float v)
+{
+	return (v >= 0.0f && v <= TC_MaxTank);	// also false for NaN
+}
+
+void TC_LoadTank()
+{
+	TCtank Stored;
+	EEPROM.get(TC_TankAddr, Stored);
+	if (Stored.Identifier == TC_TankID) TCtk = Stored;
+	else TCtk = TCtank();		// zeros: tank empty, size not set
+	for (uint8_t r = 0; r < TCmaxRates; r++)
+	{
+		if (!TC_TankValid(TCtk.Size[r])) TCtk.Size[r] = 0.0f;
+		if (!TC_TankValid(TCtk.Left[r])) TCtk.Left[r] = 0.0f;
+		if (!(TCtk.Applied[r] >= 0.0f && TCtk.Applied[r] < 1.0e9f)) TCtk.Applied[r] = 0.0f;
+		if (!(TCtk.AreaHa[r] >= 0.0f && TCtk.AreaHa[r] < 1.0e7f)) TCtk.AreaHa[r] = 0.0f;
+		TC_TankSeeded[r] = false;
+	}
+	if (TCtk.ShowLeft > 1) TCtk.ShowLeft = 1;
+	if (TCtk.ShowAreaLeft > 1) TCtk.ShowAreaLeft = 1;
+}
+
+void TC_SaveTank()
+{
+	TCtk.Identifier = TC_TankID;
+	EEPROM.put(TC_TankAddr, TCtk);
+	TC_TankLastSave = millis();
+	TC_TankDirty = false;
+}
+
+// the product's metered amount for a pulse count, in its quantity unit (density on: meter units x density)
+float TC_PulsesToQuantity(uint8_t r, uint32_t pulses)
+{
+	float Result = 0.0f;
+	if (Sensor[r].MeterCal > 0.0f)
+	{
+		Result = pulses / Sensor[r].MeterCal;
+		if (TCset.DensityOn[r] == 1 && TCset.Density[r] > 0.0f) Result *= TCset.Density[r];
+	}
+	return Result;
+}
+
+// every second (T2): the tank goes down by what was metered, calibration included (the product left the tank);
+// applied quantity and area count only while the product applies outside a calibration run (Q5 a)
+void TC_TankUpdate()
+{
+	uint32_t now = millis();
+	if (now - TC_TankLastUpdate >= 1000)
+	{
+		float seconds = (now - TC_TankLastUpdate) / 1000.0f;
+		if (TC_TankLastUpdate == 0 || seconds > 5.0f) seconds = 0.0f;	// first pass or a long gap: no area
+		TC_TankLastUpdate = now;
+		float areaHa = TC_ActiveWidthM() * SPEED_GetKmh() / 3.6f * seconds / 10000.0f;
+		for (uint8_t r = 0; r < TC_RateCount(); r++)
+		{
+			uint32_t pulses = Sensor[r].TotalPulses;
+			if (!TC_TankSeeded[r] || pulses < TC_TankLastPulses[r])
+			{
+				TC_TankSeeded[r] = true;		// first pass, or the count was reset: count from here
+				TC_TankLastPulses[r] = pulses;
+			}
+			else if (pulses != TC_TankLastPulses[r])
+			{
+				float quantity = TC_PulsesToQuantity(r, pulses - TC_TankLastPulses[r]);
+				TC_TankLastPulses[r] = pulses;
+				TCtk.Left[r] = (TCtk.Left[r] > quantity) ? TCtk.Left[r] - quantity : 0.0f;
+				if (Applying[r] && !TC_CalRunP[r]) TCtk.Applied[r] += quantity;
+				TC_TankDirty = true;
+			}
+			if (Applying[r] && !TC_CalRunP[r] && areaHa > 0.0f)
+			{
+				TCtk.AreaHa[r] += areaHa;
+				TC_TankDirty = true;
+			}
+		}
+
+		// T3: saved when master goes off, and at most once a minute while counting
+		bool masterOff = TC_TankMasterWas && !MasterOn;
+		TC_TankMasterWas = MasterOn;
+		if (TC_TankDirty && (masterOff || now - TC_TankLastSave >= TC_TankSaveMs)) TC_SaveTank();
+	}
+}
+
+// T4: operator changes, saved at once; nullptr = done, else why not
+const char* TC_SetTankSize(uint8_t r, float size)
+{
+	const char* Result = nullptr;
+	if (r >= TCmaxRates || !TC_TankValid(size)) Result = "Tank size out of range";
+	else
+	{
+		TCtk.Size[r] = size;
+		if (size > 0.0f && TCtk.Left[r] > size) TCtk.Left[r] = size;
+		TC_SaveTank();
+	}
+	return Result;
+}
+
+const char* TC_SetTankLeft(uint8_t r, float amount)
+{
+	const char* Result = nullptr;
+	if (r >= TCmaxRates || !TC_TankValid(amount)) Result = "Amount out of range";
+	else if (TCtk.Size[r] > 0.0f && amount > TCtk.Size[r]) Result = "More than the tank size";
+	else
+	{
+		TCtk.Left[r] = amount;
+		TC_SaveTank();
+	}
+	return Result;
+}
+
+const char* TC_FillTank(uint8_t r)
+{
+	const char* Result = nullptr;
+	if (r >= TCmaxRates) Result = "No such product";
+	else if (!(TCtk.Size[r] > 0.0f)) Result = "Set tank size first";
+	else
+	{
+		TCtk.Left[r] = TCtk.Size[r];
+		TC_SaveTank();
+	}
+	return Result;
+}
+
+// applied quantity and applied area reset separately, as RC (tank form / area reset button)
+void TC_ResetAppliedQty(uint8_t r)
+{
+	if (r < TCmaxRates)
+	{
+		TCtk.Applied[r] = 0.0f;
+		TC_SaveTank();
+	}
+}
+
+void TC_ResetAppliedArea(uint8_t r)
+{
+	if (r < TCmaxRates)
+	{
+		TCtk.AreaHa[r] = 0.0f;
+		TC_SaveTank();
+	}
+}
+
+void TC_ToggleTankShow()
+{
+	TCtk.ShowLeft = TCtk.ShowLeft ? 0 : 1;
+	TC_SaveTank();
+}
+
+void TC_ToggleAreaShow()
+{
+	TCtk.ShowAreaLeft = TCtk.ShowAreaLeft ? 0 : 1;
+	TC_SaveTank();
+}
+
+// T5: tank left / the target rate per ha; 0 when there is no per-ha target
+float TC_AreaLeftHa(uint8_t r)
+{
+	float Result = 0.0f;
+	float rate = TC_EffectiveRate(r);		// litres, kg or seeds per ha
+	if (r < TCmaxRates && rate > 0.0f) Result = TCtk.Left[r] * TC_QtyFactor[TCset.QuantityUnit[r]] / rate;
+	return Result;
+}
+
+// level 0-100 % (RC: a size of 0 or below the amount counts as twice the amount)
+uint8_t TC_TankPercent(uint8_t r)
+{
+	uint8_t Result = 0;
+	if (r < TCmaxRates)
+	{
+		float size = TCtk.Size[r];
+		float left = TCtk.Left[r];
+		if (size < 0.01f || size < left) size = left * 2.0f;
+		if (size >= 0.01f)
+		{
+			float level = left / size * 100.0f;
+			Result = (level >= 100.0f) ? 100 : static_cast<uint8_t>(level);
+		}
+	}
+	return Result;
+}
+#endif
+
+#if ISOBUS_VT
 // ---- product settings set on the VT (Group3_Step2 design § 21) ----
 // RC isn't used to run a VT board: it is opened for board setup and firmware update only, so its product
 // settings (32509 units / type / meter cal, 32502 PID, CAN 0xFF0A meter cal) are ignored (P1) and the VT
@@ -1262,6 +1473,23 @@ float TC_TargetUPM(uint8_t r)
 	}
 	return Result;
 }
+
+#if ISOBUS_VT
+// the minimum flow floor sets the target now (TC_TargetUPM's calculation): it is above the rate's flow (§ 23 status)
+bool TC_MinActive(uint8_t r)
+{
+	bool Result = false;
+	float speedKmh = SPEED_GetKmh();
+	float widthM = TC_ActiveWidthM();
+	float Rate = TC_EffectiveRate(r);
+	if (r < TCmaxRates && MasterOn && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
+	{
+		float FromRate = (Rate * TCset.UnitsPerISO[r] * speedKmh * widthM) / 600.0f;
+		Result = (TC_MinUPM(r, Rate, widthM) > FromRate);
+	}
+	return Result;
+}
+#endif
 
 // litres, kg or seeds per ha actually applied by the bin, the inverse of TC_TargetUPM
 float TC_ActualRate(uint8_t r)
@@ -2048,6 +2276,9 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 FLASHMEM void TC_Begin()
 {
 	TC_LoadSettings();
+#if ISOBUS_VT
+	TC_LoadTank();		// § 23
+#endif
 
 	const isobus::NAMEFilter filterTC(isobus::NAME::NAMEParameters::FunctionCode, static_cast<std::uint8_t>(isobus::NAME::Function::TaskController));
 	const std::vector<isobus::NAMEFilter> tcNameFilters = { filterTC };
@@ -2201,6 +2432,20 @@ void TC_PrintStatus()
 		Serial.print(F("-"));
 		Serial.print(TC_PidGet(r, TC_PID_MAXPWM));
 		Serial.println(F(" %"));
+		// T6: the tank (§ 23)
+		Serial.print(F("   tank: size "));
+		Serial.print(TCtk.Size[r], 1);
+		Serial.print(F(", left "));
+		Serial.print(TCtk.Left[r], 1);
+		Serial.print(F(" ("));
+		Serial.print(TC_TankPercent(r));
+		Serial.print(F(" %), applied "));
+		Serial.print(TCtk.Applied[r], 1);
+		Serial.print(F(", area "));
+		Serial.print(TCtk.AreaHa[r], 2);
+		Serial.print(F(" ha, area left "));
+		Serial.print(TC_AreaLeftHa(r), 2);
+		Serial.println(F(" ha"));
 #endif
 	}
 }
@@ -2402,6 +2647,9 @@ void TC_Update()
 	}
 
 	TC_CalUpdate();		// a calibration run overrides the outputs (§ 20)
+#if ISOBUS_VT
+	TC_TankUpdate();	// tank, applied and area (§ 23)
+#endif
 
 #if TC_RX_DDIS
 	// an operator rate change goes into the DDOP's default rate, re-uploaded only while master is off

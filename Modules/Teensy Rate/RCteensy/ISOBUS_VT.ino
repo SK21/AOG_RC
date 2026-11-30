@@ -123,6 +123,9 @@ const uint16_t VT_ID_FFRAME_120 = 129;		// 120 x 20
 const uint16_t VT_ID_FFRAME_256 = 130;		// 256 x 20
 const uint16_t VT_ID_FFRAME_276 = 131;		// 276 x 20
 const uint16_t VT_ID_BFRAME_PM = 132;		// product page + / - buttons 44 x 32: teal face, edge (§ 21.18)
+const uint16_t VT_ID_BFRAME_WIDE = 133;		// product page Tank / Area buttons 170 x 34: teal face, edge (§ 23)
+const uint16_t VT_ID_BFRAME_BAR = 134;		// tank bar frame 362 x 24, 1 px, no fill
+const uint16_t VT_ID_FILL_BAR = 135;		// tank bar fill: green, red below 10 %
 const uint16_t VT_ID_MASK = 1000;			// run screen
 const uint16_t VT_ID_MASK_PRODUCT = 1001;
 const uint16_t VT_ID_MASK_SETUP = 1002;
@@ -193,7 +196,49 @@ const uint16_t VT_ID_P_MINUS_LABEL = 2539;
 const uint16_t VT_ID_P_PLUS_LABEL = 2540;
 const uint8_t VT_KEYCODE_P_MINUS = 80;
 const uint8_t VT_KEYCODE_P_PLUS = 81;
-const uint8_t VT_P_LINES = 7;
+const uint8_t VT_P_LINES = 3;				// labels: Actual, Target, PWM output (§ 23 V1; the PWM one in its container)
+// § 23 V1: Tank and Area buttons (RC's main screen), the tank bar, the PWM line in a container hidden in auto
+const uint16_t VT_ID_P_TANK_BTN = 2541;
+const uint16_t VT_ID_P_TANK_LABEL = 2542;	// "Tank left" / "Tank applied" / "Bin empty"
+const uint16_t VT_ID_P_TANK = 2543;			// tenths of the quantity unit
+const uint16_t VT_ID_P_TANK_VAR = 2544;
+const uint16_t VT_ID_P_TANK_UNIT = 2545;
+const uint16_t VT_ID_P_AREA_BTN = 2546;
+const uint16_t VT_ID_P_AREA_LABEL = 2547;	// "Area left" / "Area applied"
+const uint16_t VT_ID_P_AREA = 2548;			// hundredths of ha
+const uint16_t VT_ID_P_AREA_VAR = 2549;
+const uint16_t VT_ID_P_AREA_UNIT = 2550;
+const uint16_t VT_ID_P_BAR = 2552;			// fill rectangle, its width follows the level
+const uint16_t VT_ID_P_BAR_PCT = 2554;		// level, %
+const uint16_t VT_ID_P_BAR_PCT_VAR = 2555;
+const uint16_t VT_ID_P_BAR_PCT_UNIT = 2556;
+const uint16_t VT_ID_P_PWM_CONTAINER = 2557;	// PWM label, value, % and - / +: manual only (V2)
+const uint8_t VT_KEYCODE_P_TANK = 82;
+const uint8_t VT_KEYCODE_P_AREA = 83;
+const uint16_t VT_BAR_WIDTH = 358;			// inside the 362 x 24 frame, 2 px from each side
+const uint16_t VT_BAR_HEIGHT = 20;
+
+// tank page (§ 23 V5) and the Yes / No page (Q7: user asked for a page, not a double press)
+const uint16_t VT_ID_MASK_TANK = 1009;
+const uint16_t VT_ID_SKM_TANK = 1109;
+const uint16_t VT_ID_MASK_MORE = 1010;		// density and minimum (§ 23 V7)
+const uint16_t VT_ID_SKM_MORE = 1110;
+const uint16_t VT_ID_MASK_CONFIRM = 1011;
+const uint16_t VT_ID_SKM_CONFIRM = 1111;
+const uint16_t VT_ID_T_TITLE = 3600;		// "<name>: tank"
+const uint16_t VT_ID_T_LABEL_BASE = 3601;	// 3601-3604: In tank, Tank size, Applied, Area applied
+const uint16_t VT_ID_T_LEFT = 3610;			// input, tenths of the quantity unit
+const uint16_t VT_ID_T_LEFT_VAR = 3611;
+const uint16_t VT_ID_T_SIZE = 3612;			// read-only (set on the product settings page)
+const uint16_t VT_ID_T_SIZE_VAR = 3613;
+const uint16_t VT_ID_T_APPLIED = 3614;
+const uint16_t VT_ID_T_APPLIED_VAR = 3615;
+const uint16_t VT_ID_T_AREA = 3616;			// hundredths of ha
+const uint16_t VT_ID_T_AREA_VAR = 3617;
+const uint16_t VT_ID_T_UNIT_BASE = 3620;	// 3620-3622 the quantity unit, 3623 "ha"
+const uint16_t VT_ID_Q_TITLE = 3630;		// the confirm page's question, two lines
+const uint16_t VT_ID_Q_LINE2 = 3631;
+const uint16_t VT_ID_M_TITLE = 3640;		// More page: "<name>: density, minimum"
 
 // setup page
 const uint16_t VT_ID_S_TITLE = 2600;
@@ -272,9 +317,16 @@ const uint16_t VT_ID_SKM_PID = 1107;			// Back only, both PID pages
 // product settings page: label k at 3410 + k
 const uint16_t VT_ID_SET_TITLE = 3400;
 const uint16_t VT_ID_SET_LABEL_BASE = 3410;
-const uint8_t VT_SET_LINES = 8;					// Name, Type, Quantity, Meter cal, Density (off / on), Density value, Minimum, Min value (as RC)
+const uint8_t VT_SET_LINES = 10;				// labels: Name, Type, Quantity, Meter cal, Density (off / on), Density value, Minimum,
+												// Min value (as RC), Base rate, Tank size. § 23: lines 4-7 on the More page
 const uint8_t VT_SET_LINE_DENSITY = 5;			// its label is in the density container
 const uint8_t VT_SET_LINE_MINVALUE = 7;			// in the min value container
+const uint8_t VT_SET_LINE_BASERATE = 8;
+const uint8_t VT_SET_LINE_TANKSIZE = 9;
+const uint16_t VT_ID_SET_TANKSIZE = 3444;		// input, tenths of the quantity unit (§ 23 V6)
+const uint16_t VT_ID_SET_TANKSIZE_VAR = 3445;
+const uint16_t VT_ID_SET_TANKSIZE_UNIT = 3446;
+const uint16_t VT_ID_SET_BASERATE_UNIT = 3447;	// the base rate input is the product page's old one (VT_ID_P_OPRATE)
 const uint8_t VT_TYPE_ITEMS = 5;				// RC's control types without Fan (§ 21.14)
 const uint16_t VT_ID_SET_NAME = 3420;			// input string
 const uint16_t VT_ID_SET_TYPE = 3421;			// input lists and their variables
@@ -335,6 +387,13 @@ enum VT_Key : uint8_t
 	VT_KEY_PSETUP,		// product page: the product's settings (§ 21)
 	VT_KEY_PID,			// product settings page: its PID page
 	VT_KEY_PID2,		// product settings page: its PID 2 page
+	VT_KEY_TANK,		// product page: the tank page (§ 23)
+	VT_KEY_MORE,		// product settings page: density and minimum
+	VT_KEY_FILL,		// tank page: tank left = tank size
+	VT_KEY_RESET_QTY,	// tank page: asks, then clears the applied quantity (RC: tank form)
+	VT_KEY_RESET_AREA,	// tank page: asks, then clears the applied area (RC: area reset button)
+	VT_KEY_YES,			// confirm page
+	VT_KEY_NO,
 	VT_KEY_COUNT
 };
 
@@ -374,6 +433,16 @@ uint32_t VT_SentPTarget;
 uint32_t VT_SentPActual;
 uint32_t VT_SentPOpRate;
 uint32_t VT_SentPPWM;
+uint32_t VT_SentPPwmShown;		// § 23: the PWM line, manual only
+uint32_t VT_SentPTank;
+uint32_t VT_SentPArea;
+uint32_t VT_SentPBarPct;
+uint32_t VT_SentPBarWidth;
+uint32_t VT_SentPBarColour;
+uint32_t VT_SentTLeft;			// tank page
+uint32_t VT_SentTSize;
+uint32_t VT_SentTApplied;
+uint32_t VT_SentTArea;
 uint32_t VT_SentKeyColour[VT_KEY_COUNT];
 uint32_t VT_SentKeyLabel[VT_KEY_COUNT];		// the label a state key's pointer shows (K3)
 uint32_t VT_SentCSpeed;
@@ -409,7 +478,8 @@ const uint8_t VT_SET_SENT_METERCAL = 11;
 const uint8_t VT_SET_SENT_DENSITY_KG_SHOWN = 12;		// the kg/m3 input shown (§ 21.18 D1)
 const uint8_t VT_SET_SENT_DENSITY_GEN_SHOWN = 13;
 const uint8_t VT_SET_SENT_DENSITY_KG_ENABLED = 14;
-const uint8_t VT_SET_SENT_COUNT = 15;
+const uint8_t VT_SET_SENT_TANKSIZE = 15;		// § 23 V6
+const uint8_t VT_SET_SENT_COUNT = 16;
 uint32_t VT_SentSet[VT_SET_SENT_COUNT];
 uint32_t VT_SentPid[VT_PID_FIELDS];
 uint32_t VT_SentPidTimedShown;
@@ -417,6 +487,12 @@ uint32_t VT_SentPidTimedShown;
 // pages and keys
 uint16_t VT_ActiveMask = VT_ID_MASK;
 uint16_t VT_CalReturnMask = VT_ID_MASK_SETUP;	// Back on the calibration overview goes here: Setup or the product settings (§ 21.16)
+// the Yes / No page (§ 23 Q7): what Yes does, and where both go back to
+const uint8_t VT_CONFIRM_NONE = 0;
+const uint8_t VT_CONFIRM_RESET_QTY = 1;
+const uint8_t VT_CONFIRM_RESET_AREA = 2;
+uint8_t VT_ConfirmAction = VT_CONFIRM_NONE;
+uint16_t VT_ConfirmReturnMask = VT_ID_MASK_TANK;
 uint8_t VT_Selected = 0;				// selected product (row)
 uint32_t VT_MessageUntil = 0;			// message shown until (millis), 0 = none
 char VT_MessageText[VT_MESSAGE_LENGTH + 1] = "";
@@ -462,10 +538,6 @@ enum VT_Slot : uint8_t
 	VT_SLOT_P_TITLE,
 	VT_SLOT_P_TARGET_UNIT,
 	VT_SLOT_P_ACTUAL_UNIT,
-	VT_SLOT_P_STATE,
-	VT_SLOT_P_VARRATE,
-	VT_SLOT_P_OPRATE_UNIT,
-	VT_SLOT_P_CONTROL,
 	VT_SLOT_S_MODULE,
 	VT_SLOT_S_DESCRIPTION,
 	VT_SLOT_C_TITLE,
@@ -488,6 +560,16 @@ enum VT_Slot : uint8_t
 	VT_SLOT_SET_STATUS,
 	VT_SLOT_PID_TITLE,
 	VT_SLOT_PID2_TITLE,
+	VT_SLOT_P_TANK_LABEL,						// § 23
+	VT_SLOT_P_TANK_UNIT,
+	VT_SLOT_P_AREA_LABEL,
+	VT_SLOT_T_TITLE,
+	VT_SLOT_T_UNIT_BASE,						// + 0-2: In tank, Tank size, Applied
+	VT_SLOT_SET_TANKSIZE_UNIT = VT_SLOT_T_UNIT_BASE + 3,
+	VT_SLOT_SET_BASERATE_UNIT,
+	VT_SLOT_M_TITLE,
+	VT_SLOT_Q_LINE1,
+	VT_SLOT_Q_LINE2,
 	VT_SLOT_COUNT
 };
 
@@ -819,14 +901,14 @@ FLASHMEM void VT_BuildProductSettings()
 
 	// product settings, as RC's: label at x 5, value at x 200, a line every 44 from y 56; the density value and
 	// min value in containers (label + input + unit) hidden when they don't apply
-	const char* SetLabel[VT_SET_LINES] = { "Name", "Type", "Quantity", "Meter cal", "Density", "Density value", "Minimum", "Min value" };
-	VT_Child set[1 + VT_SET_LINES + 8 + 8];
+	const char* SetLabel[VT_SET_LINES] = { "Name", "Type", "Quantity", "Meter cal", "Density", "Density value", "Minimum", "Min value",
+		"Base rate", "Tank size" };
+	// § 23 V6: Name, Type, Quantity, Meter cal, Base rate, Tank size; density and minimum on the More page (V7)
+	VT_Child set[1 + 6 + 16 + 2];
 	n = 0;
 	set[n++] = { VT_ID_SET_TITLE, 0, 8 };
-	for (uint8_t k = 0; k < VT_SET_LINES; k++)
-	{
-		if (k != VT_SET_LINE_DENSITY && k != VT_SET_LINE_MINVALUE) set[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + k), 5, static_cast<int16_t>(60 + 44 * k) };
-	}
+	const uint8_t SetLines[6] = { 0, 1, 2, 3, VT_SET_LINE_BASERATE, VT_SET_LINE_TANKSIZE };
+	for (uint8_t i = 0; i < 6; i++) set[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + SetLines[i]), 5, static_cast<int16_t>(60 + 44 * i) };
 	// each input after its frame (drawn first), 2 px up and left (§ 21.12)
 	set[n++] = { VT_ID_FRAME_NAME, 200 - VT_FRAME, 54 - VT_FRAME };
 	set[n++] = { VT_ID_SET_NAME, 200, 54 };
@@ -837,15 +919,36 @@ FLASHMEM void VT_BuildProductSettings()
 	set[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 186 - VT_FRAME };	// meter cal under the quantity (§ 21.14)
 	set[n++] = { VT_ID_SET_METERCAL, 200, 186 };
 	set[n++] = { VT_ID_SET_METERCAL_UNIT, 320, 192 };
-	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 230 - VT_FRAME };
-	set[n++] = { VT_ID_SET_DENSITYON, 200, 230 };
-	set[n++] = { VT_ID_SET_DENSITY_CONTAINER, 0, 274 - VT_FRAME };
-	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 318 - VT_FRAME };
-	set[n++] = { VT_ID_SET_MINMODE, 200, 318 };
-	set[n++] = { VT_ID_SET_MINVALUE_CONTAINER, 0, 362 - VT_FRAME };
+	set[n++] = { VT_ID_FRAME_24, 200 - VT_FRAME, 232 - VT_FRAME };	// base rate: the product page's old input (same variable)
+	set[n++] = { VT_ID_P_OPRATE, 200, 232 };
+	set[n++] = { VT_ID_SET_BASERATE_UNIT, 320, 236 };
+	set[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 274 - VT_FRAME };
+	set[n++] = { VT_ID_SET_TANKSIZE, 200, 274 };
+	set[n++] = { VT_ID_SET_TANKSIZE_UNIT, 320, 280 };
 	set[n++] = { VT_ID_SET_STATUS, 5, 410 };
 	set[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PSET, VT_ID_SKM_PSET, set, n);
+	w.InputNumber(VT_ID_SET_TANKSIZE, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_TANKSIZE_VAR, 0, 10000000UL, 0.1f, 1);	// 0 - 1,000,000 (TC_MaxTank)
+	w.NumberVariable(VT_ID_SET_TANKSIZE_VAR);
+	w.OutputString(VT_ID_SET_TANKSIZE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
+	w.OutputString(VT_ID_SET_BASERATE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
+
+	// § 23 V7: the More page, density and minimum (same objects as before), a line every 44 from y 56
+	VT_Child more[1 + 2 + 6 + 2];
+	n = 0;
+	more[n++] = { VT_ID_M_TITLE, 0, 8 };
+	more[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_DENSITY - 1), 5, 60 };
+	more[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_MINVALUE - 1), 5, 148 };
+	more[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 54 - VT_FRAME };
+	more[n++] = { VT_ID_SET_DENSITYON, 200, 54 };
+	more[n++] = { VT_ID_SET_DENSITY_CONTAINER, 0, 98 - VT_FRAME };
+	more[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 142 - VT_FRAME };
+	more[n++] = { VT_ID_SET_MINMODE, 200, 142 };
+	more[n++] = { VT_ID_SET_MINVALUE_CONTAINER, 0, 186 - VT_FRAME };
+	more[n++] = { VT_ID_SET_STATUS, 5, 410 };
+	more[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
+	w.DataMask(VT_ID_MASK_MORE, VT_ID_SKM_MORE, more, n);
+	w.OutputString(VT_ID_M_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength + 13, "", VT_CENTRE_MIDDLE);	// "<name>: Density/Min" (30 characters fit)
 	w.OutputString(VT_ID_SET_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
 	for (uint8_t k = 0; k < VT_SET_LINES; k++)
 	{
@@ -1009,6 +1112,9 @@ FLASHMEM void VT_BuildPool()
 	w.FontAttributes(VT_ID_FONT_KEY_BLACK, VT_FONT_12X16);	// keys only (K3)
 	w.FontAttributes(VT_ID_FONT_BUTTON_LARGE, VT_FONT_16X24, VT_WHITE);
 	w.Rectangle(VT_ID_BFRAME_PM, 44, 32, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON, VT_SUPPRESS_TOP_LEFT);
+	w.Rectangle(VT_ID_BFRAME_WIDE, 170, 34, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON, VT_SUPPRESS_TOP_LEFT);	// Tank / Area (§ 23)
+	w.Rectangle(VT_ID_BFRAME_BAR, VT_BAR_WIDTH + 4, VT_BAR_HEIGHT + 4, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
+	w.FillAttributes(VT_ID_FILL_BAR, VT_GREEN);
 	w.LineAttributes(VT_ID_LINE_EDGE, VT_BLACK, VT_EDGE);
 	w.FillAttributes(VT_ID_FILL_BUTTON, VT_TEAL);
 	w.Rectangle(VT_ID_BFRAME_NAME, 118, 36, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON, VT_SUPPRESS_TOP_LEFT);
@@ -1112,7 +1218,7 @@ FLASHMEM void VT_BuildPool()
 	// ends a line, ISO 11783-6): the bench VT draws keys ~65 px wide in the same font, so 8 characters on one line
 	// were cut off
 	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "Home", "Back", "Rx", "Auto\nRate", "Auto\nSec",
-		"Cal", "Start", "Lock", "Save", "Setup", "PID", "PID 2" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
+		"Cal", "Start", "Lock", "Save", "Setup", "PID", "PID 2", "Tank", "More", "Fill", "Reset\nQty", "Reset\nArea", "Yes", "No" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		// 12 x 16 (K1): the VT scales the 80 px key down to ~62 px, so 8 x 12 was too small; "Master" (6 x 12 = 72)
@@ -1139,49 +1245,57 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t RunKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_RX_ALL, VT_ID_KEY_BASE + VT_KEY_AUTO_RATE,
 		VT_ID_KEY_BASE + VT_KEY_AUTO_SEC, VT_ID_KEY_BASE + VT_KEY_SETUP };
 	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_RX, VT_ID_KEY_BASE + VT_KEY_AUTO,
-		VT_ID_KEY_BASE + VT_KEY_PSETUP };	// + / - are buttons beside PWM output (§ 21.18 P1)
+		VT_ID_KEY_BASE + VT_KEY_TANK, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// + / - are buttons beside PWM output (§ 21.18 P1); Tank (§ 23)
 	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL };
 	const uint16_t BackKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t SetKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_PID,
-		VT_ID_KEY_BASE + VT_KEY_PID2, VT_ID_KEY_BASE + VT_KEY_BACK };
+		VT_ID_KEY_BASE + VT_KEY_PID2, VT_ID_KEY_BASE + VT_KEY_MORE, VT_ID_KEY_BASE + VT_KEY_BACK };	// More (§ 23 V6)
+	const uint16_t TankKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_FILL, VT_ID_KEY_BASE + VT_KEY_RESET_QTY,
+		VT_ID_KEY_BASE + VT_KEY_RESET_AREA, VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t ConfirmKeys[] = { VT_ID_KEY_BASE + VT_KEY_YES, VT_ID_KEY_BASE + VT_KEY_NO };
 	const uint16_t CalKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_LOCK, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE,
 		VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t CalOKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_RUN, VT_ID_KEY_BASE + VT_KEY_BACK };
 	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 5);
-	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 4);
+	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 2);
-	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 5);
+	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 6);
+	w.SoftKeyMask(VT_ID_SKM_TANK, TankKeys, 5);
+	w.SoftKeyMask(VT_ID_SKM_MORE, BackKeys, 2);
+	w.SoftKeyMask(VT_ID_SKM_CONFIRM, ConfirmKeys, 2);
 	w.SoftKeyMask(VT_ID_SKM_PID, BackKeys, 2);
 	w.SoftKeyMask(VT_ID_SKM_CAL, CalKeys, 4);
 	w.SoftKeyMask(VT_ID_SKM_CALO, CalOKeys, 3);
 
-	// product page (the selected product): label at x 5, value at x 200, a line every 38 from y 60
-	const char* PLabel[VT_P_LINES] = { "Target", "Actual", "State", "Rx", "Base rate", "Control", "PWM output" };
-	VT_Child page[2 + 2 * VT_P_LINES + 7 + 6 + 2];	// + 6 field frames (§ 21.17), + / - buttons (§ 21.18)
+	// product page (the selected product), § 23 V1: Actual, Target, the Tank and Area buttons (RC's main screen), the
+	// tank bar, the PWM line (manual only). The status (old State + Rx lines) is in the message bar (V4); the base
+	// rate input is on the product settings page (V6).
+	const char* PLabel[VT_P_LINES] = { "Actual", "Target", "PWM output" };
+	VT_Child page[24];
 	n = 0;
 	page[n++] = { VT_ID_P_TITLE, 0, 10 };
-	for (uint8_t k = 0; k < VT_P_LINES; k++) page[n++] = { static_cast<uint16_t>(VT_ID_P_LABEL_BASE + k), 5, static_cast<int16_t>(60 + 38 * k) };
+	page[n++] = { VT_ID_P_LABEL_BASE + 0, 5, 60 };
+	page[n++] = { VT_ID_P_LABEL_BASE + 1, 5, 98 };
 	// read-only values: a 1 px frame just before each (§ 21.17)
 	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 60 - VT_FRAME };
-	page[n++] = { VT_ID_P_TARGET, 200, 60 };
-	page[n++] = { VT_ID_P_TARGET_UNIT, 320, 60 };
+	page[n++] = { VT_ID_P_ACTUAL, 200, 60 };
+	page[n++] = { VT_ID_P_ACTUAL_UNIT, 320, 60 };
 	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 98 - VT_FRAME };
-	page[n++] = { VT_ID_P_ACTUAL, 200, 98 };
-	page[n++] = { VT_ID_P_ACTUAL_UNIT, 320, 98 };
-	page[n++] = { VT_ID_FFRAME_156, 200 - VT_FRAME, 136 - VT_FRAME };
-	page[n++] = { VT_ID_P_STATE, 200, 136 };
-	page[n++] = { VT_ID_FFRAME_270, 200 - VT_FRAME, 174 - VT_FRAME };
-	page[n++] = { VT_ID_P_VARRATE, 200, 174 };
-	page[n++] = { VT_ID_FRAME_24, 200 - VT_FRAME, 210 - VT_FRAME };	// input frame (§ 21.12)
-	page[n++] = { VT_ID_P_OPRATE, 200, 210 };
-	page[n++] = { VT_ID_P_OPRATE_UNIT, 320, 212 };
-	page[n++] = { VT_ID_FFRAME_156, 200 - VT_FRAME, 250 - VT_FRAME };
-	page[n++] = { VT_ID_P_CONTROL, 200, 250 };
-	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 288 - VT_FRAME };
-	page[n++] = { VT_ID_P_PWM, 200, 288 };
-	page[n++] = { VT_ID_P_PWM_UNIT, 320, 288 };
-	page[n++] = { VT_ID_P_MINUS, 360, 282 };	// beside PWM output (§ 21.18 P2)
-	page[n++] = { VT_ID_P_PLUS, 414, 282 };
+	page[n++] = { VT_ID_P_TARGET, 200, 98 };
+	page[n++] = { VT_ID_P_TARGET_UNIT, 320, 98 };
+	page[n++] = { VT_ID_P_TANK_BTN, 5, 134 };
+	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 141 - VT_FRAME };
+	page[n++] = { VT_ID_P_TANK, 200, 141 };
+	page[n++] = { VT_ID_P_TANK_UNIT, 320, 141 };
+	page[n++] = { VT_ID_P_AREA_BTN, 5, 178 };
+	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 185 - VT_FRAME };
+	page[n++] = { VT_ID_P_AREA, 200, 185 };
+	page[n++] = { VT_ID_P_AREA_UNIT, 320, 185 };
+	page[n++] = { VT_ID_BFRAME_BAR, 5, 226 };
+	page[n++] = { VT_ID_P_BAR, 7, 228 };
+	page[n++] = { VT_ID_P_BAR_PCT, 372, 228 };
+	page[n++] = { VT_ID_P_BAR_PCT_UNIT, 416, 228 };
+	page[n++] = { VT_ID_P_PWM_CONTAINER, 0, 280 };
 	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PRODUCT, VT_ID_SKM_PRODUCT, page, n);
 	w.OutputString(VT_ID_P_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
@@ -1192,13 +1306,34 @@ FLASHMEM void VT_BuildPool()
 	w.OutputNumber(VT_ID_P_ACTUAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_ACTUAL_VAR, 0, 0.1f, 1);
 	w.NumberVariable(VT_ID_P_ACTUAL_VAR);
 	w.OutputString(VT_ID_P_ACTUAL_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
-	w.OutputString(VT_ID_P_STATE, 156, 20, VT_ID_FONT_NORMAL, 13, "");
-	w.OutputString(VT_ID_P_VARRATE, 270, 20, VT_ID_FONT_NORMAL, 22, "");
-	// operator rate in tenths per ha, 0 - 10,000,000 (TC_MaxOperatorRate)
+	// Tank and Area: teal buttons (as the name buttons), touch switches what they show (RC's main screen)
+	w.Button(VT_ID_P_TANK_BTN, 170, 34, VT_KEYCODE_P_TANK, VT_ID_P_TANK_LABEL, 6, 7, VT_ID_BFRAME_WIDE, VT_TEAL);
+	w.OutputString(VT_ID_P_TANK_LABEL, 156, 20, VT_ID_FONT_BUTTON, 12, "");
+	w.OutputNumber(VT_ID_P_TANK, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_TANK_VAR, 0, 0.1f, 1);
+	w.NumberVariable(VT_ID_P_TANK_VAR);
+	w.OutputString(VT_ID_P_TANK_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
+	w.Button(VT_ID_P_AREA_BTN, 170, 34, VT_KEYCODE_P_AREA, VT_ID_P_AREA_LABEL, 6, 7, VT_ID_BFRAME_WIDE, VT_TEAL);
+	w.OutputString(VT_ID_P_AREA_LABEL, 156, 20, VT_ID_FONT_BUTTON, 12, "");
+	w.OutputNumber(VT_ID_P_AREA, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_AREA_VAR, 0, 0.01f, 2);
+	w.NumberVariable(VT_ID_P_AREA_VAR);
+	w.OutputString(VT_ID_P_AREA_UNIT, 40, 20, VT_ID_FONT_NORMAL, 2, "ha");
+	// tank bar: a frame, and inside it a fill whose width follows the level (Change Size); no outline (all sides suppressed)
+	w.Rectangle(VT_ID_P_BAR, VT_BAR_WIDTH, VT_BAR_HEIGHT, VT_ID_LINE_BLACK, VT_ID_FILL_BAR, 0x0F);
+	w.OutputNumber(VT_ID_P_BAR_PCT, 40, 20, VT_ID_FONT_NORMAL, VT_ID_P_BAR_PCT_VAR, 0, 1.0f, 0);
+	w.NumberVariable(VT_ID_P_BAR_PCT_VAR);
+	w.OutputString(VT_ID_P_BAR_PCT_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
+	// the PWM line in a container, hidden in auto (V2)
+	const VT_Child pwmLine[] = {
+		{ VT_ID_P_LABEL_BASE + 2, 5, 8 },
+		{ VT_ID_FFRAME_110, 200 - VT_FRAME, 8 - VT_FRAME },
+		{ VT_ID_P_PWM, 200, 8 },
+		{ VT_ID_P_PWM_UNIT, 320, 8 },
+		{ VT_ID_P_MINUS, 360, 2 },	// beside PWM output (§ 21.18 P2)
+		{ VT_ID_P_PLUS, 414, 2 } };
+	w.Container(VT_ID_P_PWM_CONTAINER, VT_MASK_SIZE, 36, pwmLine, 6, true);	// hidden until the scan shows it (manual)
+	// operator rate in tenths per ha, 0 - 10,000,000 (TC_MaxOperatorRate); on the product settings page now (V6)
 	w.InputNumber(VT_ID_P_OPRATE, 110, 24, VT_ID_FONT_NORMAL, VT_ID_P_OPRATE_VAR, 0, 100000000UL, 0.1f, 1);
 	w.NumberVariable(VT_ID_P_OPRATE_VAR);
-	w.OutputString(VT_ID_P_OPRATE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
-	w.OutputString(VT_ID_P_CONTROL, 156, 20, VT_ID_FONT_NORMAL, 13, "");
 	w.OutputNumber(VT_ID_P_PWM, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_PWM_VAR, -100, 1.0f, 0);
 	w.NumberVariable(VT_ID_P_PWM_VAR);
 	w.OutputString(VT_ID_P_PWM_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
@@ -1208,6 +1343,49 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_P_MINUS_LABEL, 42, 30, VT_ID_FONT_BUTTON_LARGE, 1, "-", VT_CENTRE_MIDDLE);
 	w.Button(VT_ID_P_PLUS, 44, 32, VT_KEYCODE_P_PLUS, VT_ID_P_PLUS_LABEL, 0, 0, VT_ID_BFRAME_PM, VT_TEAL);
 	w.OutputString(VT_ID_P_PLUS_LABEL, 42, 30, VT_ID_FONT_BUTTON_LARGE, 1, "+", VT_CENTRE_MIDDLE);
+
+	// tank page (§ 23 V5, from the product page's Tank key): In tank (input), Tank size, Applied, Area applied;
+	// label at x 5, value at x 200, a line every 44 from y 56
+	const char* TLabel[4] = { "In tank", "Tank size", "Applied", "Area applied" };
+	VT_Child tank[1 + 4 + 4 * 3 + 1];
+	n = 0;
+	tank[n++] = { VT_ID_T_TITLE, 0, 8 };
+	for (uint8_t i = 0; i < 4; i++) tank[n++] = { static_cast<uint16_t>(VT_ID_T_LABEL_BASE + i), 5, static_cast<int16_t>(60 + 44 * i) };
+	tank[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 54 - VT_FRAME };
+	tank[n++] = { VT_ID_T_LEFT, 200, 54 };
+	tank[n++] = { VT_ID_T_UNIT_BASE + 0, 320, 60 };
+	tank[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 104 - VT_FRAME };
+	tank[n++] = { VT_ID_T_SIZE, 200, 104 };
+	tank[n++] = { VT_ID_T_UNIT_BASE + 1, 320, 104 };
+	tank[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 148 - VT_FRAME };
+	tank[n++] = { VT_ID_T_APPLIED, 200, 148 };
+	tank[n++] = { VT_ID_T_UNIT_BASE + 2, 320, 148 };
+	tank[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 192 - VT_FRAME };
+	tank[n++] = { VT_ID_T_AREA, 200, 192 };
+	tank[n++] = { VT_ID_T_UNIT_BASE + 3, 320, 192 };
+	tank[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
+	w.DataMask(VT_ID_MASK_TANK, VT_ID_SKM_TANK, tank, n);
+	w.OutputString(VT_ID_T_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength + 6, "", VT_CENTRE_MIDDLE);	// "<name>: tank"
+	for (uint8_t i = 0; i < 4; i++) w.OutputString(VT_ID_T_LABEL_BASE + i, 180, 20, VT_ID_FONT_NORMAL, strlen(TLabel[i]), TLabel[i]);
+	w.InputNumber(VT_ID_T_LEFT, 110, 28, VT_ID_FONT_NORMAL, VT_ID_T_LEFT_VAR, 0, 10000000UL, 0.1f, 1);	// 0 - 1,000,000 (TC_MaxTank)
+	w.NumberVariable(VT_ID_T_LEFT_VAR);
+	w.OutputNumber(VT_ID_T_SIZE, 110, 20, VT_ID_FONT_NORMAL, VT_ID_T_SIZE_VAR, 0, 0.1f, 1);
+	w.NumberVariable(VT_ID_T_SIZE_VAR);
+	w.OutputNumber(VT_ID_T_APPLIED, 110, 20, VT_ID_FONT_NORMAL, VT_ID_T_APPLIED_VAR, 0, 0.1f, 1);
+	w.NumberVariable(VT_ID_T_APPLIED_VAR);
+	w.OutputNumber(VT_ID_T_AREA, 110, 20, VT_ID_FONT_NORMAL, VT_ID_T_AREA_VAR, 0, 0.01f, 2);
+	w.NumberVariable(VT_ID_T_AREA_VAR);
+	for (uint8_t i = 0; i < 3; i++) w.OutputString(VT_ID_T_UNIT_BASE + i, 96, 20, VT_ID_FONT_NORMAL, 8, "");
+	w.OutputString(VT_ID_T_UNIT_BASE + 3, 40, 20, VT_ID_FONT_NORMAL, 2, "ha");
+
+	// Yes / No page (§ 23 Q7): a question in two centred lines; Yes does VT_ConfirmAction, both go back
+	const VT_Child confirm[] = {
+		{ VT_ID_Q_TITLE, 0, 160 },
+		{ VT_ID_Q_LINE2, 0, 190 },
+		{ VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y } };
+	w.DataMask(VT_ID_MASK_CONFIRM, VT_ID_SKM_CONFIRM, confirm, 3);
+	w.OutputString(VT_ID_Q_TITLE, VT_MASK_SIZE, 20, VT_ID_FONT_NORMAL, 24, "", VT_CENTRE_MIDDLE);	// "Reset applied quantity" / "Reset applied area"
+	w.OutputString(VT_ID_Q_LINE2, VT_MASK_SIZE, 20, VT_ID_FONT_NORMAL, TC_NameLength + 5, "", VT_CENTRE_MIDDLE);	// "for <name>?"
 
 	// setup page: label at x 5, value at x 220, a line every 40 from y 70; hint under them
 	const char* SLabel[VT_S_LINES] = { "Firmware", "Module", "Description" };
@@ -1401,10 +1579,21 @@ FLASHMEM void VT_InitSlots()
 	VT_Str[VT_SLOT_P_TITLE].Centred = true;
 	VT_SetSlot(VT_SLOT_P_TARGET_UNIT, VT_ID_P_TARGET_UNIT, 8);
 	VT_SetSlot(VT_SLOT_P_ACTUAL_UNIT, VT_ID_P_ACTUAL_UNIT, 8);
-	VT_SetSlot(VT_SLOT_P_STATE, VT_ID_P_STATE, 13);
-	VT_SetSlot(VT_SLOT_P_VARRATE, VT_ID_P_VARRATE, 22);
-	VT_SetSlot(VT_SLOT_P_OPRATE_UNIT, VT_ID_P_OPRATE_UNIT, 8);
-	VT_SetSlot(VT_SLOT_P_CONTROL, VT_ID_P_CONTROL, 13);
+	// § 23: Tank / Area buttons, tank page, settings units, More and confirm pages
+	VT_SetSlot(VT_SLOT_P_TANK_LABEL, VT_ID_P_TANK_LABEL, 12);
+	VT_SetSlot(VT_SLOT_P_TANK_UNIT, VT_ID_P_TANK_UNIT, 8);
+	VT_SetSlot(VT_SLOT_P_AREA_LABEL, VT_ID_P_AREA_LABEL, 12);
+	VT_SetSlot(VT_SLOT_T_TITLE, VT_ID_T_TITLE, TC_NameLength + 6);
+	VT_Str[VT_SLOT_T_TITLE].Centred = true;
+	for (uint8_t i = 0; i < 3; i++) VT_SetSlot(VT_SLOT_T_UNIT_BASE + i, VT_ID_T_UNIT_BASE + i, 8);
+	VT_SetSlot(VT_SLOT_SET_TANKSIZE_UNIT, VT_ID_SET_TANKSIZE_UNIT, 8);
+	VT_SetSlot(VT_SLOT_SET_BASERATE_UNIT, VT_ID_SET_BASERATE_UNIT, 8);
+	VT_SetSlot(VT_SLOT_M_TITLE, VT_ID_M_TITLE, TC_NameLength + 13);
+	VT_Str[VT_SLOT_M_TITLE].Centred = true;
+	VT_SetSlot(VT_SLOT_Q_LINE1, VT_ID_Q_TITLE, 24);
+	VT_Str[VT_SLOT_Q_LINE1].Centred = true;
+	VT_SetSlot(VT_SLOT_Q_LINE2, VT_ID_Q_LINE2, TC_NameLength + 5);
+	VT_Str[VT_SLOT_Q_LINE2].Centred = true;
 	VT_SetSlot(VT_SLOT_S_MODULE, VT_ID_S_MODULE, 3);
 	VT_SetSlot(VT_SLOT_S_DESCRIPTION, VT_ID_S_DESCRIPTION, 16);
 	VT_SetSlot(VT_SLOT_C_TITLE, VT_ID_C_TITLE, 10 + TC_NameLength);
@@ -1477,6 +1666,16 @@ void VT_ForgetSent()
 	VT_SentPActual = VT_UNSENT;
 	VT_SentPOpRate = VT_UNSENT;
 	VT_SentPPWM = VT_UNSENT;
+	VT_SentPPwmShown = VT_UNSENT;
+	VT_SentPTank = VT_UNSENT;
+	VT_SentPArea = VT_UNSENT;
+	VT_SentPBarPct = VT_UNSENT;
+	VT_SentPBarWidth = VT_UNSENT;
+	VT_SentPBarColour = VT_UNSENT;
+	VT_SentTLeft = VT_UNSENT;
+	VT_SentTSize = VT_UNSENT;
+	VT_SentTApplied = VT_UNSENT;
+	VT_SentTArea = VT_UNSENT;
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		VT_SentKeyColour[k] = VT_UNSENT;
@@ -1784,6 +1983,7 @@ void VT_ScanRun(uint8_t& budget)
 	VT_SendNumber(VT_ID_WIDTH_VAR, VT_Tenths(TC_ActiveWidthM()), VT_SentWidth, budget);
 }
 
+// § 23 V1: Actual, Target, Tank, Area, bar; the PWM line in manual only (V2)
 void VT_ScanProduct(uint8_t& budget)
 {
 	uint8_t r = VT_Selected;
@@ -1791,10 +1991,67 @@ void VT_ScanProduct(uint8_t& budget)
 	VT_RowValues(r, target, actual);
 	VT_SendNumber(VT_ID_P_TARGET_VAR, target, VT_SentPTarget, budget);
 	VT_SendNumber(VT_ID_P_ACTUAL_VAR, actual, VT_SentPActual, budget);
-	VT_SendNumber(VT_ID_P_OPRATE_VAR, VT_Tenths(TCset.OperatorRate[r]), VT_SentPOpRate, budget);
+
+	// Tank: left or applied (RC's main screen); the bin alarm shows 0 (display only, as RC)
+	float tank = TCtk.ShowLeft ? TCtk.Left[r] : TCtk.Applied[r];
+	if (BinEmpty[r]) tank = 0.0f;
+	VT_SendNumber(VT_ID_P_TANK_VAR, VT_Tenths(tank), VT_SentPTank, budget);
+	float area = TCtk.ShowAreaLeft ? TC_AreaLeftHa(r) : TCtk.AreaHa[r];
+	VT_SendNumber(VT_ID_P_AREA_VAR, VT_Hundredths(area), VT_SentPArea, budget);
+
+	// bar: width follows the level, green, red below 10 %
+	uint8_t percent = TC_TankPercent(r);
+	VT_SendNumber(VT_ID_P_BAR_PCT_VAR, percent, VT_SentPBarPct, budget);
+	VT_SendColour(VT_ID_FILL_BAR, (percent < 10) ? VT_RED : VT_GREEN, VT_SentPBarColour, budget);
+	uint16_t width = static_cast<uint16_t>((static_cast<uint32_t>(VT_BAR_WIDTH) * percent) / 100);
+	if (width < 1) width = 1;		// a size of 0 isn't sent; 1 px at empty
+	if (width != VT_SentPBarWidth && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_size_command(VT_ID_P_BAR, width, VT_BAR_HEIGHT)) VT_SentPBarWidth = width;
+	}
+
+	VT_SendShown(VT_ID_P_PWM_CONTAINER, !AutoOn[r], VT_SentPPwmShown, budget);
 	int16_t pwm = AutoOn[r] ? static_cast<int16_t>(constrain(Sensor[r].PWM, -255.0f, 255.0f)) : TC_ManualPWM[r];
-	int16_t percent = (pwm >= 0) ? (pwm * 100 + 127) / 255 : -((-pwm * 100 + 127) / 255);	// as RC shows PWM, in %
-	VT_SendNumber(VT_ID_P_PWM_VAR, static_cast<uint32_t>(percent + 100), VT_SentPPWM, budget);
+	int16_t pwmPercent = (pwm >= 0) ? (pwm * 100 + 127) / 255 : -((-pwm * 100 + 127) / 255);	// as RC shows PWM, in %
+	VT_SendNumber(VT_ID_P_PWM_VAR, static_cast<uint32_t>(pwmPercent + 100), VT_SentPPWM, budget);
+}
+
+// § 23 V5: the tank page
+void VT_ScanTank(uint8_t& budget)
+{
+	uint8_t r = VT_Selected;
+	VT_SendNumber(VT_ID_T_LEFT_VAR, VT_Tenths(TCtk.Left[r]), VT_SentTLeft, budget);
+	VT_SendNumber(VT_ID_T_SIZE_VAR, VT_Tenths(TCtk.Size[r]), VT_SentTSize, budget);
+	VT_SendNumber(VT_ID_T_APPLIED_VAR, VT_Tenths(TCtk.Applied[r]), VT_SentTApplied, budget);
+	VT_SendNumber(VT_ID_T_AREA_VAR, VT_Hundredths(TCtk.AreaHa[r]), VT_SentTArea, budget);
+}
+
+// § 23 V4: the selected product's status for the message bar (the old State and Rx lines)
+void VT_StatusText(uint8_t r, char* out, size_t size)
+{
+	if (!SensorConnected[r]) snprintf(out, size, "No comm");
+	else if (TC_DrivesProducts() && r < TCmaxRates && !VT_HasUnits(r)) snprintf(out, size, "No units");
+	else if (!Applying[r]) snprintf(out, size, MasterOn ? "Off" : "Off: master off");
+	else
+	{
+		uint8_t rx = VT_RxState(r);
+		const char* source = "base rate, no map";
+		if (TC_MinActive(r)) source = "minimum rate";	// the floor sets the target (user 2026-11-29)
+		else if (rx == VT_RX_MAP) source = "map rate";
+		else if (rx == VT_RX_OFF) source = "base rate";
+		else if (!TC_InCommand) source = "base rate, no job";
+		snprintf(out, size, "Applying: %s", source);
+	}
+}
+
+// the quantity unit's short name (RC's abbreviations), for the tank amounts
+const char* VT_QtyAbbr(uint8_t r)
+{
+	static const char* const Abbr[TC_QTY_COUNT] = { "Imp gal", "US gal", "L", "lb", "kg", "t", "seeds", "kseeds" };
+	const char* Result = "L";
+	if (r < TCmaxRates && TCset.QuantityUnit[r] < TC_QTY_COUNT) Result = Abbr[TCset.QuantityUnit[r]];
+	return Result;
 }
 
 uint32_t VT_Hundredths(float value)
@@ -1912,6 +2169,9 @@ void VT_ScanSettings(uint8_t& budget)
 	VT_SendNumber(VT_ID_SET_TYPE_VAR, VT_IndexFromType(Sensor[r].ControlType), VT_SentSet[VT_SET_SENT_TYPE], budget);
 	VT_SendNumber(VT_ID_SET_QTY_VAR, TCset.QuantityUnit[r], VT_SentSet[VT_SET_SENT_QTY], budget);
 	VT_SendNumber(VT_ID_SET_METERCAL_VAR, static_cast<uint32_t>(Sensor[r].MeterCal * 1000.0f + 0.5f), VT_SentSet[VT_SET_SENT_METERCAL], budget);
+	// § 23 V6: base rate (the product page's old input and variable) and tank size
+	VT_SendNumber(VT_ID_P_OPRATE_VAR, VT_Tenths(TCset.OperatorRate[r]), VT_SentPOpRate, budget);
+	VT_SendNumber(VT_ID_SET_TANKSIZE_VAR, VT_Tenths(TCtk.Size[r]), VT_SentSet[VT_SET_SENT_TANKSIZE], budget);
 	VT_SendNumber(VT_ID_SET_DENSITYON_VAR, TCset.DensityOn[r], VT_SentSet[VT_SET_SENT_DENSITYON], budget);
 	// density: mass units only, its value only with density on; disabled (labels grey) rather than hidden (§ 21.10)
 	bool mass = TC_QtyIsMass(TCset.QuantityUnit[r]);
@@ -1966,10 +2226,18 @@ void VT_Scan()
 		if (TC_ReuploadAt != 0 && static_cast<int32_t>(TC_ReuploadAt - from) > 0) from = TC_ReuploadAt;
 		noTC = (millis() - from >= VT_NO_TC_AFTER_MS);
 	}
+	// § 23 V4: on the product page the bar shows the product's status when nothing else is up
+	bool status = (VT_ActiveMask == VT_ID_MASK_PRODUCT);
 	if (VT_MessageUntil != 0) VT_Want(VT_SLOT_MESSAGE, VT_MessageText);
 	else if (noTC) VT_Want(VT_SLOT_MESSAGE, VT_NO_TC_TEXT);
+	else if (status)
+	{
+		char statusText[VT_MESSAGE_LENGTH + 1];
+		VT_StatusText(r, statusText, sizeof(statusText));
+		VT_Want(VT_SLOT_MESSAGE, statusText);
+	}
 	// F6: shown only once its new text is on the VT (no stale text); hidden at once; kept shown while its text changes
-	bool barWanted = (VT_MessageUntil != 0) || noTC;
+	bool barWanted = (VT_MessageUntil != 0) || noTC || status;
 	const VT_StringSlot& bar = VT_Str[VT_SLOT_MESSAGE];
 	bool textThere = bar.SentValid && (strcmp(bar.Want, bar.Sent) == 0);
 	bool barShown = (VT_SentMessageShown == 1);
@@ -2012,10 +2280,21 @@ void VT_Scan()
 	VT_Want(VT_SLOT_P_TITLE, text);
 	VT_Want(VT_SLOT_P_TARGET_UNIT, VT_UnitText(r));
 	VT_Want(VT_SLOT_P_ACTUAL_UNIT, VT_UnitText(r));
-	VT_Want(VT_SLOT_P_STATE, VT_StateText(r));
-	VT_Want(VT_SLOT_P_VARRATE, VT_VariableRateText(r));
-	VT_Want(VT_SLOT_P_OPRATE_UNIT, VT_PerHaUnit(r));
-	VT_Want(VT_SLOT_P_CONTROL, AutoOn[r] ? "Auto" : "Manual");
+	// § 23: Tank / Area button texts, units, tank page, settings units, More and confirm pages
+	VT_Want(VT_SLOT_P_TANK_LABEL, BinEmpty[r] ? "Bin empty" : (TCtk.ShowLeft ? "Tank left" : "Tank applied"));	// 12 characters fit
+	VT_Want(VT_SLOT_P_TANK_UNIT, VT_QtyAbbr(r));
+	VT_Want(VT_SLOT_P_AREA_LABEL, TCtk.ShowAreaLeft ? "Area left" : "Area applied");
+	char tankTitle[VT_MAX_TEXT + 1];
+	snprintf(tankTitle, sizeof(tankTitle), "%s: tank", text);
+	VT_Want(VT_SLOT_T_TITLE, tankTitle);
+	for (uint8_t i = 0; i < 3; i++) VT_Want(VT_SLOT_T_UNIT_BASE + i, VT_QtyAbbr(r));
+	VT_Want(VT_SLOT_SET_TANKSIZE_UNIT, VT_QtyAbbr(r));
+	VT_Want(VT_SLOT_SET_BASERATE_UNIT, VT_PerHaUnit(r));
+	snprintf(tankTitle, sizeof(tankTitle), "%s: Density/Min", text);
+	VT_Want(VT_SLOT_M_TITLE, tankTitle);
+	snprintf(tankTitle, sizeof(tankTitle), "for %s?", text);
+	VT_Want(VT_SLOT_Q_LINE2, tankTitle);
+	VT_Want(VT_SLOT_Q_LINE1, (VT_ConfirmAction == VT_CONFIRM_RESET_AREA) ? "Reset applied area" : "Reset applied quantity");
 
 	// setup page
 	snprintf(text, sizeof(text), "%u", MDL.ID);
@@ -2055,7 +2334,8 @@ void VT_Scan()
 	TC_CalEvent = TC_CAL_EVENT_NONE;
 
 	VT_ScanKeys(budget);
-	if (VT_ActiveMask == VT_ID_MASK_PSET) VT_ScanSettings(budget);
+	if (VT_ActiveMask == VT_ID_MASK_PSET || VT_ActiveMask == VT_ID_MASK_MORE) VT_ScanSettings(budget);
+	else if (VT_ActiveMask == VT_ID_MASK_TANK) VT_ScanTank(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PID) VT_ScanPid(0, VT_PID_MAIN_LAST, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ScanPid(VT_PID_MAIN_LAST + 1, VT_PID_FIELDS - 1, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_CALO) VT_ScanCalOverview(budget);
@@ -2222,7 +2502,8 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					if (VT_CalReturnMask == VT_ID_MASK_PSET) VT_ForgetSettingsSent();	// shows a meter cal just saved (§ 21.16 C3)
 					VT_ShowMask(VT_CalReturnMask);
 				}
-				else if (VT_ActiveMask == VT_ID_MASK_PID || VT_ActiveMask == VT_ID_MASK_PIDA) VT_ShowMask(VT_ID_MASK_PSET);	// § 21 V6
+				else if (VT_ActiveMask == VT_ID_MASK_PID || VT_ActiveMask == VT_ID_MASK_PIDA || VT_ActiveMask == VT_ID_MASK_MORE) VT_ShowMask(VT_ID_MASK_PSET);	// § 21 V6, § 23 V7
+				else if (VT_ActiveMask == VT_ID_MASK_TANK) VT_ShowMask(VT_ID_MASK_PRODUCT);	// § 23 V8
 				else if (VT_ActiveMask == VT_ID_MASK_PSET) VT_ShowMask(VT_ID_MASK_PRODUCT);
 				else
 				{
@@ -2283,6 +2564,53 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			case VT_KEY_PID2:
 				VT_ShowMask(VT_ID_MASK_PIDA);
 				break;
+			// § 23: tank page, More page, Fill, Reset with the Yes / No page
+			case VT_KEY_TANK:
+				VT_StopHold();
+				VT_SentTLeft = VT_UNSENT;		// this product's values
+				VT_SentTSize = VT_UNSENT;
+				VT_SentTApplied = VT_UNSENT;
+				VT_SentTArea = VT_UNSENT;
+				VT_ShowMask(VT_ID_MASK_TANK);
+				break;
+			case VT_KEY_MORE:
+				VT_ForgetSettingsSent();
+				VT_ShowMask(VT_ID_MASK_MORE);
+				break;
+			case VT_KEY_FILL:
+			{
+				const char* error = TC_FillTank(r);
+				VT_Message(error != nullptr ? error : "Tank filled");
+				VT_SentTLeft = VT_UNSENT;
+				break;
+			}
+			case VT_KEY_RESET_QTY:
+			case VT_KEY_RESET_AREA:
+				// separate, as RC; the question's text follows the action (VT_Scan)
+				VT_ConfirmAction = (key == VT_KEY_RESET_AREA) ? VT_CONFIRM_RESET_AREA : VT_CONFIRM_RESET_QTY;
+				VT_ConfirmReturnMask = VT_ActiveMask;
+				VT_ShowMask(VT_ID_MASK_CONFIRM);
+				break;
+			case VT_KEY_YES:
+				if (VT_ConfirmAction == VT_CONFIRM_RESET_QTY)
+				{
+					TC_ResetAppliedQty(r);
+					VT_Message("Applied quantity reset");
+				}
+				else if (VT_ConfirmAction == VT_CONFIRM_RESET_AREA)
+				{
+					TC_ResetAppliedArea(r);
+					VT_Message("Applied area reset");
+				}
+				VT_ConfirmAction = VT_CONFIRM_NONE;
+				VT_SentTApplied = VT_UNSENT;
+				VT_SentTArea = VT_UNSENT;
+				VT_ShowMask(VT_ConfirmReturnMask);
+				break;
+			case VT_KEY_NO:
+				VT_ConfirmAction = VT_CONFIRM_NONE;
+				VT_ShowMask(VT_ConfirmReturnMask);
+				break;
 			}
 			VT_LastScan = millis() - VT_SCAN_MS;	// show the result at once
 		}
@@ -2296,6 +2624,16 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	using Code = isobus::VirtualTerminalClient::KeyActivationCode;
 	if (event.objectID == VT_ID_P_PLUS) VT_PlusMinus(1, event.keyEvent);
 	else if (event.objectID == VT_ID_P_MINUS) VT_PlusMinus(-1, event.keyEvent);
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_P_TANK_BTN)
+	{
+		TC_ToggleTankShow();		// § 23 V9: tank left <-> applied, all products (RC)
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_P_AREA_BTN)
+	{
+		TC_ToggleAreaShow();		// area left <-> area applied
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_ROW_BUTTON_BASE && event.objectID < VT_ID_ROW_BUTTON_BASE + VT_ROWS)
 	{
 		uint8_t r = static_cast<uint8_t>(event.objectID - VT_ID_ROW_BUTTON_BASE);
@@ -2366,6 +2704,13 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 		if (TC_CalBin < 0 || !TC_CalSetMeasured(TC_CalBin, event.value * 0.01f)) VT_Message("Amount out of range");
 		VT_SentCMeasured = VT_UNSENT;
 	}
+	else if (event.objectID == VT_ID_T_LEFT || event.objectID == VT_ID_T_LEFT_VAR)
+	{
+		// § 23 V5: In tank, tenths of the quantity unit
+		const char* error = TC_SetTankLeft(VT_Selected, event.value * 0.1f);
+		if (error != nullptr) VT_Message(error);
+		VT_SentTLeft = VT_UNSENT;		// shows the value kept
+	}
 	else
 	{
 		VT_OnSettingsNumber(event.objectID, event.value);
@@ -2383,6 +2728,7 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 	if (id == VT_ID_SET_TYPE || id == VT_ID_SET_TYPE_VAR) error = TC_SetProductType(r, VT_TypeFromIndex(value));
 	else if (id == VT_ID_SET_QTY || id == VT_ID_SET_QTY_VAR) error = TC_SetQuantityUnit(r, static_cast<uint8_t>(value));
 	else if (id == VT_ID_SET_METERCAL || id == VT_ID_SET_METERCAL_VAR) error = TC_SetMeterCalVT(r, value * 0.001f);
+	else if (id == VT_ID_SET_TANKSIZE || id == VT_ID_SET_TANKSIZE_VAR) error = TC_SetTankSize(r, value * 0.1f);	// § 23 V6
 	else if (id == VT_ID_SET_DENSITYON || id == VT_ID_SET_DENSITYON_VAR) error = TC_SetDensityOn(r, value != 0);
 	else if (id == VT_ID_SET_DENSITY || id == VT_ID_SET_DENSITY_KGM3 || id == VT_ID_SET_DENSITY_VAR) error = TC_SetDensity(r, value * 0.001f);	// kg/m3 = thousandths of kg/L
 	else if (id == VT_ID_SET_MINMODE || id == VT_ID_SET_MINMODE_VAR) TC_SetMinMode(r, static_cast<uint8_t>(value));
