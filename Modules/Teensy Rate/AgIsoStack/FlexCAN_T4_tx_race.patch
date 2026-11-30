@@ -109,3 +109,11 @@
  }
  
  FCTP_FUNC void FCTP_OPT::onReceive(const FLEXCAN_MAILBOX &mb_num, _MB_ptr handler) {
+@@ -1103,6 +1138,7 @@
+           //Serial.print("DBG NORM: "); Serial.println(frame.mb);
+           writeTxMailbox(i, frame);
+           txBuffer.pop_front();
++          break; /* one frame per call (AgIsoStack++ issue #988): frame was read once, so without this it was sent once per free mailbox and the frames behind it were dropped */
+         }
+       }
+     }

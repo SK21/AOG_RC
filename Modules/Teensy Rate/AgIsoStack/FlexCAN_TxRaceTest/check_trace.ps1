@@ -22,7 +22,7 @@ $allOk = $true
 foreach ($key in $runs.Keys)
 {
 	$r = $runs[$key]; $list = $r.list
-	$ordered = ($r.test -ne 6)	# test 6 (non-sequential): order is not promised, only loss and repeats
+	$ordered = ($r.test -lt 6)	# tests 6-8 (non-sequential, events()): order is not promised, only loss and repeats
 	$jumps = @(); $prev = -1
 	for ($i = 0; $i -lt $list.Count; $i++)
 	{

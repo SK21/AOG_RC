@@ -9,7 +9,7 @@
 // endian, from 0 in each test), byte 4 = test number, byte 5 = run number, bytes 6-7 = 0xFF.
 // check_trace.ps1 checks the counters per test in the saved .trc file.
 //
-// Serial monitor (115200, line feed): 1-6 run one test, a runs all, ? lists them.
+// Serial monitor (115200, line feed): 1-8 run one test, a runs all, ? lists them.
 //   1  Queue empty, mailbox free: 200 frames 5 ms apart; each must go straight out (queue stays 0).
 //   2  Queue empty, mailbox busy: pairs of frames back to back; the second must be queued (queue 1).
 //   3  Queue not empty, mailbox free: 2000 frames in bursts of 8; order on the bus must hold.
@@ -18,8 +18,22 @@
 //      update() does. Before the fix: N, N+65, N+2 jumps. After: none.
 //   6  Non-sequential path: 20,000 frames, seq = 0, retry-on-full. Order is not promised on this
 //      path (several mailboxes), so only loss and duplicates are checked.
+//   7  events(), non-sequential (AgIsoStack++ issue #988): as 6, with events() after every write
+//      and while retrying. Only loss and duplicates are checked.
+//   8  events(), mixed: as 7, every 4th frame sequential. A sequential frame at the front of the
+//      queue waits for its own mailbox, so the interrupt leaves the other mailboxes idle; once it
+//      has gone, events() finds a non-sequential frame at the front and several free mailboxes.
+//      #988: that frame is sent once per free mailbox and the frames behind it are dropped.
+//      Before the fix: repeated and missing counters. After: none.
+//   9  events(), deterministic (as megax on tonton81/FlexCAN_T4 #78): interrupts off, 24
+//      non-sequential frames (the first fill the transmit mailboxes, the rest queue), wait until
+//      every mailbox has sent, then one events() call: the queue must shrink by exactly 1.
+//      #988: it shrinks by the number of free mailboxes (the front frame repeated, the rest lost).
+//      Self-checking on serial; the trace shows the same as repeats + missing counters.
+// Tests 7-9 call events(), which from then on hands received frames to OnReceive only from
+// events() (FlexCAN_T4's isEventsUsed): power-cycle before running tests 1-6 again.
 //
-// Keep AOG-TaskController off while it runs (the bus is near 100 % during tests 3-6).
+// Keep AOG-TaskController off while it runs (the bus is near 100 % during tests 3-9).
 
 #include <AgIsoStack.hpp>	// first, as RCteensy: Visual Micro finds the library by its main header
 #include <FlexCAN_T4.hpp>	// AgIsoStack's (patched) FlexCAN_T4 copy, not the Teensyduino one
@@ -60,10 +74,27 @@ void SendRetry(const CAN_message_t& msg, TestResult& r)
 	if (q > r.MaxQueue) r.MaxQueue = q;
 }
 
-void WaitDrained()
+// As SendRetry, calling events() after the write and while retrying (tests 7-8)
+void SendRetryEvents(const CAN_message_t& msg, TestResult& r)
+{
+	while (!Bus.write(msg))
+	{
+		r.Refused++;
+		Bus.events();
+	}
+	r.Sent++;
+	Bus.events();
+	uint32_t q = Bus.getTXQueueCount();
+	if (q > r.MaxQueue) r.MaxQueue = q;
+}
+
+void WaitDrained(bool callEvents = false)
 {
 	uint32_t start = millis();
-	while (Bus.getTXQueueCount() > 0 && millis() - start < 2000) {}
+	while (Bus.getTXQueueCount() > 0 && millis() - start < 2000)
+	{
+		if (callEvents) Bus.events();
+	}
 	delay(20);	// the last frame leaves the mailbox
 }
 
@@ -162,6 +193,54 @@ void Stress(uint8_t test, const char* name, bool sequential)
 	Report(test, name, r, millis() - t);
 }
 
+// Tests 7-8: events() after every write; seqEvery = every n-th frame sequential (0 = none)
+void StressEvents(uint8_t test, const char* name, uint32_t seqEvery)
+{
+	TestResult r;
+	uint32_t t = millis();
+	for (uint32_t i = 0; i < 20000; i++)
+	{
+		bool sequential = (seqEvery > 0) && (i % seqEvery == 0);
+		CAN_message_t msg = MakeFrame(test, i, sequential);
+		SendRetryEvents(msg, r);
+	}
+	WaitDrained(true);
+	if (Bus.getTXQueueCount() > 0) r.Failures++;	// queue never drained
+	Report(test, name, r, millis() - t);
+	Serial.printf("  queue left %lu; check the trace for repeated / missing counters (#988)\n", Bus.getTXQueueCount());
+}
+
+// Test 9: one events() call with every transmit mailbox free and frames queued
+void Test9()
+{
+	TestResult r;
+	uint32_t t = millis();
+	const uint32_t Frames = 24;
+	for (uint8_t round = 0; round < 10; round++)
+	{
+		uint32_t base = round * Frames;
+		__disable_irq();	// no transmit interrupt refills a mailbox until the check is done
+		for (uint32_t i = 0; i < Frames; i++)
+		{
+			CAN_message_t msg = MakeFrame(9, base + i, false);
+			if (Bus.write(msg)) r.Sent++;
+			else r.Refused++;
+		}
+		delayMicroseconds(10000);	// every loaded mailbox sends (8-byte frame ~0.5 ms at 250 kbit/s)
+		uint32_t before = Bus.getTXQueueCount();
+		Bus.events();	// re-enables only this bus's NVIC line; interrupts stay off globally
+		uint32_t after = Bus.getTXQueueCount();
+		__enable_irq();
+		if (before == 0 || before - after != 1) r.Failures++;
+		if (round == 0 || before - after != 1)
+			Serial.printf("  round %u: queue %lu -> %lu after one events() (expected -1)\n", round, before, after);
+		if (before > r.MaxQueue) r.MaxQueue = before;
+		WaitDrained(true);
+		delay(5);
+	}
+	Report(9, "events(), deterministic", r, millis() - t);
+}
+
 void RunTest(char c)
 {
 	RunNumber++;
@@ -173,14 +252,19 @@ void RunTest(char c)
 	case '4': Test4(); break;
 	case '5': Stress(5, "stress, sequential", true); break;
 	case '6': Stress(6, "stress, non-sequential", false); break;
+	case '7': StressEvents(7, "events(), non-sequential", 0); break;
+	case '8': StressEvents(8, "events(), mixed (every 4th sequential)", 4); break;
+	case '9': Test9(); break;
 	}
 }
 
 void Help()
 {
-	Serial.println("FlexCAN_T4 tx race test: 1-6 run one test, a all, ? this list");
+	Serial.println("FlexCAN_T4 tx race test: 1-9 run one test, a all, ? this list");
 	Serial.println(" 1 queue empty/mailbox free  2 queue empty/mailbox busy  3 queue not empty/mailbox free");
 	Serial.println(" 4 queue full  5 stress sequential  6 stress non-sequential");
+	Serial.println(" 7 events() non-sequential  8 events() mixed  9 events() deterministic (#988)");
+	Serial.println(" (7-9 switch receive to events(): power-cycle before 1-6 again)");
 }
 
 void setup()
@@ -201,10 +285,10 @@ void loop()
 	if (Serial.available())
 	{
 		char c = Serial.read();
-		if (c >= '1' && c <= '6') RunTest(c);
+		if (c >= '1' && c <= '9') RunTest(c);
 		else if (c == 'a')
 		{
-			for (char t = '1'; t <= '6'; t++) RunTest(t);
+			for (char t = '1'; t <= '9'; t++) RunTest(t);
 			Serial.println("All tests done: stop PCAN-View and save the trace");
 		}
 		else if (c == '?') Help();
