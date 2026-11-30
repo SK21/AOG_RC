@@ -1,6 +1,6 @@
 --- FlexCAN_T4.tpp
 +++ FlexCAN_T4.tpp
-@@ -1009,53 +1009,83 @@
+@@ -1009,53 +1009,88 @@
    return -1; /* transmit entry failed, no mailboxes available, queued */
  }
  
@@ -13,10 +13,15 @@
 +   sequential or any-mailbox frame goes straight to a mailbox only while nothing is queued, so frames
 +   leave in the order written. A frame for a caller-chosen mailbox keeps the original rule (straight
 +   to that mailbox if it is free), only guarded: queueing it behind other mailboxes' frames could leave
-+   it waiting for an interrupt its idle mailbox never raises. */
++   it waiting for an interrupt its idle mailbox never raises. Call write() from application code, this
++   bus's own callbacks or a lower-priority interrupt, not from an interrupt of higher priority than this
++   bus's (it could run while this bus's interrupt is part-way through the queue; that was so before too). */
  FCTP_FUNC int FCTP_OPT::write(FLEXCAN_MAILBOX mb_num, const CAN_message_t &msg) {
    if ( mb_num < mailboxOffset() ) return 0; /* FIFO doesn't transmit */
++  if ( mb_num >= FLEXCANb_MAXMB_SIZE(_bus) ) return 0; /* no such mailbox (was unchecked: address past the mailboxes) */
    volatile uint32_t *mbxAddr = &(*(volatile uint32_t*)(_bus + 0x80 + (mb_num * 0x10)));
++  /* mailbox type, not free/busy: set when the mailbox is configured and never changed by the interrupt,
++     so it is safe before the guard. The free/busy check is inside the guard below. */
    if ( !((FLEXCAN_get_code(mbxAddr[0])) >> 3) ) return 0; /* not a transmit mailbox */
 +  int result;
 +  bool irqWasOn = NVIC_IS_ENABLED(nvicIrq);
