@@ -1,0 +1,35 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.11.12306.390
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "FlexCAN_TxRaceTest_Before", "FlexCAN_TxRaceTest_Before.vcxproj", "{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|ARM = Debug|ARM
+		Debug|ARM64 = Debug|ARM64
+		Release|ARM = Release|ARM
+		Release|ARM64 = Release|ARM64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Debug|ARM.ActiveCfg = Debug|ARM
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Debug|ARM.Build.0 = Debug|ARM
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Debug|ARM.Deploy.0 = Debug|ARM
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Debug|ARM64.ActiveCfg = Debug|ARM64
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Debug|ARM64.Build.0 = Debug|ARM64
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Debug|ARM64.Deploy.0 = Debug|ARM64
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Release|ARM.ActiveCfg = Release|ARM
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Release|ARM.Build.0 = Release|ARM
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Release|ARM.Deploy.0 = Release|ARM
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Release|ARM64.ActiveCfg = Release|ARM64
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Release|ARM64.Build.0 = Release|ARM64
+		{65B1A6E9-7830-82AF-E2A4-628CCB2B1BEC}.Release|ARM64.Deploy.0 = Release|ARM64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {39BD386B-B855-4B0D-B7E5-5401B4DF081D}
+	EndGlobalSection
+EndGlobal

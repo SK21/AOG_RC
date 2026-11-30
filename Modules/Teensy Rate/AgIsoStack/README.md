@@ -49,6 +49,10 @@ It runs `build_release.sh [output folder]` in this folder, which can also be run
 - Adds `DISABLE_ISOBUS_DATA_DICTIONARY`: the DDI name table is only used for log text and
   costs 124 KB of RAM1.
 - Leaves the VT and TC server headers out of `AgIsoStack.hpp` (not used on a module).
+- Applies `FlexCAN_T4_tx_race.patch` to the bundled `FlexCAN_T4.tpp` (2026-11-29): `write()`
+  raced the transmit interrupt, so in a long burst one queued frame was lost and a newer one sent
+  in its place (VT pool and DDOP uploads aborted with reason 7). The script stops if the patch
+  doesn't apply. Drop it once the fix is upstream.
 
 No Teensyduino linker script patch is needed (checked 2026-11-20: with LTO the stock and
 patched scripts give the same firmware).

@@ -36,6 +36,16 @@ for h in can_hardware_interface can_hardware_plugin flex_can_t4_plugin; do
 done
 cp "$SRC"/hardware_integration/lib/Teensy/FlexCan_T4/* "$L/"
 
+# FlexCAN_T4 transmit race fix (RateControl Outstanding_Items A5 8j, Design Docs\FlexCAN_T4_TX_Race_Bug_Report.md):
+# write() could abort the frame the transmit interrupt had just loaded and send a newer one in its place.
+# Line endings are normalised first so the patch applies whatever the checkout's autocrlf setting.
+HERE=$(cd "$(dirname "$0")" && pwd)
+sed -i 's/\r$//' "$L/FlexCAN_T4.tpp"
+tr -d '\r' < "$HERE/FlexCAN_T4_tx_race.patch" | patch --forward --quiet "$L/FlexCAN_T4.tpp" \
+	|| { echo "FlexCAN_T4 tx race patch failed: check FlexCAN_T4_tx_race.patch against this checkout"; exit 1; }
+grep -q "RC fix 2026-11-29" "$L/FlexCAN_T4.tpp" || { echo "FlexCAN_T4 tx race patch missing"; exit 1; }
+rm -f "$L/FlexCAN_T4.tpp.orig" "$L/FlexCAN_T4.tpp.rej"
+
 # Flat folder: drop the include path prefixes
 sed -i 's#isobus/isobus/##g; s#isobus/utility/##g; s#isobus/hardware_integration/##g' "$L"/*.cpp "$L"/*.hpp
 
