@@ -33,7 +33,10 @@
 // transport session, and only one can run to the VT at a time, so text goes one string every
 // VT_STRING_GAP_MS. A send that fails is not marked as sent and is tried again later.
 //
-// Not here yet: the tank (step 2b), imperial units, the address claim re-request
+// Units (§ 26): metric or imperial from the terminal's Language Command (area, distance) or the Setup override;
+// quantities in each product's own unit. Display only: stored values and the TC stay metric / ISO.
+//
+// Not here yet: the address claim re-request
 // (AOG-TaskController bdf83e4; only if bench test 4 shows the race).
 
 #if ISOBUS_ENABLED && ISOBUS_VT
@@ -268,7 +271,12 @@ const uint16_t VT_ID_S_FIRMWARE = 2621;
 const uint16_t VT_ID_S_MODULE = 2622;
 const uint16_t VT_ID_S_DESCRIPTION = 2623;
 const uint16_t VT_ID_S_HINT = 2624;
-const uint8_t VT_S_LINES = 3;
+// Units line (§ 26 V6): Terminal / Metric / Imperial, and what is in use
+const uint16_t VT_ID_S_UNITS = 2625;			// input list
+const uint16_t VT_ID_S_UNITS_VAR = 2626;
+const uint16_t VT_ID_S_UNITS_ITEM_BASE = 2627;	// 3 items
+const uint16_t VT_ID_S_UNITS_INUSE = 2630;		// "In use: ac, mph"
+const uint8_t VT_S_LINES = 4;	// Firmware, Module, Description, Units (§ 26)
 
 // calibration page (§ 20): label k at 2710 + k, values below; amounts and flows in L, kg or seeds
 const uint16_t VT_ID_C_TITLE = 2700;
@@ -469,6 +477,7 @@ uint32_t VT_SentTArea;
 uint32_t VT_SentWCount;			// Sections page (§ 24)
 uint32_t VT_SentWHead2Shown;
 uint32_t VT_SentWTotal;
+uint32_t VT_SentSUnits;			// Setup page Units list (§ 26)
 uint32_t VT_SentWShown[VT_SECTIONS];
 uint32_t VT_SentWWidth[VT_SECTIONS];
 uint32_t VT_SentKeyColour[VT_KEY_COUNT];
@@ -598,6 +607,15 @@ enum VT_Slot : uint8_t
 	VT_SLOT_M_TITLE,
 	VT_SLOT_Q_LINE1,
 	VT_SLOT_Q_LINE2,
+	// unit texts that follow the units (§ 26 V5)
+	VT_SLOT_SPEED_UNIT,			// run page footer
+	VT_SLOT_WIDTH_UNIT,
+	VT_SLOT_P_AREA_UNIT,
+	VT_SLOT_T_AREA_UNIT,
+	VT_SLOT_C_SPEED_UNIT,		// calibration test speed
+	VT_SLOT_W_HEAD_BASE,		// + 0-1: Sections page "Width, cm" / "Width, in"
+	VT_SLOT_W_TOTAL_UNIT = VT_SLOT_W_HEAD_BASE + 2,
+	VT_SLOT_S_UNITS_INUSE,
 	VT_SLOT_COUNT
 };
 
@@ -1145,7 +1163,7 @@ FLASHMEM void VT_BuildSections()
 	w.Rectangle(VT_ID_W_TOTAL_FRAME, 84 + 2 * VT_FRAME, 20 + 2 * VT_FRAME, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
 	w.OutputNumber(VT_ID_W_TOTAL, 84, 20, VT_ID_FONT_NORMAL, VT_ID_W_TOTAL_VAR, 0, 0.01f, 2);	// 320.00 m at most
 	w.NumberVariable(VT_ID_W_TOTAL_VAR);
-	w.OutputString(VT_ID_W_TOTAL_UNIT, 12, 20, VT_ID_FONT_NORMAL, 1, "m");
+	w.OutputString(VT_ID_W_TOTAL_UNIT, 24, 20, VT_ID_FONT_NORMAL, 2, "m");	// "m" / "ft" (§ 26)
 	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_W_HEAD_BASE + i, 110, 16, VT_ID_FONT_SMALL, 9, "Width, cm", VT_RIGHT_MIDDLE);	// over the right-aligned inputs
 	const VT_Child head2[] = { { static_cast<uint16_t>(VT_ID_W_HEAD_BASE + 1), 0, 0 } };
 	w.Container(VT_ID_W_HEAD2_CONTAINER, 110, 16, head2, 1, true);	// shown by the scan with more than 8 sections
@@ -1293,7 +1311,7 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_WIDTH_LABEL, 45, 16, VT_ID_FONT_SMALL, 5, "Width");
 	w.OutputNumber(VT_ID_WIDTH, 60, 16, VT_ID_FONT_SMALL, VT_ID_WIDTH_VAR);
 	w.NumberVariable(VT_ID_WIDTH_VAR);
-	w.OutputString(VT_ID_WIDTH_UNIT, 16, 16, VT_ID_FONT_SMALL, 1, "m");
+	w.OutputString(VT_ID_WIDTH_UNIT, 16, 16, VT_ID_FONT_SMALL, 2, "m");	// "m" / "ft" (§ 26)
 
 	// keys: a fixed label filling each (key code = index + 1). Every key is teal with a white label when off or idle
 	// (§ 21.18); a state key's background and label colour show its state (VT_ScanKeys). Two lines (a line feed
@@ -1473,7 +1491,7 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_Q_LINE2, VT_MASK_SIZE, 20, VT_ID_FONT_NORMAL, TC_NameLength + 5, "", VT_CENTRE_MIDDLE);	// "for <name>?"
 
 	// setup page: label at x 5, value at x 220, a line every 40 from y 70; hint under them
-	const char* SLabel[VT_S_LINES] = { "Firmware", "Module", "Description" };
+	const char* SLabel[VT_S_LINES] = { "Firmware", "Module", "Description", "Units" };
 	VT_Child setup[2 + 2 * VT_S_LINES + 2 + VT_S_LINES];	// + a frame per value (§ 21.17)
 	n = 0;
 	setup[n++] = { VT_ID_S_TITLE, 0, 10 };
@@ -1484,7 +1502,11 @@ FLASHMEM void VT_BuildPool()
 	setup[n++] = { VT_ID_S_MODULE, 220, 110 };
 	setup[n++] = { VT_ID_FFRAME_256, 220 - VT_FRAME, 150 - VT_FRAME };
 	setup[n++] = { VT_ID_S_DESCRIPTION, 220, 150 };
-	setup[n++] = { VT_ID_S_HINT, 5, 210 };
+	// § 26 V6: Units list (input box look, as the product settings lists) and what is in use under it
+	setup[n++] = { VT_ID_FRAME_LIST, 220 - VT_FRAME, 184 - VT_FRAME };
+	setup[n++] = { VT_ID_S_UNITS, 220, 184 };
+	setup[n++] = { VT_ID_S_UNITS_INUSE, 220, 220 };
+	setup[n++] = { VT_ID_S_HINT, 5, 250 };
 	setup[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_SETUP, VT_ID_SKM_SETUP, setup, n);
 	w.OutputString(VT_ID_S_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 5, "Setup", VT_CENTRE_MIDDLE);
@@ -1496,6 +1518,11 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_S_DESCRIPTION, 256, 20, VT_ID_FONT_NORMAL, 16, "");
 	const char* Hint = "This terminal sets master, rates, Rx, auto and sections.";
 	w.OutputString(VT_ID_S_HINT, 470, 16, VT_ID_FONT_SMALL, strlen(Hint), Hint);
+	const char* UnitsItems[TC_UNITS_MODES] = { "Terminal", "Metric", "Imperial" };	// TC_UNITS_* order
+	w.InputList(VT_ID_S_UNITS, 200, 28, VT_ID_S_UNITS_VAR, VT_ID_S_UNITS_ITEM_BASE, TC_UNITS_MODES);
+	w.NumberVariable(VT_ID_S_UNITS_VAR);
+	for (uint8_t i = 0; i < TC_UNITS_MODES; i++) w.OutputString(VT_ID_S_UNITS_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(UnitsItems[i]), UnitsItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	w.OutputString(VT_ID_S_UNITS_INUSE, 200, 16, VT_ID_FONT_SMALL, 16, "");	// "In use: ac, mph"
 
 	// product calibration page (§ 20, from the overview): label at x 5, value at x 200 (numbers right-aligned to
 	// 310), unit at x 320, a line every 32 from y 48. Runs start and stop on the overview (§ 20.6).
@@ -1629,7 +1656,7 @@ FLASHMEM void VT_BuildPool()
 		w.NumberVariable(base + VT_O_EXPECTED_VAR);
 	}
 	w.OutputString(VT_ID_O_SPEED_LABEL, 180, 20, VT_ID_FONT_NORMAL, 10, "Test speed");
-	w.InputNumber(VT_ID_C_SPEED, 110, 24, VT_ID_FONT_NORMAL, VT_ID_C_SPEED_VAR, 5, 400, 0.1f, 1);	// 0.5 - 40.0 km/h (TC_CalMin/MaxSpeed)
+	w.InputNumber(VT_ID_C_SPEED, 110, 24, VT_ID_FONT_NORMAL, VT_ID_C_SPEED_VAR, 1, 400, 0.1f, 1);	// km/h or mph (§ 26): the board checks 0.5 - 40.0 km/h
 	w.NumberVariable(VT_ID_C_SPEED_VAR);
 	w.OutputString(VT_ID_C_SPEED_UNIT, 60, 20, VT_ID_FONT_NORMAL, 4, "km/h");
 
@@ -1712,6 +1739,15 @@ FLASHMEM void VT_InitSlots()
 	VT_Str[VT_SLOT_PID_TITLE].Centred = true;
 	VT_SetSlot(VT_SLOT_PID2_TITLE, VT_ID_PID2_TITLE, 7 + TC_NameLength);
 	VT_Str[VT_SLOT_PID2_TITLE].Centred = true;
+	// § 26 V5
+	VT_SetSlot(VT_SLOT_SPEED_UNIT, VT_ID_SPEED_UNIT, 4);
+	VT_SetSlot(VT_SLOT_WIDTH_UNIT, VT_ID_WIDTH_UNIT, 2);
+	VT_SetSlot(VT_SLOT_P_AREA_UNIT, VT_ID_P_AREA_UNIT, 2);
+	VT_SetSlot(VT_SLOT_T_AREA_UNIT, VT_ID_T_UNIT_BASE + 3, 2);
+	VT_SetSlot(VT_SLOT_C_SPEED_UNIT, VT_ID_C_SPEED_UNIT, 4);
+	for (uint8_t i = 0; i < 2; i++) VT_SetSlot(VT_SLOT_W_HEAD_BASE + i, VT_ID_W_HEAD_BASE + i, 9);
+	VT_SetSlot(VT_SLOT_W_TOTAL_UNIT, VT_ID_W_TOTAL_UNIT, 2);
+	VT_SetSlot(VT_SLOT_S_UNITS_INUSE, VT_ID_S_UNITS_INUSE, 16);
 }
 
 // text longer than the slot's string is cut to it (a centred one would otherwise pad wrongly)
@@ -1775,6 +1811,7 @@ void VT_ForgetSent()
 	VT_SentTSize = VT_UNSENT;
 	VT_SentTApplied = VT_UNSENT;
 	VT_SentTArea = VT_UNSENT;
+	VT_SentSUnits = VT_UNSENT;
 	VT_ForgetSectionsSent();
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
@@ -1829,6 +1866,104 @@ bool VT_HasUnits(uint8_t r)
 	return (r < TCmaxRates) && (TCset.UnitsPerISO[r] > 0.0f);
 }
 
+// ---- display units (§ 26): the board keeps metric / ISO; values are converted when sent to the VT and read back ----
+const float VT_AC_PER_HA = 2.47105f;
+const float VT_KMH_PER_MPH = 1.609344f;
+const float VT_CM_PER_IN = 2.54f;
+const float VT_M_PER_FT = 0.3048f;
+
+// acres: the Setup override, else the terminal's Language Command area units (NoAction / reserved = metric)
+bool VT_AreaImperial()
+{
+	bool Result = (TCun.Mode == TC_UNITS_IMPERIAL);
+	if (TCun.Mode == TC_UNITS_TERMINAL)
+	{
+		Result = (ISOBUSvt->languageCommandInterface.get_commanded_area_units() == isobus::LanguageCommandInterface::AreaUnits::ImperialUS);
+	}
+	return Result;
+}
+
+// mph, inches, feet: the Setup override, else the terminal's distance units
+bool VT_DistanceImperial()
+{
+	bool Result = (TCun.Mode == TC_UNITS_IMPERIAL);
+	if (TCun.Mode == TC_UNITS_TERMINAL)
+	{
+		Result = (ISOBUSvt->languageCommandInterface.get_commanded_distance_units() == isobus::LanguageCommandInterface::DistanceUnits::ImperialUS);
+	}
+	return Result;
+}
+
+// litres, kg or seeds in one of the product's quantity units (Q2 a: quantities in the product's own unit)
+float VT_QtyFactor(uint8_t r)
+{
+	float Result = 1.0f;
+	if (r < TCmaxRates && TCset.QuantityUnit[r] < TC_QTY_COUNT) Result = TC_QtyFactor[TCset.QuantityUnit[r]];
+	return Result;
+}
+
+// a rate per ha in litres, kg or seeds -> the product's unit per ha or ac, and back
+float VT_RateOut(uint8_t r, float IsoPerHa)
+{
+	float Result = IsoPerHa / VT_QtyFactor(r);
+	if (VT_AreaImperial()) Result /= VT_AC_PER_HA;
+	return Result;
+}
+
+float VT_RateIn(uint8_t r, float Shown)
+{
+	float Result = Shown * VT_QtyFactor(r);
+	if (VT_AreaImperial()) Result *= VT_AC_PER_HA;
+	return Result;
+}
+
+// an amount (or per minute) in litres, kg or seeds -> the product's unit, and back
+float VT_AmountOut(uint8_t r, float Iso)
+{
+	return Iso / VT_QtyFactor(r);
+}
+
+float VT_AmountIn(uint8_t r, float Shown)
+{
+	return Shown * VT_QtyFactor(r);
+}
+
+float VT_AreaOut(float Ha)
+{
+	return VT_AreaImperial() ? Ha * VT_AC_PER_HA : Ha;
+}
+
+float VT_SpeedOut(float Kmh)
+{
+	return VT_DistanceImperial() ? Kmh / VT_KMH_PER_MPH : Kmh;
+}
+
+float VT_SpeedIn(float Shown)
+{
+	return VT_DistanceImperial() ? Shown * VT_KMH_PER_MPH : Shown;
+}
+
+// a section width: cm stored, whole inches shown when imperial
+uint32_t VT_WidthOut(uint16_t Cm)
+{
+	return VT_DistanceImperial() ? static_cast<uint32_t>(Cm / VT_CM_PER_IN + 0.5f) : Cm;
+}
+
+uint32_t VT_WidthIn(uint32_t Shown)
+{
+	return VT_DistanceImperial() ? static_cast<uint32_t>(Shown * VT_CM_PER_IN + 0.5f) : Shown;
+}
+
+const char* VT_AreaAbbr()
+{
+	return VT_AreaImperial() ? "ac" : "ha";
+}
+
+const char* VT_SpeedAbbr()
+{
+	return VT_DistanceImperial() ? "mph" : "km/h";
+}
+
 // Per hectare while the board sets the product's rate (the TC commands, or Terminal mode: the
 // rates are per hectare). Otherwise only with units and a speed on the board (ISOBUS or wheel
 // sensor): RC works out its rate from its own speed, so without one here the conversion would
@@ -1850,15 +1985,12 @@ float VT_UPMtoPerHa(uint8_t r, float upm)
 	return Result;
 }
 
+// the run and product pages' rate unit: the product's unit per ha or ac (§ 26), else RC's per minute. The text is
+// built in a buffer: use it before the next call (VT_Want copies it).
 const char* VT_UnitText(uint8_t r)
 {
 	const char* Result = "/min";
-	if (VT_PerHa(r))
-	{
-		if (TCset.RateDDI[r] == 6) Result = "kg/ha";
-		else if (TCset.RateDDI[r] == 11) Result = "seeds/ha";
-		else Result = "L/ha";
-	}
+	if (VT_PerHa(r)) Result = VT_PerAreaUnit(r);
 	return Result;
 }
 
@@ -1875,13 +2007,13 @@ void VT_RowValues(uint8_t r, uint32_t& target, uint32_t& actual)
 {
 	if (TC_DrivesProducts() && r < TCmaxRates)
 	{
-		target = VT_Tenths(TC_EffectiveRate(r));	// the TC's rate with 158 = 1, else the operator's
-		actual = VT_Tenths(TC_ActualRate(r));
+		target = VT_Tenths(VT_RateOut(r, TC_EffectiveRate(r)));	// the TC's rate with 158 = 1, else the operator's
+		actual = VT_Tenths(VT_RateOut(r, TC_ActualRate(r)));
 	}
 	else if (VT_PerHa(r))
 	{
-		target = VT_Tenths(VT_UPMtoPerHa(r, Sensor[r].TargetUPM));
-		actual = VT_Tenths(VT_UPMtoPerHa(r, Sensor[r].UPM));
+		target = VT_Tenths(VT_RateOut(r, VT_UPMtoPerHa(r, Sensor[r].TargetUPM)));
+		actual = VT_Tenths(VT_RateOut(r, VT_UPMtoPerHa(r, Sensor[r].UPM)));
 	}
 	else
 	{
@@ -1954,13 +2086,13 @@ uint8_t VT_ProductsWithVR()
 	return Result;
 }
 
-// the product page's per-ha unit (the operator rate is always per ha)
-const char* VT_PerHaUnit(uint8_t r)
+// a per-area rate's unit (§ 26): the product's unit per ha or ac, e.g. "gal/ac" (8 characters at most). Built in a
+// buffer: use it before the next call (VT_Want copies it).
+const char* VT_PerAreaUnit(uint8_t r)
 {
-	const char* Result = "L/ha";
-	if (TCset.RateDDI[r] == 6) Result = "kg/ha";
-	else if (TCset.RateDDI[r] == 11) Result = "seeds/ha";
-	return Result;
+	static char text[12];
+	snprintf(text, sizeof(text), "%s/%s", VT_QtyAbbr(r), VT_AreaAbbr());
+	return text;
 }
 
 // a product's Rx: 0 off, 1 on with the map rate, 2 on without one (no job / no map: base rate, RC's red)
@@ -2079,8 +2211,10 @@ void VT_ScanRun(uint8_t& budget)
 	}
 
 	// footer
-	VT_SendNumber(VT_ID_SPEED_VAR, VT_Tenths(SPEED_GetKmh()), VT_SentSpeed, budget);
-	VT_SendNumber(VT_ID_WIDTH_VAR, VT_Tenths(TC_ActiveWidthM()), VT_SentWidth, budget);
+	VT_SendNumber(VT_ID_SPEED_VAR, VT_Tenths(VT_SpeedOut(SPEED_GetKmh())), VT_SentSpeed, budget);	// km/h or mph (§ 26)
+	float width = TC_ActiveWidthM();
+	if (VT_DistanceImperial()) width /= VT_M_PER_FT;
+	VT_SendNumber(VT_ID_WIDTH_VAR, VT_Tenths(width), VT_SentWidth, budget);	// m or ft
 }
 
 // § 23 V1: Actual, Target, Tank, Area, bar; the PWM line in manual only (V2)
@@ -2097,7 +2231,7 @@ void VT_ScanProduct(uint8_t& budget)
 	if (BinEmpty[r]) tank = 0.0f;
 	VT_SendNumber(VT_ID_P_TANK_VAR, VT_Tenths(tank), VT_SentPTank, budget);
 	float area = TCtk.ShowAreaLeft ? TC_AreaLeftHa(r) : TCtk.AreaHa[r];
-	VT_SendNumber(VT_ID_P_AREA_VAR, VT_Hundredths(area), VT_SentPArea, budget);
+	VT_SendNumber(VT_ID_P_AREA_VAR, VT_Hundredths(VT_AreaOut(area)), VT_SentPArea, budget);	// ha or ac (§ 26)
 
 	// bar: width follows the level, green, red below 10 %
 	uint8_t percent = TC_TankPercent(r);
@@ -2124,7 +2258,7 @@ void VT_ScanTank(uint8_t& budget)
 	VT_SendNumber(VT_ID_T_LEFT_VAR, VT_Tenths(TCtk.Left[r]), VT_SentTLeft, budget);
 	VT_SendNumber(VT_ID_T_SIZE_VAR, VT_Tenths(TCtk.Size[r]), VT_SentTSize, budget);
 	VT_SendNumber(VT_ID_T_APPLIED_VAR, VT_Tenths(TCtk.Applied[r]), VT_SentTApplied, budget);
-	VT_SendNumber(VT_ID_T_AREA_VAR, VT_Hundredths(TCtk.AreaHa[r]), VT_SentTArea, budget);
+	VT_SendNumber(VT_ID_T_AREA_VAR, VT_Hundredths(VT_AreaOut(TCtk.AreaHa[r])), VT_SentTArea, budget);	// ha or ac (§ 26)
 }
 
 // § 24 U2: the Sections page: the count, sections past it hidden, the widths (33 sends at most: two scans)
@@ -2134,12 +2268,14 @@ void VT_ScanSections(uint8_t& budget)
 	VT_SendShown(VT_ID_W_HEAD2_CONTAINER, TCset.SectionCount > 8, VT_SentWHead2Shown, budget);
 	uint32_t totalCm = 0;		// the sections in use (TC_FullWidthM), in cm = hundredths of m
 	for (uint8_t s = 0; s < TCset.SectionCount && s < VT_SECTIONS; s++) totalCm += TCset.SectionWidthCm[s];
-	VT_SendNumber(VT_ID_W_TOTAL_VAR, totalCm, VT_SentWTotal, budget);
+	// § 26: hundredths of m, or of ft when imperial (user: Total in feet)
+	uint32_t total = VT_DistanceImperial() ? static_cast<uint32_t>(totalCm / (VT_M_PER_FT * 100.0f) * 100.0f + 0.5f) : totalCm;
+	VT_SendNumber(VT_ID_W_TOTAL_VAR, total, VT_SentWTotal, budget);
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
 		bool shown = s < TCset.SectionCount;
 		VT_SendShown(VT_ID_W_CONTAINER_BASE + s, shown, VT_SentWShown[s], budget);
-		if (shown) VT_SendNumber(VT_ID_W_VAR_BASE + s, TCset.SectionWidthCm[s], VT_SentWWidth[s], budget);
+		if (shown) VT_SendNumber(VT_ID_W_VAR_BASE + s, VT_WidthOut(TCset.SectionWidthCm[s]), VT_SentWWidth[s], budget);	// cm or in
 	}
 }
 
@@ -2164,7 +2300,8 @@ void VT_StatusText(uint8_t r, char* out, size_t size)
 // the quantity unit's short name (RC's abbreviations), for the tank amounts
 const char* VT_QtyAbbr(uint8_t r)
 {
-	static const char* const Abbr[TC_QTY_COUNT] = { "Imp gal", "US gal", "L", "lb", "kg", "t", "seeds", "kseeds" };
+	// short, one set everywhere (§ 26 Q-A; both gallons "gal": the product settings page says which)
+	static const char* const Abbr[TC_QTY_COUNT] = { "gal", "gal", "L", "lb", "kg", "t", "sd", "ksd" };
 	const char* Result = "L";
 	if (r < TCmaxRates && TCset.QuantityUnit[r] < TC_QTY_COUNT) Result = Abbr[TCset.QuantityUnit[r]];
 	return Result;
@@ -2187,15 +2324,16 @@ void VT_ScanCal(uint8_t& budget)
 	if (TC_CalBin >= 0)
 	{
 		uint8_t r = TC_CalBin;
-		VT_SendNumber(VT_ID_P_OPRATE_VAR, VT_Tenths(TCset.OperatorRate[r]), VT_SentPOpRate, budget);
-		VT_SendNumber(VT_ID_C_TARGET_VAR, VT_Hundredths(TC_CalTargetPerMin(r)), VT_SentCTarget, budget);
-		VT_SendNumber(VT_ID_C_ACTUAL_VAR, VT_Hundredths(TC_CalActualPerMin(r)), VT_SentCActual, budget);
+		// § 26: base rate per ha or ac; per minute, expected and catch in the product's unit (Q-B)
+		VT_SendNumber(VT_ID_P_OPRATE_VAR, VT_Tenths(VT_RateOut(r, TCset.OperatorRate[r])), VT_SentPOpRate, budget);
+		VT_SendNumber(VT_ID_C_TARGET_VAR, VT_Hundredths(VT_AmountOut(r, TC_CalTargetPerMin(r))), VT_SentCTarget, budget);
+		VT_SendNumber(VT_ID_C_ACTUAL_VAR, VT_Hundredths(VT_AmountOut(r, TC_CalActualPerMin(r))), VT_SentCActual, budget);
 		int16_t pwm = static_cast<int16_t>(constrain(Sensor[r].PWM, -255.0f, 255.0f));
 		int16_t percent = (pwm >= 0) ? (pwm * 100 + 127) / 255 : -((-pwm * 100 + 127) / 255);
 		VT_SendNumber(VT_ID_C_PWM_VAR, static_cast<uint32_t>(percent + 100), VT_SentCPWM, budget);
 		VT_SendNumber(VT_ID_C_PULSES_VAR, TC_CalPulseCount(r), VT_SentCPulses, budget);
-		VT_SendNumber(VT_ID_C_EXPECTED_VAR, VT_Hundredths(TC_CalExpected(r)), VT_SentCExpected, budget);
-		VT_SendNumber(VT_ID_C_MEASURED_VAR, VT_Hundredths(TC_CalMeasuredP[r]), VT_SentCMeasured, budget);
+		VT_SendNumber(VT_ID_C_EXPECTED_VAR, VT_Hundredths(VT_AmountOut(r, TC_CalExpected(r))), VT_SentCExpected, budget);
+		VT_SendNumber(VT_ID_C_MEASURED_VAR, VT_Hundredths(VT_AmountOut(r, TC_CalMeasuredP[r])), VT_SentCMeasured, budget);
 		VT_SendNumber(VT_ID_C_CAL_VAR, VT_Hundredths(Sensor[r].MeterCal), VT_SentCCal, budget);
 		VT_SendNumber(VT_ID_C_NEWCAL_VAR, VT_Hundredths(TC_CalNewCal(r)), VT_SentCNewCal, budget);
 
@@ -2222,7 +2360,7 @@ const char* VT_CalStepShort(uint8_t r)
 // the calibration overview's rows (§ 20.6)
 void VT_ScanCalOverview(uint8_t& budget)
 {
-	VT_SendNumber(VT_ID_C_SPEED_VAR, VT_Tenths(TCset.CalSpeedKmh), VT_SentCSpeed, budget);
+	VT_SendNumber(VT_ID_C_SPEED_VAR, VT_Tenths(VT_SpeedOut(TCset.CalSpeedKmh)), VT_SentCSpeed, budget);	// km/h or mph (§ 26)
 	for (uint8_t r = 0; r < VT_ROWS; r++)
 	{
 		uint16_t base = VT_ID_O_ROW_BASE + 20 * r;
@@ -2232,28 +2370,25 @@ void VT_ScanCalOverview(uint8_t& budget)
 		{
 			VT_SendShown(base + VT_O_CAL_CONTAINER, TC_CalCanSelect(r), VT_SentOCalShown[r], budget);
 			VT_SendColour(base + VT_O_CAL_FILL, TC_CalSelected[r] ? VT_GREEN : VT_SILVER, VT_SentOCalColour[r], budget);
-			VT_SendNumber(base + VT_O_ACTUAL_VAR, VT_Hundredths(TC_CalActualPerMin(r)), VT_SentOActual[r], budget);
+			VT_SendNumber(base + VT_O_ACTUAL_VAR, VT_Hundredths(VT_AmountOut(r, TC_CalActualPerMin(r))), VT_SentOActual[r], budget);	// § 26
 			VT_SendNumber(base + VT_O_PULSES_VAR, TC_CalPulseCount(r), VT_SentOPulses[r], budget);
-			VT_SendNumber(base + VT_O_EXPECTED_VAR, VT_Hundredths(TC_CalExpected(r)), VT_SentOExpected[r], budget);
+			VT_SendNumber(base + VT_O_EXPECTED_VAR, VT_Hundredths(VT_AmountOut(r, TC_CalExpected(r))), VT_SentOExpected[r], budget);
 		}
 	}
 }
 
-// a product's amount unit (the ISO unit of its rate DDI)
+// a product's amount unit: its own quantity unit (§ 26 Q-B; was the ISO unit of its rate DDI)
 const char* VT_AmountUnit(uint8_t r)
 {
-	const char* Result = "L";
-	if (TCset.RateDDI[r] == 6) Result = "kg";
-	else if (TCset.RateDDI[r] == 11) Result = "seeds";
-	return Result;
+	return VT_QtyAbbr(r);
 }
 
+// built in a buffer: use it before the next call (VT_Want copies it)
 const char* VT_PerMinUnit(uint8_t r)
 {
-	const char* Result = "L/min";
-	if (TCset.RateDDI[r] == 6) Result = "kg/min";
-	else if (TCset.RateDDI[r] == 11) Result = "seeds/min";
-	return Result;
+	static char text[12];
+	snprintf(text, sizeof(text), "%s/min", VT_QtyAbbr(r));
+	return text;
 }
 
 // an input enabled or disabled (Enable / Disable Object, VT version 4+), sent when it changes
@@ -2286,7 +2421,7 @@ void VT_ScanSettings(uint8_t& budget)
 	VT_SendNumber(VT_ID_SET_QTY_VAR, TCset.QuantityUnit[r], VT_SentSet[VT_SET_SENT_QTY], budget);
 	VT_SendNumber(VT_ID_SET_METERCAL_VAR, static_cast<uint32_t>(Sensor[r].MeterCal * 1000.0f + 0.5f), VT_SentSet[VT_SET_SENT_METERCAL], budget);
 	// § 23 V6: base rate (the product page's old input and variable) and tank size
-	VT_SendNumber(VT_ID_P_OPRATE_VAR, VT_Tenths(TCset.OperatorRate[r]), VT_SentPOpRate, budget);
+	VT_SendNumber(VT_ID_P_OPRATE_VAR, VT_Tenths(VT_RateOut(r, TCset.OperatorRate[r])), VT_SentPOpRate, budget);	// § 26
 	VT_SendNumber(VT_ID_SET_TANKSIZE_VAR, VT_Tenths(TCtk.Size[r]), VT_SentSet[VT_SET_SENT_TANKSIZE], budget);
 	VT_SendNumber(VT_ID_SET_DENSITYON_VAR, TCset.DensityOn[r], VT_SentSet[VT_SET_SENT_DENSITYON], budget);
 	// density: mass units only, its value only with density on; disabled (labels grey) rather than hidden (§ 21.10)
@@ -2305,7 +2440,9 @@ void VT_ScanSettings(uint8_t& budget)
 	VT_SendNumber(VT_ID_SET_MINMODE_VAR, TCset.MinMode[r], VT_SentSet[VT_SET_SENT_MINMODE], budget);
 	bool minimum = (TCset.MinMode[r] != TC_MIN_OFF);
 	VT_SendShown(VT_ID_SET_MINVALUE_CONTAINER, minimum, VT_SentSet[VT_SET_SENT_MINVALUE_SHOWN], budget);
-	if (minimum) VT_SendNumber(VT_ID_SET_MINVALUE_VAR, VT_Tenths(TCset.MinValue[r]), VT_SentSet[VT_SET_SENT_MINVALUE], budget);
+	// by speed: km/h or mph (§ 26); fixed: RC's UPM, unchanged
+	float minValue = (TCset.MinMode[r] == TC_MIN_SPEED) ? VT_SpeedOut(TCset.MinValue[r]) : TCset.MinValue[r];
+	if (minimum) VT_SendNumber(VT_ID_SET_MINVALUE_VAR, VT_Tenths(minValue), VT_SentSet[VT_SET_SENT_MINVALUE], budget);
 }
 
 // the selected product's PID fields: First - Last (the PID page or the advanced page)
@@ -2382,7 +2519,7 @@ void VT_Scan()
 	VT_Want(VT_SLOT_PID_TITLE, pidTitle);
 	snprintf(pidTitle, sizeof(pidTitle), "PID 2: %s", text);
 	VT_Want(VT_SLOT_PID2_TITLE, pidTitle);
-	VT_Want(VT_SLOT_SET_MINVALUE_UNIT, (TCset.MinMode[r] == TC_MIN_SPEED) ? "km/h" : "UPM");
+	VT_Want(VT_SLOT_SET_MINVALUE_UNIT, (TCset.MinMode[r] == TC_MIN_SPEED) ? VT_SpeedAbbr() : "UPM");
 	// density = quantity units per meter unit, for mass units only (§ 21.10): the meter is volumetric, so the unit
 	// is named as farmers use it (RC: lb/min / density = ft3/min). No unit shown for the others (§ 21.12).
 	const char* DensityUnit = " ";
@@ -2405,7 +2542,7 @@ void VT_Scan()
 	VT_Want(VT_SLOT_T_TITLE, tankTitle);
 	for (uint8_t i = 0; i < 3; i++) VT_Want(VT_SLOT_T_UNIT_BASE + i, VT_QtyAbbr(r));
 	VT_Want(VT_SLOT_SET_TANKSIZE_UNIT, VT_QtyAbbr(r));
-	VT_Want(VT_SLOT_SET_BASERATE_UNIT, VT_PerHaUnit(r));
+	VT_Want(VT_SLOT_SET_BASERATE_UNIT, VT_PerAreaUnit(r));
 	snprintf(tankTitle, sizeof(tankTitle), "%s: Density/Min", text);
 	VT_Want(VT_SLOT_M_TITLE, tankTitle);
 	snprintf(tankTitle, sizeof(tankTitle), "for %s?", text);
@@ -2420,6 +2557,18 @@ void VT_Scan()
 	description[16] = 0;
 	VT_Want(VT_SLOT_S_DESCRIPTION, description[0] ? description : "-");
 
+	// unit texts (§ 26 V5) and what is in use (V6)
+	bool distImperial = VT_DistanceImperial();
+	VT_Want(VT_SLOT_SPEED_UNIT, VT_SpeedAbbr());
+	VT_Want(VT_SLOT_C_SPEED_UNIT, VT_SpeedAbbr());
+	VT_Want(VT_SLOT_WIDTH_UNIT, distImperial ? "ft" : "m");
+	VT_Want(VT_SLOT_W_TOTAL_UNIT, distImperial ? "ft" : "m");
+	for (uint8_t i = 0; i < 2; i++) VT_Want(VT_SLOT_W_HEAD_BASE + i, distImperial ? "Width, in" : "Width, cm");
+	VT_Want(VT_SLOT_P_AREA_UNIT, VT_AreaAbbr());
+	VT_Want(VT_SLOT_T_AREA_UNIT, VT_AreaAbbr());
+	snprintf(text, sizeof(text), "In use: %s, %s", VT_AreaAbbr(), VT_SpeedAbbr());
+	VT_Want(VT_SLOT_S_UNITS_INUSE, text);
+
 	// calibration page (§ 20)
 	if (TC_CalBin >= 0)
 	{
@@ -2432,7 +2581,7 @@ void VT_Scan()
 		const char* step = TCset.CalLocked[c] ? "2: Catch test" : "1: Find PWM";
 		if (TC_CalRunP[c]) step = TC_CalStep2P[c] ? "2: Catch test, running" : "1: Find PWM, running";
 		VT_Want(VT_SLOT_C_STEP, step);
-		VT_Want(VT_SLOT_C_RATE_UNIT, VT_PerHaUnit(c));
+		VT_Want(VT_SLOT_C_RATE_UNIT, VT_PerAreaUnit(c));
 		VT_Want(VT_SLOT_C_TARGET_UNIT, VT_PerMinUnit(c));
 		VT_Want(VT_SLOT_C_ACTUAL_UNIT, VT_PerMinUnit(c));
 		VT_Want(VT_SLOT_C_EXPECTED_UNIT, VT_AmountUnit(c));
@@ -2453,6 +2602,7 @@ void VT_Scan()
 	if (VT_ActiveMask == VT_ID_MASK_PSET || VT_ActiveMask == VT_ID_MASK_MORE) VT_ScanSettings(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_TANK) VT_ScanTank(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_SECTIONS) VT_ScanSections(budget);
+	else if (VT_ActiveMask == VT_ID_MASK_SETUP) VT_SendNumber(VT_ID_S_UNITS_VAR, TCun.Mode, VT_SentSUnits, budget);	// § 26 V6
 	else if (VT_ActiveMask == VT_ID_MASK_PID) VT_ScanPid(0, VT_PID_MAIN_LAST, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ScanPid(VT_PID_MAIN_LAST + 1, VT_PID_FIELDS - 1, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_CALO) VT_ScanCalOverview(budget);
@@ -2742,7 +2892,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else
 				{
 					char text[VT_MESSAGE_LENGTH + 1];
-					snprintf(text, sizeof(text), "All sections %u cm", cm);
+					snprintf(text, sizeof(text), "All sections %lu %s", (unsigned long)VT_WidthOut(cm), VT_DistanceImperial() ? "in" : "cm");	// § 26
 					VT_Message(text);
 				}
 				VT_ForgetSectionsSent();
@@ -2822,12 +2972,12 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	{
 		// the product page's or the calibration page's base rate (same variable)
 		uint8_t r = (VT_ActiveMask == VT_ID_MASK_CAL && TC_CalBin >= 0) ? TC_CalBin : VT_Selected;
-		TC_SetOperatorRate(r, event.value * 0.1f);
+		TC_SetOperatorRate(r, VT_RateIn(r, event.value * 0.1f));	// the product's unit per ha or ac -> ISO per ha (§ 26)
 		VT_SentPOpRate = VT_UNSENT;		// shows the value kept (the old one if refused)
 	}
 	else if (event.objectID == VT_ID_C_SPEED || event.objectID == VT_ID_C_SPEED_VAR)
 	{
-		if (!TC_CalSetSpeed(event.value * 0.1f)) VT_Message(TC_CalRunning ? "Running: stop first" : "Speed out of range");
+		if (!TC_CalSetSpeed(VT_SpeedIn(event.value * 0.1f))) VT_Message(TC_CalRunning ? "Running: stop first" : "Speed out of range");
 		VT_SentCSpeed = VT_UNSENT;
 	}
 	else if (event.objectID == VT_ID_C_CALPWM || event.objectID == VT_ID_C_CALPWM_VAR)
@@ -2838,7 +2988,7 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	}
 	else if (event.objectID == VT_ID_C_MEASURED || event.objectID == VT_ID_C_MEASURED_VAR)
 	{
-		if (TC_CalBin < 0 || !TC_CalSetMeasured(TC_CalBin, event.value * 0.01f)) VT_Message("Amount out of range");
+		if (TC_CalBin < 0 || !TC_CalSetMeasured(TC_CalBin, VT_AmountIn(TC_CalBin, event.value * 0.01f))) VT_Message("Amount out of range");	// product unit (§ 26 Q-B)
 		VT_SentCMeasured = VT_UNSENT;
 	}
 	else if (event.objectID == VT_ID_T_LEFT || event.objectID == VT_ID_T_LEFT_VAR)
@@ -2860,9 +3010,15 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	{
 		// § 24 U4: a section's width, cm
 		uint8_t s = static_cast<uint8_t>((event.objectID >= VT_ID_W_VAR_BASE) ? event.objectID - VT_ID_W_VAR_BASE : event.objectID - VT_ID_W_INPUT_BASE);
-		const char* error = TC_SetSectionWidth(s, static_cast<uint16_t>(event.value > TC_MaxSectionWidthCm ? 0 : event.value));
+		uint32_t cm = VT_WidthIn(event.value);	// cm or inches -> cm (§ 26)
+		const char* error = TC_SetSectionWidth(s, static_cast<uint16_t>(cm > TC_MaxSectionWidthCm ? 0 : cm));
 		if (error != nullptr) VT_Message(error);
 		VT_ForgetSectionsSent();
+	}
+	else if (event.objectID == VT_ID_S_UNITS || event.objectID == VT_ID_S_UNITS_VAR)
+	{
+		TC_SetUnitsMode(static_cast<uint8_t>(event.value));	// § 26 V6; every page follows on its next scan
+		VT_SentSUnits = VT_UNSENT;
 	}
 	else
 	{
@@ -2887,7 +3043,9 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 	else if (id == VT_ID_SET_MINMODE || id == VT_ID_SET_MINMODE_VAR) TC_SetMinMode(r, static_cast<uint8_t>(value));
 	else if (id == VT_ID_SET_MINVALUE || id == VT_ID_SET_MINVALUE_VAR)
 	{
-		if (!TC_SetMinValue(r, value * 0.1f)) error = "Out of range";
+		float minValue = value * 0.1f;
+		if (TCset.MinMode[r] == TC_MIN_SPEED) minValue = VT_SpeedIn(minValue);	// km/h or mph (§ 26)
+		if (!TC_SetMinValue(r, minValue)) error = "Out of range";
 	}
 	else if (id >= VT_ID_PID_INPUT_BASE && id < VT_ID_PID_INPUT_BASE + VT_PID_FIELDS) error = TC_PidSet(r, id - VT_ID_PID_INPUT_BASE, value);
 	else if (id >= VT_ID_PID_VAR_BASE && id < VT_ID_PID_VAR_BASE + VT_PID_FIELDS) error = TC_PidSet(r, id - VT_ID_PID_VAR_BASE, value);

@@ -546,6 +546,45 @@ void TC_SaveTank()
 	TC_TankDirty = false;
 }
 
+// ---- display units on the VT (Group3_Step2 design § 26 N1) ----
+// Terminal = the VT's Language Command (area, distance units); Metric / Imperial = the operator's override on the
+// Setup page, for a terminal that can't set units. Display only: everything stored and sent to the TC stays metric /
+// ISO. A record of its own after the tank record, so TCsettings and the tank keep their shape.
+const int TC_UnitsAddr = 1664;
+const uint16_t TC_UnitsID = 0x5455;
+const uint8_t TC_UNITS_TERMINAL = 0;
+const uint8_t TC_UNITS_METRIC = 1;
+const uint8_t TC_UNITS_IMPERIAL = 2;
+const uint8_t TC_UNITS_MODES = 3;
+struct TCunits
+{
+	uint16_t Identifier = TC_UnitsID;
+	uint8_t Mode = TC_UNITS_TERMINAL;
+};
+TCunits TCun;
+static_assert(TC_TankAddr + sizeof(TCtank) <= TC_UnitsAddr, "tank record would overlap the units record");
+static_assert(TC_UnitsAddr + sizeof(TCunits) <= 4284, "units record past the Teensy 4.1 EEPROM");
+
+void TC_LoadUnits()
+{
+	TCunits Stored;
+	EEPROM.get(TC_UnitsAddr, Stored);
+	if (Stored.Identifier == TC_UnitsID && Stored.Mode < TC_UNITS_MODES) TCun = Stored;
+	else TCun = TCunits();		// Terminal
+}
+
+void TC_SetUnitsMode(uint8_t Mode)
+{
+	if (Mode < TC_UNITS_MODES && Mode != TCun.Mode)
+	{
+		TCun.Mode = Mode;
+		TCun.Identifier = TC_UnitsID;
+		EEPROM.put(TC_UnitsAddr, TCun);
+		Serial.print(F("TC: units "));
+		Serial.println((Mode == TC_UNITS_METRIC) ? F("metric") : ((Mode == TC_UNITS_IMPERIAL) ? F("imperial") : F("from the terminal")));
+	}
+}
+
 // the product's metered amount for a pulse count, in its quantity unit (density on: meter units x density)
 float TC_PulsesToQuantity(uint8_t r, uint32_t pulses)
 {
@@ -2360,6 +2399,7 @@ FLASHMEM void TC_Begin()
 	TC_LoadSettings();
 #if ISOBUS_VT
 	TC_LoadTank();		// § 23
+	TC_LoadUnits();		// § 26
 #endif
 
 	const isobus::NAMEFilter filterTC(isobus::NAME::NAMEParameters::FunctionCode, static_cast<std::uint8_t>(isobus::NAME::Function::TaskController));
@@ -2441,6 +2481,13 @@ void TC_PrintStatus()
 	Serial.print(F(" (full width "));
 	Serial.print(TC_FullWidthM(), 2);
 	Serial.println(F(" m)"));
+#if ISOBUS_VT
+	Serial.print(F("  VT units: "));	// § 26 N2
+	Serial.print((TCun.Mode == TC_UNITS_METRIC) ? F("metric") : ((TCun.Mode == TC_UNITS_IMPERIAL) ? F("imperial") : F("terminal")));
+	Serial.print(F(", in use: "));
+	Serial.print(VT_AreaImperial() ? F("ac, ") : F("ha, "));
+	Serial.println(VT_DistanceImperial() ? F("mph, in, ft") : F("km/h, cm, m"));
+#endif
 	if (TC_CalActive)
 	{
 		Serial.print(F("  calibration open, test speed "));
