@@ -5,8 +5,8 @@
 // board and, through AOG-TaskController, AOG's auto and section buttons.
 // Group 3 step 2a-2 (§ 14), 15b (§ 17), keys as RC's main screen (§ 19):
 // - Run: keys Master, Rx (all products), Auto Rate (all products), Auto Sec, Setup. Each key's
-//   background colour shows its state (lime on, red off for Master, silver off, yellow mixed, red Rx on
-//   without a map rate), as RC's buttons do; no header status lines. Each product name is a button
+//   background colour shows its state (green on, teal off, yellow mixed, red Rx on without a map rate;
+//   § 21.18), as RC's buttons do; no header status lines. Other pages: Home on top (§ 21.18). Each product name is a button
 //   (the VT's own border): touch it, or on a VT without touch move the VT's focus to it and press
 //   Enter, to open that product's page. Each section is a button: touch switches it off / on.
 // - Product page (selected product): values, Rx state, base rate input, auto / manual and the PWM;
@@ -54,6 +54,7 @@ const uint8_t VT_TYPE_NUMBER_VARIABLE = 21;
 const uint8_t VT_TYPE_FONT_ATTRIBUTES = 23;
 const uint8_t VT_TYPE_LINE_ATTRIBUTES = 24;
 const uint8_t VT_TYPE_FILL_ATTRIBUTES = 25;
+const uint8_t VT_TYPE_OBJECT_POINTER = 27;
 
 // ---- colours (VT standard palette), fonts, justification ----
 const uint8_t VT_BLACK = 0;
@@ -61,7 +62,8 @@ const uint8_t VT_WHITE = 1;			// input fields
 const uint8_t VT_TEAL = 3;			// button faces and stateless soft keys, white text (§ 21.17)
 const uint8_t VT_SILVER = 7;		// mask background, as AOG-TaskController's pool
 const uint8_t VT_GREY = 8;			// section off
-const uint8_t VT_LIME = 10;			// section on
+const uint8_t VT_GREEN = 40;		// on / active: keys, sections, calibration tick; #00CC00 (cube r 0, g 4, b 0), darker than
+									// lime (user 2026-11-29, § 21.18), black label
 const uint8_t VT_RED = 12;			// section switched off by the operator; Master off; Rx on without a map rate
 const uint8_t VT_YELLOW = 14;		// key: mixed (some products one way, some the other)
 const uint8_t VT_INPUT_FILL = 230;	// inputs: light yellow #FFFFCC (colour cube 16 + 36 r + 6 g + b), in a 2 px black
@@ -85,9 +87,15 @@ const uint16_t VT_ID_FONT_DENSITY = 103;	// 12 x 16, the "Density" label: grey w
 const uint16_t VT_ID_FONT_DENSITY_VALUE = 104;	// 12 x 16, the "Density value" label
 const uint16_t VT_ID_FONT_BUTTON = 105;		// 12 x 16 white: text on a teal button face (§ 21.17)
 const uint16_t VT_ID_FONT_KEY = 106;		// 12 x 16 white: labels of the stateless (teal) soft keys (K1)
-// 12 x 16 black: the other key labels (K2a). Key fonts are used by keys only: AgIsoVirtualTerminal seems to scale a
-// font object once, where first drawn, so a font shared with a mask (drawn 1:1) showed unscaled on the ~62 px keys
-const uint16_t VT_ID_FONT_KEY_BLACK = 107;
+// key fonts are used by keys only (K2a): AgIsoVirtualTerminal seems to scale a font object once, where first drawn,
+// so a font shared with a mask (drawn 1:1) showed unscaled on the ~62 px keys
+const uint16_t VT_ID_FONT_BUTTON_LARGE = 108;	// 16 x 24 white: + / - on the product page (§ 21.18)
+const uint16_t VT_ID_FONT_KEY_BLACK = 107;		// 12 x 16 black, keys only: state key labels on green / yellow (K3)
+// K3 (§ 21.18): a state key shows its label through an object pointer, switched between a white label (1300 + k)
+// and a black one (1500 + k). Change Font Attributes is not used on keys: AgIsoVirtualTerminal applied its size
+// unscaled, so changed labels came out larger than the others.
+const uint16_t VT_ID_KEY_POINTER_BASE = 1400;
+const uint16_t VT_ID_KEY_LABEL_BLACK_BASE = 1500;
 const uint16_t VT_ID_LINE_BLACK = 110;
 const uint16_t VT_ID_LINE_INPUT = 111;		// input frames: black, 1 px (was 2, § 21.12)
 const uint16_t VT_ID_FILL_INPUT = 112;
@@ -114,6 +122,7 @@ const uint16_t VT_ID_FFRAME_270 = 128;		// 270 x 20
 const uint16_t VT_ID_FFRAME_120 = 129;		// 120 x 20
 const uint16_t VT_ID_FFRAME_256 = 130;		// 256 x 20
 const uint16_t VT_ID_FFRAME_276 = 131;		// 276 x 20
+const uint16_t VT_ID_BFRAME_PM = 132;		// product page + / - buttons 44 x 32: teal face, edge (§ 21.18)
 const uint16_t VT_ID_MASK = 1000;			// run screen
 const uint16_t VT_ID_MASK_PRODUCT = 1001;
 const uint16_t VT_ID_MASK_SETUP = 1002;
@@ -178,6 +187,12 @@ const uint16_t VT_ID_P_CONTROL = 2533;
 const uint16_t VT_ID_P_PWM = 2534;			// output in %, variable = % + 100 (offset -100)
 const uint16_t VT_ID_P_PWM_VAR = 2535;
 const uint16_t VT_ID_P_PWM_UNIT = 2536;
+const uint16_t VT_ID_P_MINUS = 2537;		// buttons beside PWM output (§ 21.18 P2), hold to repeat
+const uint16_t VT_ID_P_PLUS = 2538;
+const uint16_t VT_ID_P_MINUS_LABEL = 2539;
+const uint16_t VT_ID_P_PLUS_LABEL = 2540;
+const uint8_t VT_KEYCODE_P_MINUS = 80;
+const uint8_t VT_KEYCODE_P_PLUS = 81;
 const uint8_t VT_P_LINES = 7;
 
 // setup page
@@ -237,7 +252,7 @@ const uint8_t VT_O_NAME = 2;
 const uint8_t VT_O_CAL_CONTAINER = 3;			// hidden for a fan
 const uint8_t VT_O_CAL_BUTTON = 4;				// selects the product for the run
 const uint8_t VT_O_CAL_RECT = 5;
-const uint8_t VT_O_CAL_FILL = 6;				// lime selected, silver not
+const uint8_t VT_O_CAL_FILL = 6;				// green selected, silver not
 const uint8_t VT_O_STEP = 7;
 const uint8_t VT_O_ACTUAL = 8;					// hundredths per minute
 const uint8_t VT_O_ACTUAL_VAR = 9;
@@ -282,6 +297,9 @@ const uint16_t VT_ID_SET_STATUS = 3437;			// "Units incomplete ..." when the fac
 const uint16_t VT_ID_SET_METERCAL = 3438;		// input number, thousandths of pulses per unit (§ 21.14)
 const uint16_t VT_ID_SET_METERCAL_VAR = 3439;
 const uint16_t VT_ID_SET_METERCAL_UNIT = 3440;	// "/Unit"
+const uint16_t VT_ID_SET_DENSITY_KGM3 = 3441;	// kg only: the same variable in kg/m3, whole numbers (§ 21.18 D1)
+const uint16_t VT_ID_SET_DENSITY_GEN_C = 3442;	// container: the general density input (lb/ft3, t/m3)
+const uint16_t VT_ID_SET_DENSITY_KGM3_C = 3443;	// container: the kg/m3 input
 const uint16_t VT_ID_SET_TYPE_ITEM_BASE = 3450;		// list items (output strings)
 const uint16_t VT_ID_SET_QTY_ITEM_BASE = 3460;		// 8 items
 const uint16_t VT_ID_SET_DENSITYON_ITEM_BASE = 3470;
@@ -305,21 +323,28 @@ enum VT_Key : uint8_t
 	VT_KEY_SETUP,
 	VT_KEY_RX,			// product page: Rx for the selected product
 	VT_KEY_AUTO,		// product page: auto / manual for the selected product
-	VT_KEY_PLUS,
-	VT_KEY_MINUS,
+	VT_KEY_HOME,		// every page but the run page, top key: back to the run page (§ 21.18; + / - are buttons now)
 	VT_KEY_BACK,
 	VT_KEY_RX_ALL,		// run page: Rx for every product (as RC's one Rx button)
 	VT_KEY_AUTO_RATE,	// run page: auto / manual for every product
 	VT_KEY_AUTO_SEC,	// run page: AOG's section control / manual sections
 	VT_KEY_CAL,			// Setup and product settings pages: opens the calibration overview (§ 20.6, § 21.16)
-	VT_KEY_CAL_RUN,		// calibration overview: "Start" / "Stop" for the selected products (lime while running)
-	VT_KEY_CAL_LOCK,	// calibration page: lock on / off, lime when locked (RC's lock button; locking skips step 1)
+	VT_KEY_CAL_RUN,		// calibration overview: "Start" / "Stop" for the selected products (green while running)
+	VT_KEY_CAL_LOCK,	// calibration page: lock on / off, green when locked (RC's lock button; locking skips step 1)
 	VT_KEY_CAL_SAVE,	// calibration page: save the new meter cal
 	VT_KEY_PSETUP,		// product page: the product's settings (§ 21)
 	VT_KEY_PID,			// product settings page: its PID page
 	VT_KEY_PID2,		// product settings page: its PID 2 page
 	VT_KEY_COUNT
 };
+
+// keys whose colour shows a state (VT_ScanKeys); the others are always teal (§ 21.18)
+bool VT_KeyHasState(uint8_t k)
+{
+	bool Result = (k == VT_KEY_MASTER || k == VT_KEY_RX || k == VT_KEY_AUTO || k == VT_KEY_RX_ALL || k == VT_KEY_AUTO_RATE
+		|| k == VT_KEY_AUTO_SEC || k == VT_KEY_CAL_RUN || k == VT_KEY_CAL_LOCK);
+	return Result;
+}
 
 const uint8_t VT_ROWS = 6;
 const uint8_t VT_SECTIONS = 16;
@@ -350,6 +375,7 @@ uint32_t VT_SentPActual;
 uint32_t VT_SentPOpRate;
 uint32_t VT_SentPPWM;
 uint32_t VT_SentKeyColour[VT_KEY_COUNT];
+uint32_t VT_SentKeyLabel[VT_KEY_COUNT];		// the label a state key's pointer shows (K3)
 uint32_t VT_SentCSpeed;
 uint32_t VT_SentCTarget;
 uint32_t VT_SentCActual;
@@ -380,7 +406,10 @@ const uint8_t VT_SET_SENT_DENSITY_ENABLED = 8;
 const uint8_t VT_SET_SENT_DENSITY_COLOUR = 9;
 const uint8_t VT_SET_SENT_DENSITY_VALUE_COLOUR = 10;
 const uint8_t VT_SET_SENT_METERCAL = 11;
-const uint8_t VT_SET_SENT_COUNT = 12;
+const uint8_t VT_SET_SENT_DENSITY_KG_SHOWN = 12;		// the kg/m3 input shown (§ 21.18 D1)
+const uint8_t VT_SET_SENT_DENSITY_GEN_SHOWN = 13;
+const uint8_t VT_SET_SENT_DENSITY_KG_ENABLED = 14;
+const uint8_t VT_SET_SENT_COUNT = 15;
 uint32_t VT_SentSet[VT_SET_SENT_COUNT];
 uint32_t VT_SentPid[VT_PID_FIELDS];
 uint32_t VT_SentPidTimedShown;
@@ -448,6 +477,7 @@ enum VT_Slot : uint8_t
 	VT_SLOT_C_EXPECTED_UNIT,
 	VT_SLOT_C_MEASURED_UNIT,
 	VT_SLOT_KEY_CAL_RUN,
+	VT_SLOT_KEY_CAL_RUN_BLACK,					// its black label (K3)
 	VT_SLOT_O_STEP_BASE,						// + r
 	VT_SLOT_ROW_NAME_BASE = VT_SLOT_O_STEP_BASE + VT_ROWS,	// + r: run page names (§ 21 V5)
 	VT_SLOT_O_NAME_BASE = VT_SLOT_ROW_NAME_BASE + VT_ROWS,	// + r: calibration overview names
@@ -547,7 +577,15 @@ public:
 		for (uint8_t i = 0; i < count; i++) u16(keys[i]);
 	}
 
-	// key with one label filling it; background teal for stateless keys (§ 21.17), else silver (the scan colours it)
+	// object pointer: shows the object it points to; Change Numeric Value switches it (K3)
+	void ObjectPointer(uint16_t id, uint16_t value)
+	{
+		header(id, VT_TYPE_OBJECT_POINTER);
+		u16(value);
+	}
+
+	// key with one child filling it (a label, or a pointer to one); background teal (§ 21.18; the scan colours
+	// a state key)
 	void Key(uint16_t id, uint8_t keyCode, uint16_t label, uint8_t background = VT_SILVER)
 	{
 		header(id, VT_TYPE_KEY);
@@ -639,12 +677,12 @@ public:
 		for (uint8_t i = 0; i < count; i++) u16(firstItem + i);
 	}
 
-	void Container(uint16_t id, uint16_t width, uint16_t height, const VT_Child* list, uint8_t count)
+	void Container(uint16_t id, uint16_t width, uint16_t height, const VT_Child* list, uint8_t count, bool hidden = false)
 	{
 		header(id, VT_TYPE_CONTAINER);
 		u16(width);
 		u16(height);
-		u8(0);				// not hidden; VT_Scan hides what isn't used
+		u8(hidden ? 1 : 0);	// VT_Scan shows / hides what is used
 		u8(count);
 		u8(0);				// macros
 		children(list, count);
@@ -847,10 +885,19 @@ FLASHMEM void VT_BuildProductSettings()
 	const VT_Child density[] = {
 		{ static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_DENSITY), 5, 6 + VT_FRAME },
 		{ VT_ID_FRAME_28, 200 - VT_FRAME, 0 },
-		{ VT_ID_SET_DENSITY, 200, VT_FRAME },
+		{ VT_ID_SET_DENSITY_GEN_C, 200, VT_FRAME },
+		{ VT_ID_SET_DENSITY_KGM3_C, 200, VT_FRAME },
 		{ VT_ID_SET_DENSITY_UNIT, 320, 6 + VT_FRAME } };
-	w.Container(VT_ID_SET_DENSITY_CONTAINER, VT_MASK_SIZE, 28 + 2 * VT_FRAME, density, 4);
+	w.Container(VT_ID_SET_DENSITY_CONTAINER, VT_MASK_SIZE, 28 + 2 * VT_FRAME, density, 5);
+	// two inputs on the same variable (thousandths of quantity units per meter unit), one shown at a time
+	// (VT_ScanSettings): lb/ft3 and t/m3 with 3 decimals, and for kg the same number as whole kg/m3 (§ 21.18 D1:
+	// kg per litre x 1000 = kg/m3). The stored density and the meter cal (per litre) don't change.
+	const VT_Child densityGen[] = { { VT_ID_SET_DENSITY, 0, 0 } };
+	w.Container(VT_ID_SET_DENSITY_GEN_C, 110, 28, densityGen, 1);
+	const VT_Child densityKg[] = { { VT_ID_SET_DENSITY_KGM3, 0, 0 } };
+	w.Container(VT_ID_SET_DENSITY_KGM3_C, 110, 28, densityKg, 1, true);	// hidden until the scan shows it
 	w.InputNumber(VT_ID_SET_DENSITY, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_DENSITY_VAR, 1, 10000000UL, 0.001f, 3);	// 0.001 - 10,000 (TC_MaxDensity)
+	w.InputNumber(VT_ID_SET_DENSITY_KGM3, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_DENSITY_VAR, 1, 10000000UL, 1.0f, 0);	// 1 - 10,000,000 kg/m3
 	w.NumberVariable(VT_ID_SET_DENSITY_VAR);
 	w.OutputString(VT_ID_SET_DENSITY_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");		// "lb/unit": quantity units per meter unit
 	const VT_Child minValue[] = {
@@ -959,7 +1006,9 @@ FLASHMEM void VT_BuildPool()
 	// button look (§ 21.17): teal face, black edge on the bottom and right only, white text
 	w.FontAttributes(VT_ID_FONT_BUTTON, VT_FONT_12X16, VT_WHITE);
 	w.FontAttributes(VT_ID_FONT_KEY, VT_FONT_12X16, VT_WHITE);
-	w.FontAttributes(VT_ID_FONT_KEY_BLACK, VT_FONT_12X16);
+	w.FontAttributes(VT_ID_FONT_KEY_BLACK, VT_FONT_12X16);	// keys only (K3)
+	w.FontAttributes(VT_ID_FONT_BUTTON_LARGE, VT_FONT_16X24, VT_WHITE);
+	w.Rectangle(VT_ID_BFRAME_PM, 44, 32, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON, VT_SUPPRESS_TOP_LEFT);
 	w.LineAttributes(VT_ID_LINE_EDGE, VT_BLACK, VT_EDGE);
 	w.FillAttributes(VT_ID_FILL_BUTTON, VT_TEAL);
 	w.Rectangle(VT_ID_BFRAME_NAME, 118, 36, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON, VT_SUPPRESS_TOP_LEFT);
@@ -1058,43 +1107,57 @@ FLASHMEM void VT_BuildPool()
 	w.NumberVariable(VT_ID_WIDTH_VAR);
 	w.OutputString(VT_ID_WIDTH_UNIT, 16, 16, VT_ID_FONT_SMALL, 1, "m");
 
-	// keys: a fixed label filling each (key code = index + 1); + and - in the large font. The background colour
-	// shows the state (§ 19, VT_ScanKeys). Two lines (a line feed ends a line, ISO 11783-6): the bench VT draws
-	// keys ~65 px wide in the same font, so 8 characters on one line were cut off
-	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "+", "-", "Back", "Rx", "Auto\nRate", "Auto\nSec",
+	// keys: a fixed label filling each (key code = index + 1). Every key is teal with a white label when off or idle
+	// (§ 21.18); a state key's background and label colour show its state (VT_ScanKeys). Two lines (a line feed
+	// ends a line, ISO 11783-6): the bench VT draws keys ~65 px wide in the same font, so 8 characters on one line
+	// were cut off
+	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "Home", "Back", "Rx", "Auto\nRate", "Auto\nSec",
 		"Cal", "Start", "Lock", "Save", "Setup", "PID", "PID 2" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
-		bool large = (k == VT_KEY_PLUS || k == VT_KEY_MINUS);
-		// keys without a state are teal with a white label (§ 21.17 Q1); the state keys stay silver / lime / red / yellow
-		bool stateless = (k == VT_KEY_SETUP || k == VT_KEY_BACK || k == VT_KEY_CAL || k == VT_KEY_CAL_SAVE
-			|| k == VT_KEY_PSETUP || k == VT_KEY_PID || k == VT_KEY_PID2);
-		// 12 x 16 (K1, user 2026-11-29): the VT scales the 80 px key down to ~62 px, so 8 x 12 was too small;
-		// "Master" (6 x 12 = 72) is the longest line
-		uint16_t font = large ? VT_ID_FONT_LARGE : (stateless ? VT_ID_FONT_KEY : VT_ID_FONT_KEY_BLACK);
-		w.Key(VT_ID_KEY_BASE + k, k + 1, VT_ID_KEY_LABEL_BASE + k, stateless ? VT_TEAL : VT_SILVER);
-		w.OutputString(VT_ID_KEY_LABEL_BASE + k, VT_DESIGNATOR_HEIGHT, VT_DESIGNATOR_HEIGHT, font, strlen(KeyText[k]), KeyText[k], VT_CENTRE_MIDDLE);
+		// 12 x 16 (K1): the VT scales the 80 px key down to ~62 px, so 8 x 12 was too small; "Master" (6 x 12 = 72)
+		// is the longest line. Key-only fonts (K2a): AgIsoVirtualTerminal scales a font object once, where first
+		// drawn. A state key has a white and a black label and shows one through its object pointer (K3); fonts are
+		// never changed at run time.
+		const uint16_t label = VT_ID_KEY_LABEL_BASE + k;
+		if (VT_KeyHasState(k))
+		{
+			const uint16_t pointer = VT_ID_KEY_POINTER_BASE + k;
+			const uint16_t black = VT_ID_KEY_LABEL_BLACK_BASE + k;
+			w.Key(VT_ID_KEY_BASE + k, k + 1, pointer, VT_TEAL);
+			w.ObjectPointer(pointer, label);	// white on teal to start; the scan switches it
+			w.OutputString(black, VT_DESIGNATOR_HEIGHT, VT_DESIGNATOR_HEIGHT, VT_ID_FONT_KEY_BLACK, strlen(KeyText[k]), KeyText[k], VT_CENTRE_MIDDLE);
+		}
+		else
+		{
+			w.Key(VT_ID_KEY_BASE + k, k + 1, label, VT_TEAL);
+		}
+		w.OutputString(label, VT_DESIGNATOR_HEIGHT, VT_DESIGNATOR_HEIGHT, VT_ID_FONT_KEY, strlen(KeyText[k]), KeyText[k], VT_CENTRE_MIDDLE);
 	}
+	// Home is the top key on every page but the run page (§ 21.18 H2). The product and Setup pages have no Back:
+	// it went to the run page too (K3, option a)
 	const uint16_t RunKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_RX_ALL, VT_ID_KEY_BASE + VT_KEY_AUTO_RATE,
 		VT_ID_KEY_BASE + VT_KEY_AUTO_SEC, VT_ID_KEY_BASE + VT_KEY_SETUP };
-	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_RX, VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_PLUS, VT_ID_KEY_BASE + VT_KEY_MINUS,
-		VT_ID_KEY_BASE + VT_KEY_PSETUP, VT_ID_KEY_BASE + VT_KEY_BACK };
-	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_BACK };
-	const uint16_t BackKeys[] = { VT_ID_KEY_BASE + VT_KEY_BACK };
-	const uint16_t SetKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_PID, VT_ID_KEY_BASE + VT_KEY_PID2, VT_ID_KEY_BASE + VT_KEY_BACK };	// Cal on top (§ 21.16)
-	const uint16_t CalKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL_LOCK, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_BACK };
-	const uint16_t CalOKeys[] = { VT_ID_KEY_BASE + VT_KEY_CAL_RUN, VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_RX, VT_ID_KEY_BASE + VT_KEY_AUTO,
+		VT_ID_KEY_BASE + VT_KEY_PSETUP };	// + / - are buttons beside PWM output (§ 21.18 P1)
+	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL };
+	const uint16_t BackKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t SetKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_PID,
+		VT_ID_KEY_BASE + VT_KEY_PID2, VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t CalKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_LOCK, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE,
+		VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t CalOKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_RUN, VT_ID_KEY_BASE + VT_KEY_BACK };
 	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 5);
-	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 6);
+	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 4);
 	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 2);
-	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 4);
-	w.SoftKeyMask(VT_ID_SKM_PID, BackKeys, 1);
-	w.SoftKeyMask(VT_ID_SKM_CAL, CalKeys, 3);
-	w.SoftKeyMask(VT_ID_SKM_CALO, CalOKeys, 2);
+	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 5);
+	w.SoftKeyMask(VT_ID_SKM_PID, BackKeys, 2);
+	w.SoftKeyMask(VT_ID_SKM_CAL, CalKeys, 4);
+	w.SoftKeyMask(VT_ID_SKM_CALO, CalOKeys, 3);
 
 	// product page (the selected product): label at x 5, value at x 200, a line every 38 from y 60
 	const char* PLabel[VT_P_LINES] = { "Target", "Actual", "State", "Rx", "Base rate", "Control", "PWM output" };
-	VT_Child page[2 + 2 * VT_P_LINES + 7 + 6];	// + 6 field frames (§ 21.17)
+	VT_Child page[2 + 2 * VT_P_LINES + 7 + 6 + 2];	// + 6 field frames (§ 21.17), + / - buttons (§ 21.18)
 	n = 0;
 	page[n++] = { VT_ID_P_TITLE, 0, 10 };
 	for (uint8_t k = 0; k < VT_P_LINES; k++) page[n++] = { static_cast<uint16_t>(VT_ID_P_LABEL_BASE + k), 5, static_cast<int16_t>(60 + 38 * k) };
@@ -1117,6 +1180,8 @@ FLASHMEM void VT_BuildPool()
 	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 288 - VT_FRAME };
 	page[n++] = { VT_ID_P_PWM, 200, 288 };
 	page[n++] = { VT_ID_P_PWM_UNIT, 320, 288 };
+	page[n++] = { VT_ID_P_MINUS, 360, 282 };	// beside PWM output (§ 21.18 P2)
+	page[n++] = { VT_ID_P_PLUS, 414, 282 };
 	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PRODUCT, VT_ID_SKM_PRODUCT, page, n);
 	w.OutputString(VT_ID_P_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
@@ -1137,6 +1202,12 @@ FLASHMEM void VT_BuildPool()
 	w.OutputNumber(VT_ID_P_PWM, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_PWM_VAR, -100, 1.0f, 0);
 	w.NumberVariable(VT_ID_P_PWM_VAR);
 	w.OutputString(VT_ID_P_PWM_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
+	// + / - (§ 21.18 P2): teal buttons with the edge, the sign centred on the face (42 x 30 above the 2 px edge);
+	// pressed / still held / released as the old soft keys, so hold-to-repeat works as before
+	w.Button(VT_ID_P_MINUS, 44, 32, VT_KEYCODE_P_MINUS, VT_ID_P_MINUS_LABEL, 0, 0, VT_ID_BFRAME_PM, VT_TEAL);
+	w.OutputString(VT_ID_P_MINUS_LABEL, 42, 30, VT_ID_FONT_BUTTON_LARGE, 1, "-", VT_CENTRE_MIDDLE);
+	w.Button(VT_ID_P_PLUS, 44, 32, VT_KEYCODE_P_PLUS, VT_ID_P_PLUS_LABEL, 0, 0, VT_ID_BFRAME_PM, VT_TEAL);
+	w.OutputString(VT_ID_P_PLUS_LABEL, 42, 30, VT_ID_FONT_BUTTON_LARGE, 1, "+", VT_CENTRE_MIDDLE);
 
 	// setup page: label at x 5, value at x 220, a line every 40 from y 70; hint under them
 	const char* SLabel[VT_S_LINES] = { "Firmware", "Module", "Description" };
@@ -1347,6 +1418,8 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_C_MEASURED_UNIT, VT_ID_C_MEASURED_UNIT, 5);
 	VT_SetSlot(VT_SLOT_KEY_CAL_RUN, VT_ID_KEY_LABEL_BASE + VT_KEY_CAL_RUN, 5);
 	VT_Str[VT_SLOT_KEY_CAL_RUN].Centred = true;
+	VT_SetSlot(VT_SLOT_KEY_CAL_RUN_BLACK, VT_ID_KEY_LABEL_BLACK_BASE + VT_KEY_CAL_RUN, 5);	// K3: both labels say Start / Stop
+	VT_Str[VT_SLOT_KEY_CAL_RUN_BLACK].Centred = true;
 	for (uint8_t r = 0; r < VT_ROWS; r++) VT_SetSlot(VT_SLOT_O_STEP_BASE + r, VT_ID_O_ROW_BASE + 20 * r + VT_O_STEP, 8);
 	// product names (§ 21 V5): the run page and overview rows have room for 9 characters, the rest for all 12
 	for (uint8_t r = 0; r < VT_ROWS; r++)
@@ -1404,7 +1477,11 @@ void VT_ForgetSent()
 	VT_SentPActual = VT_UNSENT;
 	VT_SentPOpRate = VT_UNSENT;
 	VT_SentPPWM = VT_UNSENT;
-	for (uint8_t k = 0; k < VT_KEY_COUNT; k++) VT_SentKeyColour[k] = VT_UNSENT;
+	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
+	{
+		VT_SentKeyColour[k] = VT_UNSENT;
+		VT_SentKeyLabel[k] = VT_UNSENT;
+	}
 	VT_SentCSpeed = VT_UNSENT;
 	VT_SentCTarget = VT_UNSENT;
 	VT_SentCActual = VT_UNSENT;
@@ -1610,7 +1687,8 @@ const char* VT_VariableRateText(uint8_t r)
 	return Result;
 }
 
-// key background colour, sent when it changes (Change Background Colour, ISO 11783-6)
+// a state key's background colour (Change Background Colour, ISO 11783-6) and its label's colour (its own font,
+// § 21.18 C2): black on green / yellow, white on teal / red. Each sent when it changes.
 void VT_SendKeyColour(uint8_t key, uint8_t colour, uint8_t& budget)
 {
 	if (colour != VT_SentKeyColour[key] && budget > 0)
@@ -1618,15 +1696,18 @@ void VT_SendKeyColour(uint8_t key, uint8_t colour, uint8_t& budget)
 		budget--;
 		if (ISOBUSvt->send_change_background_colour(VT_ID_KEY_BASE + key, colour)) VT_SentKeyColour[key] = colour;
 	}
+	// K3: point the key at its black or white label (Change Numeric Value on the object pointer)
+	uint16_t label = (colour == VT_GREEN || colour == VT_YELLOW) ? VT_ID_KEY_LABEL_BLACK_BASE + key : VT_ID_KEY_LABEL_BASE + key;
+	VT_SendNumber(VT_ID_KEY_POINTER_BASE + key, label, VT_SentKeyLabel[key], budget);
 }
 
-// the keys show their state as RC's main screen buttons (§ 19): lime on, silver off (Master red), yellow mixed,
-// Rx red when on without a map rate
+// the keys show their state (§ 19, § 21.18): green active, teal off / idle, yellow mixed, Rx red when on without
+// a map rate
 void VT_ScanKeys(uint8_t& budget)
 {
-	VT_SendKeyColour(VT_KEY_MASTER, MasterOn ? VT_LIME : VT_RED, budget);
+	VT_SendKeyColour(VT_KEY_MASTER, MasterOn ? VT_GREEN : VT_TEAL, budget);
 
-	uint8_t rxAll = VT_SILVER;
+	uint8_t rxAll = VT_TEAL;
 #if TC_RX_DDIS
 	uint8_t on = 0;
 	bool noMap = false;
@@ -1637,27 +1718,27 @@ void VT_ScanKeys(uint8_t& budget)
 		if (rx == VT_RX_NO_MAP) noMap = true;
 	}
 	if (noMap) rxAll = VT_RED;
-	else if (on > 0) rxAll = (on == VT_ProductCount()) ? VT_LIME : VT_YELLOW;
+	else if (on > 0) rxAll = (on == VT_ProductCount()) ? VT_GREEN : VT_YELLOW;
 #endif
 	VT_SendKeyColour(VT_KEY_RX_ALL, rxAll, budget);
 
 	uint8_t rateAuto = TC_RateAutoState();		// fans don't count (always auto)
-	VT_SendKeyColour(VT_KEY_AUTO_RATE, (rateAuto == 0) ? VT_LIME : ((rateAuto == 1) ? VT_SILVER : VT_YELLOW), budget);
-	VT_SendKeyColour(VT_KEY_AUTO_SEC, TC_AutoSections ? VT_LIME : VT_SILVER, budget);
+	VT_SendKeyColour(VT_KEY_AUTO_RATE, (rateAuto == 0) ? VT_GREEN : ((rateAuto == 1) ? VT_TEAL : VT_YELLOW), budget);
+	VT_SendKeyColour(VT_KEY_AUTO_SEC, TC_AutoSections ? VT_GREEN : VT_TEAL, budget);
 
 	// product page: the selected product
 	uint8_t r = VT_Selected;
-	uint8_t rx = VT_SILVER;
+	uint8_t rx = VT_TEAL;
 #if TC_RX_DDIS
 	uint8_t state = VT_RxState(r);
-	rx = (state == VT_RX_MAP) ? VT_LIME : ((state == VT_RX_NO_MAP) ? VT_RED : VT_SILVER);
+	rx = (state == VT_RX_MAP) ? VT_GREEN : ((state == VT_RX_NO_MAP) ? VT_RED : VT_TEAL);
 #endif
 	VT_SendKeyColour(VT_KEY_RX, rx, budget);
-	VT_SendKeyColour(VT_KEY_AUTO, AutoOn[r] ? VT_LIME : VT_SILVER, budget);
+	VT_SendKeyColour(VT_KEY_AUTO, AutoOn[r] ? VT_GREEN : VT_TEAL, budget);
 
-	// calibration page: Start / Stop lime while running
-	VT_SendKeyColour(VT_KEY_CAL_RUN, TC_CalRunning ? VT_LIME : VT_SILVER, budget);
-	VT_SendKeyColour(VT_KEY_CAL_LOCK, (TC_CalBin >= 0 && TCset.CalLocked[TC_CalBin]) ? VT_LIME : VT_SILVER, budget);
+	// calibration pages: Start / Stop green while running, Lock green when locked
+	VT_SendKeyColour(VT_KEY_CAL_RUN, TC_CalRunning ? VT_GREEN : VT_TEAL, budget);
+	VT_SendKeyColour(VT_KEY_CAL_LOCK, (TC_CalBin >= 0 && TCset.CalLocked[TC_CalBin]) ? VT_GREEN : VT_TEAL, budget);
 }
 
 void VT_Message(const char* text)
@@ -1685,7 +1766,7 @@ void VT_ScanRun(uint8_t& budget)
 		}
 	}
 
-	// sections: red = switched off on the VT, lime = output driven, grey = switched on, not driven (Q3 of § 17)
+	// sections: red = switched off on the VT, green = output driven, grey = switched on, not driven (Q3 of § 17)
 	uint16_t driven = NewLo | (static_cast<uint16_t>(NewHi) << 8);
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
@@ -1693,7 +1774,7 @@ void VT_ScanRun(uint8_t& budget)
 		VT_SendShown(VT_ID_SECTION_CONTAINER_BASE + s, shown, VT_SentSectionShown[s], budget);
 		if (shown)
 		{
-			uint8_t colour = !TC_SectionSwitchOn(s) ? VT_RED : (bitRead(driven, s) ? VT_LIME : VT_GREY);
+			uint8_t colour = !TC_SectionSwitchOn(s) ? VT_RED : (bitRead(driven, s) ? VT_GREEN : VT_GREY);
 			VT_SendColour(VT_ID_SECTION_FILL_BASE + s, colour, VT_SentSectionColour[s], budget);
 		}
 	}
@@ -1777,7 +1858,7 @@ void VT_ScanCalOverview(uint8_t& budget)
 		if (shown)
 		{
 			VT_SendShown(base + VT_O_CAL_CONTAINER, TC_CalCanSelect(r), VT_SentOCalShown[r], budget);
-			VT_SendColour(base + VT_O_CAL_FILL, TC_CalSelected[r] ? VT_LIME : VT_SILVER, VT_SentOCalColour[r], budget);
+			VT_SendColour(base + VT_O_CAL_FILL, TC_CalSelected[r] ? VT_GREEN : VT_SILVER, VT_SentOCalColour[r], budget);
 			VT_SendNumber(base + VT_O_ACTUAL_VAR, VT_Hundredths(TC_CalActualPerMin(r)), VT_SentOActual[r], budget);
 			VT_SendNumber(base + VT_O_PULSES_VAR, TC_CalPulseCount(r), VT_SentOPulses[r], budget);
 			VT_SendNumber(base + VT_O_EXPECTED_VAR, VT_Hundredths(TC_CalExpected(r)), VT_SentOExpected[r], budget);
@@ -1837,7 +1918,12 @@ void VT_ScanSettings(uint8_t& budget)
 	bool density = mass && (TCset.DensityOn[r] == 1);
 	VT_SendEnabled(VT_ID_SET_DENSITYON, mass, VT_SentSet[VT_SET_SENT_DENSITYON_ENABLED], budget);
 	VT_SendFontColour(VT_ID_FONT_DENSITY, mass ? VT_BLACK : VT_GREY, VT_SentSet[VT_SET_SENT_DENSITY_COLOUR], budget);
+	// kg: the kg/m3 input, otherwise the general one (§ 21.18 D1); both enabled with density
+	bool kg = (TCset.QuantityUnit[r] == TC_QTY_KG);
+	VT_SendShown(VT_ID_SET_DENSITY_GEN_C, !kg, VT_SentSet[VT_SET_SENT_DENSITY_GEN_SHOWN], budget);
+	VT_SendShown(VT_ID_SET_DENSITY_KGM3_C, kg, VT_SentSet[VT_SET_SENT_DENSITY_KG_SHOWN], budget);
 	VT_SendEnabled(VT_ID_SET_DENSITY, density, VT_SentSet[VT_SET_SENT_DENSITY_ENABLED], budget);
+	VT_SendEnabled(VT_ID_SET_DENSITY_KGM3, density, VT_SentSet[VT_SET_SENT_DENSITY_KG_ENABLED], budget);
 	VT_SendFontColour(VT_ID_FONT_DENSITY_VALUE, density ? VT_BLACK : VT_GREY, VT_SentSet[VT_SET_SENT_DENSITY_VALUE_COLOUR], budget);
 	VT_SendNumber(VT_ID_SET_DENSITY_VAR, static_cast<uint32_t>(TCset.Density[r] * 1000.0f + 0.5f), VT_SentSet[VT_SET_SENT_DENSITY], budget);
 	VT_SendNumber(VT_ID_SET_MINMODE_VAR, TCset.MinMode[r], VT_SentSet[VT_SET_SENT_MINMODE], budget);
@@ -1917,7 +2003,7 @@ void VT_Scan()
 	// is named as farmers use it (RC: lb/min / density = ft3/min). No unit shown for the others (§ 21.12).
 	const char* DensityUnit = " ";
 	if (TCset.QuantityUnit[r] == TC_QTY_LB) DensityUnit = "lb/ft3";
-	else if (TCset.QuantityUnit[r] == TC_QTY_KG) DensityUnit = "kg/L";
+	else if (TCset.QuantityUnit[r] == TC_QTY_KG) DensityUnit = "kg/m3";	// § 21.18 D1 (stored per litre)
 	else if (TCset.QuantityUnit[r] == TC_QTY_TONNE) DensityUnit = "t/m3";
 	VT_Want(VT_SLOT_SET_DENSITY_UNIT, DensityUnit);
 	VT_Want(VT_SLOT_SET_STATUS, (TCset.UnitsPerISO[r] > 0.0f) ? " " : "Set the density value: rate not applied");
@@ -1958,6 +2044,7 @@ void VT_Scan()
 		VT_Want(VT_SLOT_C_MEASURED_UNIT, VT_AmountUnit(c));
 	}
 	VT_Want(VT_SLOT_KEY_CAL_RUN, TC_CalRunning ? "Stop" : "Start");
+	VT_Want(VT_SLOT_KEY_CAL_RUN_BLACK, TC_CalRunning ? "Stop" : "Start");
 	for (uint8_t i = 0; i < VT_ProductCount(); i++) VT_Want(VT_SLOT_O_STEP_BASE + i, TC_CalCanSelect(i) ? VT_CalStepShort(i) : "Fan");
 	if (TC_CalEvent == TC_CAL_EVENT_LOCKED)
 	{
@@ -2059,12 +2146,27 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	{
 		uint8_t key = static_cast<uint8_t>(event.objectID - VT_ID_KEY_BASE);
 		uint8_t r = VT_Selected;
-		if (key == VT_KEY_PLUS) VT_PlusMinus(1, event.keyEvent);
-		else if (key == VT_KEY_MINUS) VT_PlusMinus(-1, event.keyEvent);
-		else if (event.keyEvent == Code::ButtonPressedOrLatched)
+		if (event.keyEvent == Code::ButtonPressedOrLatched)
 		{
 			switch (key)
 			{
+			case VT_KEY_HOME:
+				// back to the run page (§ 21.18 H3); refused during a calibration run (Q4)
+				VT_StopHold();
+				if (VT_ActiveMask == VT_ID_MASK_CAL || VT_ActiveMask == VT_ID_MASK_CALO)
+				{
+					if (TC_CalRunning) VT_Message("Stop calibration first");
+					else
+					{
+						TC_CalClose();
+						VT_ShowMask(VT_ID_MASK);
+					}
+				}
+				else
+				{
+					VT_ShowMask(VT_ID_MASK);
+				}
+				break;
 			case VT_KEY_MASTER:
 				if (!TC_SetMaster(!MasterOn)) VT_Message("Calibrating");
 				else if (MasterOn && !TC_ProcessDataReady()) VT_Message("Master on: no TC");
@@ -2187,11 +2289,14 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	}
 }
 
-// run page buttons: a product name selects that product and opens its page; a section switches it on / off
+// run page buttons: a product name selects that product and opens its page; a section switches it on / off.
+// Product page: + / - beside PWM output (§ 21.18 P3), every event (pressed, still held, released) for hold-to-repeat.
 void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 {
 	using Code = isobus::VirtualTerminalClient::KeyActivationCode;
-	if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_ROW_BUTTON_BASE && event.objectID < VT_ID_ROW_BUTTON_BASE + VT_ROWS)
+	if (event.objectID == VT_ID_P_PLUS) VT_PlusMinus(1, event.keyEvent);
+	else if (event.objectID == VT_ID_P_MINUS) VT_PlusMinus(-1, event.keyEvent);
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_ROW_BUTTON_BASE && event.objectID < VT_ID_ROW_BUTTON_BASE + VT_ROWS)
 	{
 		uint8_t r = static_cast<uint8_t>(event.objectID - VT_ID_ROW_BUTTON_BASE);
 		if (r < VT_ProductCount())
@@ -2279,7 +2384,7 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 	else if (id == VT_ID_SET_QTY || id == VT_ID_SET_QTY_VAR) error = TC_SetQuantityUnit(r, static_cast<uint8_t>(value));
 	else if (id == VT_ID_SET_METERCAL || id == VT_ID_SET_METERCAL_VAR) error = TC_SetMeterCalVT(r, value * 0.001f);
 	else if (id == VT_ID_SET_DENSITYON || id == VT_ID_SET_DENSITYON_VAR) error = TC_SetDensityOn(r, value != 0);
-	else if (id == VT_ID_SET_DENSITY || id == VT_ID_SET_DENSITY_VAR) error = TC_SetDensity(r, value * 0.001f);
+	else if (id == VT_ID_SET_DENSITY || id == VT_ID_SET_DENSITY_KGM3 || id == VT_ID_SET_DENSITY_VAR) error = TC_SetDensity(r, value * 0.001f);	// kg/m3 = thousandths of kg/L
 	else if (id == VT_ID_SET_MINMODE || id == VT_ID_SET_MINMODE_VAR) TC_SetMinMode(r, static_cast<uint8_t>(value));
 	else if (id == VT_ID_SET_MINVALUE || id == VT_ID_SET_MINVALUE_VAR)
 	{
