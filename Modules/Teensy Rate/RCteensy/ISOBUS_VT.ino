@@ -94,6 +94,7 @@ const uint16_t VT_ID_FONT_KEY = 106;		// 12 x 16 white: labels of the stateless 
 // key fonts are used by keys only (K2a): AgIsoVirtualTerminal seems to scale a font object once, where first drawn,
 // so a font shared with a mask (drawn 1:1) showed unscaled on the ~62 px keys
 const uint16_t VT_ID_FONT_BUTTON_LARGE = 108;	// 16 x 24 white: + / - on the product page (§ 21.18)
+const uint16_t VT_ID_FONT_PWM = 109;		// 12 x 16, the product page's Manual PWM line: grey in auto (user 2026-11-30)
 const uint16_t VT_ID_FONT_KEY_BLACK = 107;		// 12 x 16 black, keys only: state key labels on green / yellow (K3)
 // K3 (§ 21.18): a state key shows its label through an object pointer, switched between a white label (1300 + k)
 // and a black one (1500 + k). Change Font Attributes is not used on keys: AgIsoVirtualTerminal applied its size
@@ -128,7 +129,12 @@ const uint16_t VT_ID_FFRAME_256 = 130;		// 256 x 20
 const uint16_t VT_ID_FFRAME_276 = 131;		// 276 x 20
 const uint16_t VT_ID_BFRAME_PM = 132;		// product page + / - buttons 44 x 32: teal face, edge (§ 21.18)
 const uint16_t VT_ID_BFRAME_WIDE = 133;		// product page Tank / Area buttons 170 x 34: teal face, edge (§ 23)
-const uint16_t VT_ID_BFRAME_BAR = 134;		// tank bar frame 362 x 24, 1 px, no fill
+const uint16_t VT_ID_BFRAME_BAR = 134;		// tank bar frame 44 x 220 (vertical, user 2026-11-30), 1 px, no fill
+const uint16_t VT_ID_FILL_BAR_EMPTY = 136;	// tank bar's empty part: silver, as the mask
+// the Manual PWM line's own look, so auto can grey it (user 2026-11-30: look disabled)
+const uint16_t VT_ID_FILL_BUTTON_PM = 137;	// - / + face: teal, grey in auto
+const uint16_t VT_ID_FFRAME_PWM = 138;		// the PWM value's frame 114 x 24
+const uint16_t VT_ID_LINE_PWM = 139;		// its line: black, grey in auto
 const uint16_t VT_ID_FILL_BAR = 135;		// tank bar fill: green, red below 10 %
 const uint16_t VT_ID_MASK = 1000;			// run screen
 const uint16_t VT_ID_MASK_PRODUCT = 1001;
@@ -212,15 +218,15 @@ const uint16_t VT_ID_P_AREA_LABEL = 2547;	// "Area left" / "Area applied"
 const uint16_t VT_ID_P_AREA = 2548;			// hundredths of ha
 const uint16_t VT_ID_P_AREA_VAR = 2549;
 const uint16_t VT_ID_P_AREA_UNIT = 2550;
-const uint16_t VT_ID_P_BAR = 2552;			// fill rectangle, its width follows the level
-const uint16_t VT_ID_P_BAR_PCT = 2554;		// level, %
-const uint16_t VT_ID_P_BAR_PCT_VAR = 2555;
-const uint16_t VT_ID_P_BAR_PCT_UNIT = 2556;
-const uint16_t VT_ID_P_PWM_CONTAINER = 2557;	// PWM label, value, % and - / +: manual only (V2)
+const uint16_t VT_ID_P_BAR = 2552;			// fill rectangle, the whole inside of the frame: green, red below 10 %
+const uint16_t VT_ID_P_BAR_EMPTY = 2553;	// silver cover from the top, its height = the empty part: the level rises
+											// from the bottom (Change Size keeps the top-left corner)
+const uint16_t VT_ID_P_BAR_PCT = 2554;		// level as one text, "62%", centred over the bar (2555-2556 no longer used)
+const uint16_t VT_ID_P_PWM_CONTAINER = 2557;	// Manual PWM label, value, % and - / +: always shown, greyed and - / + disabled in auto
 const uint8_t VT_KEYCODE_P_TANK = 82;
 const uint8_t VT_KEYCODE_P_AREA = 83;
-const uint16_t VT_BAR_WIDTH = 358;			// inside the 362 x 24 frame, 2 px from each side
-const uint16_t VT_BAR_HEIGHT = 20;
+const uint16_t VT_BAR_WIDTH = 40;			// inside the 44 x 220 frame, 2 px from each side (vertical bar)
+const uint16_t VT_BAR_HEIGHT = 216;
 
 // tank page (§ 23 V5) and the Yes / No page (Q7: user asked for a page, not a double press)
 const uint16_t VT_ID_MASK_TANK = 1009;
@@ -464,10 +470,14 @@ uint32_t VT_SentPTarget;
 uint32_t VT_SentPActual;
 uint32_t VT_SentPOpRate;
 uint32_t VT_SentPPWM;
-uint32_t VT_SentPPwmShown;		// § 23: the PWM line, manual only
+uint32_t VT_SentPPwmColour;		// the Manual PWM line's font colour: black manual, grey auto (user 2026-11-30)
+uint32_t VT_SentPMinusEnabled;	// - / + enabled in manual only
+uint32_t VT_SentPPlusEnabled;
+uint32_t VT_SentPPmFace;		// - / + face colour
+uint32_t VT_SentPPmText;		// - / + text colour
+uint32_t VT_SentPPwmFrame;		// the value's frame colour
 uint32_t VT_SentPTank;
 uint32_t VT_SentPArea;
-uint32_t VT_SentPBarPct;
 uint32_t VT_SentPBarWidth;
 uint32_t VT_SentPBarColour;
 uint32_t VT_SentTLeft;			// tank page
@@ -616,6 +626,7 @@ enum VT_Slot : uint8_t
 	VT_SLOT_W_HEAD_BASE,		// + 0-1: Sections page "Width, cm" / "Width, in"
 	VT_SLOT_W_TOTAL_UNIT = VT_SLOT_W_HEAD_BASE + 2,
 	VT_SLOT_S_UNITS_INUSE,
+	VT_SLOT_P_BAR_PCT,			// product page tank level "62%", centred over the bar
 	VT_SLOT_COUNT
 };
 
@@ -1211,7 +1222,10 @@ FLASHMEM void VT_BuildPool()
 	w.FontAttributes(VT_ID_FONT_KEY, VT_FONT_12X16, VT_WHITE);
 	w.FontAttributes(VT_ID_FONT_KEY_BLACK, VT_FONT_12X16);	// keys only (K3)
 	w.FontAttributes(VT_ID_FONT_BUTTON_LARGE, VT_FONT_16X24, VT_WHITE);
-	w.Rectangle(VT_ID_BFRAME_PM, 44, 32, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON, VT_SUPPRESS_TOP_LEFT);
+	w.FillAttributes(VT_ID_FILL_BUTTON_PM, VT_TEAL);	// own fill: greyed in auto
+	w.Rectangle(VT_ID_BFRAME_PM, 40, 32, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON_PM, VT_SUPPRESS_TOP_LEFT);	// 40 wide: beside the tank bar
+	w.LineAttributes(VT_ID_LINE_PWM, VT_BLACK, 1);
+	w.Rectangle(VT_ID_FFRAME_PWM, 60 + 2 * VT_FRAME, 20 + 2 * VT_FRAME, VT_ID_LINE_PWM, isobus::NULL_OBJECT_ID);	// value 60 wide ("-100")
 	w.Rectangle(VT_ID_BFRAME_WIDE, 170, 34, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON, VT_SUPPRESS_TOP_LEFT);	// Tank / Area (§ 23)
 	w.Rectangle(VT_ID_BFRAME_BAR, VT_BAR_WIDTH + 4, VT_BAR_HEIGHT + 4, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
 	w.FillAttributes(VT_ID_FILL_BAR, VT_GREEN);
@@ -1228,6 +1242,7 @@ FLASHMEM void VT_BuildPool()
 	w.Rectangle(VT_ID_FFRAME_276, 276 + 2 * VT_FRAME, 20 + 2 * VT_FRAME, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
 	w.FontAttributes(VT_ID_FONT_DENSITY, VT_FONT_12X16);
 	w.FontAttributes(VT_ID_FONT_DENSITY_VALUE, VT_FONT_12X16);
+	w.FontAttributes(VT_ID_FONT_PWM, VT_FONT_12X16);
 	w.LineAttributes(VT_ID_LINE_BLACK, VT_BLACK, 1);
 
 	// the message bar (§ 21.15): a light orange box with a 1 px black frame, the text inside, at the bottom of every mask
@@ -1373,36 +1388,43 @@ FLASHMEM void VT_BuildPool()
 	// product page (the selected product), § 23 V1: Actual, Target, the Tank and Area buttons (RC's main screen), the
 	// tank bar, the PWM line (manual only). The status (old State + Rx lines) is in the message bar (V4); the base
 	// rate input is on the product settings page (V6).
-	const char* PLabel[VT_P_LINES] = { "Actual", "Target", "PWM output" };
+	const char* PLabel[VT_P_LINES] = { "Actual", "Target", "PWM output" };	// shows the live PWM in auto too (user 2026-11-30)
 	VT_Child page[24];
 	n = 0;
 	page[n++] = { VT_ID_P_TITLE, 0, 10 };
+	// five lines evenly spaced beside the tank bar (user 2026-11-30): values at y 60, 107, 154, 201, 248 (47 apart), so
+	// the last line's - / + end at y 274 with the bar. Buttons sit 7 above their value line, the PWM line's container 8.
 	page[n++] = { VT_ID_P_LABEL_BASE + 0, 5, 60 };
-	page[n++] = { VT_ID_P_LABEL_BASE + 1, 5, 98 };
+	page[n++] = { VT_ID_P_LABEL_BASE + 1, 5, 107 };
 	// read-only values: a 1 px frame just before each (§ 21.17)
 	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 60 - VT_FRAME };
 	page[n++] = { VT_ID_P_ACTUAL, 200, 60 };
 	page[n++] = { VT_ID_P_ACTUAL_UNIT, 320, 60 };
-	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 98 - VT_FRAME };
-	page[n++] = { VT_ID_P_TARGET, 200, 98 };
-	page[n++] = { VT_ID_P_TARGET_UNIT, 320, 98 };
-	page[n++] = { VT_ID_P_TANK_BTN, 5, 134 };
-	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 141 - VT_FRAME };
-	page[n++] = { VT_ID_P_TANK, 200, 141 };
-	page[n++] = { VT_ID_P_TANK_UNIT, 320, 141 };
-	page[n++] = { VT_ID_P_AREA_BTN, 5, 178 };
-	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 185 - VT_FRAME };
-	page[n++] = { VT_ID_P_AREA, 200, 185 };
-	page[n++] = { VT_ID_P_AREA_UNIT, 320, 185 };
-	page[n++] = { VT_ID_BFRAME_BAR, 5, 226 };
-	page[n++] = { VT_ID_P_BAR, 7, 228 };
-	page[n++] = { VT_ID_P_BAR_PCT, 372, 228 };
-	page[n++] = { VT_ID_P_BAR_PCT_UNIT, 416, 228 };
-	page[n++] = { VT_ID_P_PWM_CONTAINER, 0, 280 };
+	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 107 - VT_FRAME };
+	page[n++] = { VT_ID_P_TARGET, 200, 107 };
+	page[n++] = { VT_ID_P_TARGET_UNIT, 320, 107 };
+	page[n++] = { VT_ID_P_TANK_BTN, 5, 147 };
+	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 154 - VT_FRAME };
+	page[n++] = { VT_ID_P_TANK, 200, 154 };
+	page[n++] = { VT_ID_P_TANK_UNIT, 320, 154 };
+	page[n++] = { VT_ID_P_AREA_BTN, 5, 194 };
+	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 201 - VT_FRAME };
+	page[n++] = { VT_ID_P_AREA, 200, 201 };
+	page[n++] = { VT_ID_P_AREA_UNIT, 320, 201 };
+	// tank bar, vertical down the right edge beside the value lines (user 2026-11-30): frame y 54-274, the % centred above it
+	page[n++] = { VT_ID_BFRAME_BAR, 436, 54 };		// to the mask's right edge (480): room for - / + beside it
+	page[n++] = { VT_ID_P_BAR, 438, 56 };
+	page[n++] = { VT_ID_P_BAR_EMPTY, 438, 56 };		// after the fill: drawn over it
+	page[n++] = { VT_ID_P_BAR_PCT, 432, 32 };		// "62%" as one centred text, 48 wide over the 44 wide bar
+	page[n++] = { VT_ID_P_PWM_CONTAINER, 0, 240 };	// value line y 248
 	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PRODUCT, VT_ID_SKM_PRODUCT, page, n);
 	w.OutputString(VT_ID_P_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
-	for (uint8_t k = 0; k < VT_P_LINES; k++) w.OutputString(VT_ID_P_LABEL_BASE + k, 180, 20, VT_ID_FONT_NORMAL, strlen(PLabel[k]), PLabel[k]);
+	for (uint8_t k = 0; k < VT_P_LINES; k++)
+	{
+		uint16_t font = (k == 2) ? VT_ID_FONT_PWM : VT_ID_FONT_NORMAL;	// Manual PWM: greyed in auto
+		w.OutputString(VT_ID_P_LABEL_BASE + k, 180, 20, font, strlen(PLabel[k]), PLabel[k]);
+	}
 	w.OutputNumber(VT_ID_P_TARGET, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_TARGET_VAR, 0, 0.1f, 1);	// values framed, transparent (§ 21.17)
 	w.NumberVariable(VT_ID_P_TARGET_VAR);
 	w.OutputString(VT_ID_P_TARGET_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
@@ -1422,30 +1444,30 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_P_AREA_UNIT, 40, 20, VT_ID_FONT_NORMAL, 2, "ha");
 	// tank bar: a frame, and inside it a fill whose width follows the level (Change Size); no outline (all sides suppressed)
 	w.Rectangle(VT_ID_P_BAR, VT_BAR_WIDTH, VT_BAR_HEIGHT, VT_ID_LINE_BLACK, VT_ID_FILL_BAR, 0x0F);
-	w.OutputNumber(VT_ID_P_BAR_PCT, 40, 20, VT_ID_FONT_NORMAL, VT_ID_P_BAR_PCT_VAR, 0, 1.0f, 0);
-	w.NumberVariable(VT_ID_P_BAR_PCT_VAR);
-	w.OutputString(VT_ID_P_BAR_PCT_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
+	w.Rectangle(VT_ID_P_BAR_EMPTY, VT_BAR_WIDTH, VT_BAR_HEIGHT, VT_ID_LINE_BLACK, VT_ID_FILL_BAR_EMPTY, 0x0F);	// empty until the scan sizes it
+	w.FillAttributes(VT_ID_FILL_BAR_EMPTY, VT_SILVER);
+	w.OutputString(VT_ID_P_BAR_PCT, 48, 20, VT_ID_FONT_NORMAL, 4, "", VT_CENTRE_MIDDLE);	// "100%" fits
 	// the PWM line in a container, hidden in auto (V2)
 	const VT_Child pwmLine[] = {
 		{ VT_ID_P_LABEL_BASE + 2, 5, 8 },
-		{ VT_ID_FFRAME_110, 200 - VT_FRAME, 8 - VT_FRAME },
-		{ VT_ID_P_PWM, 200, 8 },
-		{ VT_ID_P_PWM_UNIT, 320, 8 },
-		{ VT_ID_P_MINUS, 360, 2 },	// beside PWM output (§ 21.18 P2)
-		{ VT_ID_P_PLUS, 414, 2 } };
-	w.Container(VT_ID_P_PWM_CONTAINER, VT_MASK_SIZE, 36, pwmLine, 6, true);	// hidden until the scan shows it (manual)
+		{ VT_ID_FFRAME_PWM, 250 - VT_FRAME, 8 - VT_FRAME },	// its own frame: greyed in auto
+		{ VT_ID_P_PWM, 250, 8 },	// 60 wide, ends at 310 as the other values
+		{ VT_ID_P_PWM_UNIT, 316, 8 },
+		{ VT_ID_P_MINUS, 334, 2 },	// beside PWM output (§ 21.18 P2), 40 wide; + ends at 420, the bar starts at 436
+		{ VT_ID_P_PLUS, 380, 2 } };
+	w.Container(VT_ID_P_PWM_CONTAINER, VT_MASK_SIZE, 36, pwmLine, 6);	// always shown; greyed in auto by the scan
 	// operator rate in tenths per ha, 0 - 10,000,000 (TC_MaxOperatorRate); on the product settings page now (V6)
 	w.InputNumber(VT_ID_P_OPRATE, 110, 24, VT_ID_FONT_NORMAL, VT_ID_P_OPRATE_VAR, 0, 100000000UL, 0.1f, 1);
 	w.NumberVariable(VT_ID_P_OPRATE_VAR);
-	w.OutputNumber(VT_ID_P_PWM, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_PWM_VAR, -100, 1.0f, 0);
+	w.OutputNumber(VT_ID_P_PWM, 60, 20, VT_ID_FONT_PWM, VT_ID_P_PWM_VAR, -100, 1.0f, 0);
 	w.NumberVariable(VT_ID_P_PWM_VAR);
-	w.OutputString(VT_ID_P_PWM_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
+	w.OutputString(VT_ID_P_PWM_UNIT, 24, 20, VT_ID_FONT_PWM, 1, "%");
 	// + / - (§ 21.18 P2): teal buttons with the edge, the sign centred on the face (42 x 30 above the 2 px edge);
 	// pressed / still held / released as the old soft keys, so hold-to-repeat works as before
-	w.Button(VT_ID_P_MINUS, 44, 32, VT_KEYCODE_P_MINUS, VT_ID_P_MINUS_LABEL, 0, 0, VT_ID_BFRAME_PM, VT_TEAL);
-	w.OutputString(VT_ID_P_MINUS_LABEL, 42, 30, VT_ID_FONT_BUTTON_LARGE, 1, "-", VT_CENTRE_MIDDLE);
-	w.Button(VT_ID_P_PLUS, 44, 32, VT_KEYCODE_P_PLUS, VT_ID_P_PLUS_LABEL, 0, 0, VT_ID_BFRAME_PM, VT_TEAL);
-	w.OutputString(VT_ID_P_PLUS_LABEL, 42, 30, VT_ID_FONT_BUTTON_LARGE, 1, "+", VT_CENTRE_MIDDLE);
+	w.Button(VT_ID_P_MINUS, 40, 32, VT_KEYCODE_P_MINUS, VT_ID_P_MINUS_LABEL, 0, 0, VT_ID_BFRAME_PM, VT_TEAL);
+	w.OutputString(VT_ID_P_MINUS_LABEL, 38, 30, VT_ID_FONT_BUTTON_LARGE, 1, "-", VT_CENTRE_MIDDLE);
+	w.Button(VT_ID_P_PLUS, 40, 32, VT_KEYCODE_P_PLUS, VT_ID_P_PLUS_LABEL, 0, 0, VT_ID_BFRAME_PM, VT_TEAL);
+	w.OutputString(VT_ID_P_PLUS_LABEL, 38, 30, VT_ID_FONT_BUTTON_LARGE, 1, "+", VT_CENTRE_MIDDLE);
 
 	// tank page (§ 23 V5, from the product page's Tank key): In tank (input), Tank size, Applied, Area applied;
 	// label at x 5, value at x 200, a line every 44 from y 56
@@ -1748,6 +1770,8 @@ FLASHMEM void VT_InitSlots()
 	for (uint8_t i = 0; i < 2; i++) VT_SetSlot(VT_SLOT_W_HEAD_BASE + i, VT_ID_W_HEAD_BASE + i, 9);
 	VT_SetSlot(VT_SLOT_W_TOTAL_UNIT, VT_ID_W_TOTAL_UNIT, 2);
 	VT_SetSlot(VT_SLOT_S_UNITS_INUSE, VT_ID_S_UNITS_INUSE, 16);
+	VT_SetSlot(VT_SLOT_P_BAR_PCT, VT_ID_P_BAR_PCT, 4);
+	VT_Str[VT_SLOT_P_BAR_PCT].Centred = true;
 }
 
 // text longer than the slot's string is cut to it (a centred one would otherwise pad wrongly)
@@ -1801,10 +1825,14 @@ void VT_ForgetSent()
 	VT_SentPActual = VT_UNSENT;
 	VT_SentPOpRate = VT_UNSENT;
 	VT_SentPPWM = VT_UNSENT;
-	VT_SentPPwmShown = VT_UNSENT;
+	VT_SentPPwmColour = VT_UNSENT;
+	VT_SentPMinusEnabled = VT_UNSENT;
+	VT_SentPPlusEnabled = VT_UNSENT;
+	VT_SentPPmFace = VT_UNSENT;
+	VT_SentPPmText = VT_UNSENT;
+	VT_SentPPwmFrame = VT_UNSENT;
 	VT_SentPTank = VT_UNSENT;
 	VT_SentPArea = VT_UNSENT;
-	VT_SentPBarPct = VT_UNSENT;
 	VT_SentPBarWidth = VT_UNSENT;
 	VT_SentPBarColour = VT_UNSENT;
 	VT_SentTLeft = VT_UNSENT;
@@ -2233,19 +2261,40 @@ void VT_ScanProduct(uint8_t& budget)
 	float area = TCtk.ShowAreaLeft ? TC_AreaLeftHa(r) : TCtk.AreaHa[r];
 	VT_SendNumber(VT_ID_P_AREA_VAR, VT_Hundredths(VT_AreaOut(area)), VT_SentPArea, budget);	// ha or ac (§ 26)
 
-	// bar: width follows the level, green, red below 10 %
+	// vertical bar: the fill is green (red below 10 %) and always full height; the silver cover over its top is the
+	// empty part, so the level rises from the bottom
 	uint8_t percent = TC_TankPercent(r);
-	VT_SendNumber(VT_ID_P_BAR_PCT_VAR, percent, VT_SentPBarPct, budget);
+	char pct[6];
+	snprintf(pct, sizeof(pct), "%u%%", percent);
+	VT_Want(VT_SLOT_P_BAR_PCT, pct);	// one centred text over the bar
 	VT_SendColour(VT_ID_FILL_BAR, (percent < 10) ? VT_RED : VT_GREEN, VT_SentPBarColour, budget);
-	uint16_t width = static_cast<uint16_t>((static_cast<uint32_t>(VT_BAR_WIDTH) * percent) / 100);
-	if (width < 1) width = 1;		// a size of 0 isn't sent; 1 px at empty
-	if (width != VT_SentPBarWidth && budget > 0)
+	uint16_t empty = static_cast<uint16_t>((static_cast<uint32_t>(VT_BAR_HEIGHT) * (100 - percent)) / 100);
+	if (empty < 1) empty = 1;		// a size of 0 isn't sent; 1 px at full
+	if (empty != VT_SentPBarWidth && budget > 0)
 	{
 		budget--;
-		if (ISOBUSvt->send_change_size_command(VT_ID_P_BAR, width, VT_BAR_HEIGHT)) VT_SentPBarWidth = width;
+		if (ISOBUSvt->send_change_size_command(VT_ID_P_BAR_EMPTY, VT_BAR_WIDTH, empty)) VT_SentPBarWidth = empty;	// sent value: the cover's height
 	}
 
-	VT_SendShown(VT_ID_P_PWM_CONTAINER, !AutoOn[r], VT_SentPPwmShown, budget);
+	// Manual PWM line: always shown; in auto its text is grey and - / + are disabled (user 2026-11-30, was hidden)
+	bool manual = !AutoOn[r];
+	VT_SendFontColour(VT_ID_FONT_PWM, manual ? VT_BLACK : VT_GREY, VT_SentPPwmColour, budget);
+	VT_SendEnabled(VT_ID_P_MINUS, manual, VT_SentPMinusEnabled, budget);
+	VT_SendEnabled(VT_ID_P_PLUS, manual, VT_SentPPlusEnabled, budget);
+	// and look disabled: the value's frame grey, - / + grey faces with silver signs (manual: black frame, teal / white)
+	uint8_t frame = manual ? VT_BLACK : VT_GREY;
+	if (frame != VT_SentPPwmFrame && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_line_attributes(VT_ID_LINE_PWM, frame, 1, 0xFFFF)) VT_SentPPwmFrame = frame;
+	}
+	VT_SendColour(VT_ID_FILL_BUTTON_PM, manual ? VT_TEAL : VT_GREY, VT_SentPPmFace, budget);
+	uint8_t sign = manual ? VT_WHITE : VT_SILVER;
+	if (sign != VT_SentPPmText && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_font_attributes(VT_ID_FONT_BUTTON_LARGE, sign, static_cast<isobus::VirtualTerminalClient::FontSize>(VT_FONT_16X24), 0, 0)) VT_SentPPmText = sign;
+	}
 	int16_t pwm = AutoOn[r] ? static_cast<int16_t>(constrain(Sensor[r].PWM, -255.0f, 255.0f)) : TC_ManualPWM[r];
 	int16_t pwmPercent = (pwm >= 0) ? (pwm * 100 + 127) / 255 : -((-pwm * 100 + 127) / 255);	// as RC shows PWM, in %
 	VT_SendNumber(VT_ID_P_PWM_VAR, static_cast<uint32_t>(pwmPercent + 100), VT_SentPPWM, budget);
