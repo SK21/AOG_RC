@@ -45,6 +45,8 @@ namespace RateController.Menu
             this.tbDescription = new System.Windows.Forms.TextBox();
             this.lnkWeb = new System.Windows.Forms.LinkLabel();
             this.lbBoardsFound = new System.Windows.Forms.Label();
+            this.lbBoard = new System.Windows.Forms.Label();
+            this.lbBoardName = new System.Windows.Forms.Label();
             this.SuspendLayout();
             // 
             // lvBoards
@@ -60,7 +62,7 @@ namespace RateController.Menu
             this.lvBoards.Location = new System.Drawing.Point(20, 45);
             this.lvBoards.MultiSelect = false;
             this.lvBoards.Name = "lvBoards";
-            this.lvBoards.Size = new System.Drawing.Size(500, 384);
+            this.lvBoards.Size = new System.Drawing.Size(500, 344);
             this.lvBoards.SmallImageList = this.ilRowHeight;
             this.lvBoards.TabIndex = 0;
             this.lvBoards.UseCompatibleStateImageBehavior = false;
@@ -92,7 +94,7 @@ namespace RateController.Menu
             // 
             this.lbModule.AutoSize = true;
             this.lbModule.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lbModule.Location = new System.Drawing.Point(20, 464);
+            this.lbModule.Location = new System.Drawing.Point(20, 455);
             this.lbModule.Name = "lbModule";
             this.lbModule.Size = new System.Drawing.Size(74, 24);
             this.lbModule.TabIndex = 1;
@@ -102,7 +104,7 @@ namespace RateController.Menu
             // 
             this.cbModule.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cbModule.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.cbModule.Location = new System.Drawing.Point(160, 460);
+            this.cbModule.Location = new System.Drawing.Point(160, 451);
             this.cbModule.Name = "cbModule";
             this.cbModule.Size = new System.Drawing.Size(100, 32);
             this.cbModule.TabIndex = 2;
@@ -182,7 +184,7 @@ namespace RateController.Menu
             // 
             this.lbDescription.AutoSize = true;
             this.lbDescription.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lbDescription.Location = new System.Drawing.Point(20, 518);
+            this.lbDescription.Location = new System.Drawing.Point(20, 505);
             this.lbDescription.Name = "lbDescription";
             this.lbDescription.Size = new System.Drawing.Size(104, 24);
             this.lbDescription.TabIndex = 4;
@@ -192,7 +194,7 @@ namespace RateController.Menu
             // 
             this.tbDescription.Enabled = false;
             this.tbDescription.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.tbDescription.Location = new System.Drawing.Point(160, 516);
+            this.tbDescription.Location = new System.Drawing.Point(160, 503);
             this.tbDescription.MaxLength = 16;
             this.tbDescription.Name = "tbDescription";
             this.tbDescription.Size = new System.Drawing.Size(240, 29);
@@ -204,7 +206,7 @@ namespace RateController.Menu
             // 
             this.lnkWeb.AutoSize = true;
             this.lnkWeb.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lnkWeb.Location = new System.Drawing.Point(160, 560);
+            this.lnkWeb.Location = new System.Drawing.Point(160, 548);
             this.lnkWeb.Name = "lnkWeb";
             this.lnkWeb.Size = new System.Drawing.Size(0, 24);
             this.lnkWeb.TabIndex = 6;
@@ -220,12 +222,35 @@ namespace RateController.Menu
             this.lbBoardsFound.Size = new System.Drawing.Size(225, 24);
             this.lbBoardsFound.TabIndex = 9;
             this.lbBoardsFound.Text = "Boards found - select one";
-            // 
+            //
+            // lbBoard
+            //
+            this.lbBoard.AutoSize = true;
+            this.lbBoard.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbBoard.Location = new System.Drawing.Point(20, 412);
+            this.lbBoard.Name = "lbBoard";
+            this.lbBoard.Size = new System.Drawing.Size(60, 24);
+            this.lbBoard.TabIndex = 12;
+            this.lbBoard.Text = "Board";
+            //
+            // lbBoardName
+            //
+            this.lbBoardName.AutoEllipsis = true;
+            this.lbBoardName.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.lbBoardName.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbBoardName.Location = new System.Drawing.Point(160, 410);
+            this.lbBoardName.Name = "lbBoardName";
+            this.lbBoardName.Size = new System.Drawing.Size(360, 29);
+            this.lbBoardName.TabIndex = 13;
+            this.lbBoardName.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            //
             // frmMenuNetwork
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(540, 678);
+            this.Controls.Add(this.lbBoardName);
+            this.Controls.Add(this.lbBoard);
             this.Controls.Add(this.lbBoardsFound);
             this.Controls.Add(this.btnCancel);
             this.Controls.Add(this.btnPreset);
@@ -251,6 +276,8 @@ namespace RateController.Menu
         #endregion
 
         private System.Windows.Forms.ListView lvBoards;
+        private System.Windows.Forms.Label lbBoard;
+        private System.Windows.Forms.Label lbBoardName;
         private System.Windows.Forms.ColumnHeader chModule;
         private System.Windows.Forms.ColumnHeader chBoard;
         private System.Windows.Forms.ColumnHeader chState;

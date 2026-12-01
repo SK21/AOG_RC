@@ -324,6 +324,10 @@ namespace RateController.Menu
                 bool cbOn = Brd != null && cModules.Count > 0;
                 if (cbModule.Enabled != cbOn) cbModule.Enabled = cbOn;
 
+                // the board itself (type and end of the MAC), apart from its editable description
+                string name = Brd != null ? Brd.TypeName + " " + Brd.ShortMAC : "";
+                if (lbBoardName.Text != name) lbBoardName.Text = name;
+
                 string text = p != null && p.Description != null ? p.Description : (Brd?.Label ?? "");
                 if (tbDescription.Text != text) tbDescription.Text = text;
 
@@ -694,6 +698,7 @@ namespace RateController.Menu
             lbBoardsFound.Text = Lang.lgBoardsFound;
             chModule.Text = Lang.lgModule;
             chBoard.Text = Lang.lgBoard;
+            lbBoard.Text = Lang.lgBoard;
             chState.Text = Lang.lgState;
             lbModule.Text = Lang.lgModule;
             lbDescription.Text = Lang.lgDescription;
