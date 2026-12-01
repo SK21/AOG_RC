@@ -237,7 +237,9 @@ namespace RateController.Classes
         {
             bool Result = false;
 
-            if (!IsJobValid(SearchJob(Properties.Settings.Default.CurrentJob)))
+            // not before Initialize: without the jobs folder every job reads as invalid and the current job would be
+            // reset to the default (a product saved during start-up asks for CurrentJob). Initialize calls this itself.
+            if (cJobsFolder != null && !IsJobValid(SearchJob(Properties.Settings.Default.CurrentJob)))
             {
                 // Select the first valid job instead.
                 Job first = GetJobsList().FirstOrDefault(j => IsJobValid(j));
