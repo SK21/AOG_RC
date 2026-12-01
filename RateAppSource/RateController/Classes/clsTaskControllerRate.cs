@@ -8,16 +8,17 @@ namespace RateController.Classes
 {
     // Sends each product's target rate to AOG-TaskController, which passes it to the implement's
     // settable rate DDI over ISOBUS (ISOBUS_Path_Forward.md, Phase D).
-    // Frame: 80 81 7F F2 07 [DDI lo, hi] [value int32 LE] [channel] [checksum], channel = product + 1.
+    // Frame: 80 81 70 F2 07 [DDI lo, hi] [value int32 LE] [channel] [checksum], channel = product + 1.
     // Sent every second (AOG-TaskController sends 0 after 4 s without a setpoint) and at once on a change.
-    // Source 0x7F: AOG-TaskController only accepts AgIO's source today; RC's own source is a question for upstream.
+    // Source 0x70 (RcSource): RC's own, so AOG-TaskController can tell RC's 0xF4 from AOG's Guidance Track
+    // Context 0xF4, which AgIO forwards to 8888 from source 0x7F.
     // Sent to AOG-TaskController on this PC: to 127.0.0.1:8888 and to each of this PC's own IPv4
     // addresses on 8888. AOG-TaskController reads 8888 through a socket bound to ONE address: loopback
     // when no adapter matches its subnet, the adapter's address once AgIO sends its subnet (it rebinds),
     // and then packets to 127.0.0.1 never reach it. Packets to the PC's own address stay on the PC.
     // Another PC would need the subnet broadcast.
     //
-    // Channel info (Group2_Step1_Channels_Design.md): 80 81 7F F4 <len> [channel] [DDI lo, hi]
+    // Channel info (Group2_Step1_Channels_Design.md): 80 81 70 F4 <len> [channel] [DDI lo, hi]
     // [product name, UTF-8, 0-24 bytes] [checksum], len = 3 + name bytes. DDI 0 = the channel is not
     // in use. AOG-TaskController matches the implement's rate elements to channels by DDI. While any
     // product sends, every channel's info goes out on a change and every 2 s; when the last one stops,
@@ -34,6 +35,7 @@ namespace RateController.Classes
         private const int InfoResendMs = 2000;
         private const int MaxNameBytes = 24;
         private const int ResendMs = 1000;
+        private const byte RcSource = 0x70;             // AgIO framing source byte for everything RC sends to AOG-TaskController
         private const int TCport = 8888;
         private List<IPAddress> LocalAddresses = new List<IPAddress>();
         private DateTime LocalAddressesTime = DateTime.MinValue;
@@ -345,7 +347,7 @@ namespace RateController.Classes
             byte[] Data = new byte[13];
             Data[0] = 0x80;
             Data[1] = 0x81;
-            Data[2] = 0x7F;     // source: AgIO, the only one AOG-TaskController accepts
+            Data[2] = RcSource;
             Data[3] = 0xF2;     // process data
             Data[4] = 7;        // DDI, value, channel
             Data[5] = (byte)DDI;
@@ -401,7 +403,7 @@ namespace RateController.Classes
             byte[] Data = new byte[9 + NameLength];
             Data[0] = 0x80;
             Data[1] = 0x81;
-            Data[2] = 0x7F;     // source: AgIO, as the setpoints
+            Data[2] = RcSource;
             Data[3] = 0xF4;     // channel info
             Data[4] = (byte)(3 + NameLength);
             Data[5] = Channel;
