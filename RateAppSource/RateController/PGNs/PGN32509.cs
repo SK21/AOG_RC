@@ -33,42 +33,52 @@ namespace RateController.PGNs
         /// <summary>Call every second: sends each rate product whose units changed, or whose module just connected.</summary>
         public void Check()
         {
-            try
+            // ISOBUS mode: the board owns its units, cal and control type (RC_Isobus_Mode_Design.md § 13); ISOBUS
+            // mode's products are only RC's map and record settings and would overwrite the board's with defaults
+            if (!Props.IsobusMode)
             {
-                bool[] JustConnected = new bool[Props.MaxModules];
-                for (int m = 0; m < Props.MaxModules; m++)
+                try
                 {
-                    bool On = Core.ModulesStatus.Connected(m);
-                    JustConnected[m] = On && !WasConnected[m];
-                    WasConnected[m] = On;
+                    CheckProducts();
                 }
-
-                for (int i = 0; i < Props.MaxProducts - 2; i++)     // the last two are fans
+                catch (Exception ex)
                 {
-                    clsProduct Prd = Core.Products.Item(i);
-                    int Mod = Prd.ModuleID;
-                    int Sen = Prd.SensorID;
-                    if (Prd.Enabled && Mod >= 0 && Mod < Props.MaxModules && Sen < Props.MaxSensorsPerModule && Core.ModulesStatus.Connected(Mod))
-                    {
-                        Units(Prd, out ushort DDI, out float Factor);
-                        float Cal = (float)Prd.MeterCal;
-                        byte Control = (byte)Prd.ControlType;
-                        string Key = Mod + "/" + Sen + "/" + DDI + "/" + Factor.ToString("R") + "/" + Cal.ToString("R") + "/" + Control;
-                        if (JustConnected[Mod] || Key != LastSent[i])
-                        {
-                            Send((byte)Mod, (byte)Sen, DDI, Factor, Cal, Control);
-                            LastSent[i] = Key;
-                        }
-                    }
-                    else
-                    {
-                        LastSent[i] = null;     // sent again once it is back
-                    }
+                    Props.WriteErrorLog("PGN32509/Check: " + ex.Message);
                 }
             }
-            catch (Exception ex)
+        }
+
+        private void CheckProducts()
+        {
+            bool[] JustConnected = new bool[Props.MaxModules];
+            for (int m = 0; m < Props.MaxModules; m++)
             {
-                Props.WriteErrorLog("PGN32509/Check: " + ex.Message);
+                bool On = Core.ModulesStatus.Connected(m);
+                JustConnected[m] = On && !WasConnected[m];
+                WasConnected[m] = On;
+            }
+
+            for (int i = 0; i < Props.MaxProducts - 2; i++)     // the last two are fans
+            {
+                clsProduct Prd = Core.Products.Item(i);
+                int Mod = Prd.ModuleID;
+                int Sen = Prd.SensorID;
+                if (Prd.Enabled && Mod >= 0 && Mod < Props.MaxModules && Sen < Props.MaxSensorsPerModule && Core.ModulesStatus.Connected(Mod))
+                {
+                    Units(Prd, out ushort DDI, out float Factor);
+                    float Cal = (float)Prd.MeterCal;
+                    byte Control = (byte)Prd.ControlType;
+                    string Key = Mod + "/" + Sen + "/" + DDI + "/" + Factor.ToString("R") + "/" + Cal.ToString("R") + "/" + Control;
+                    if (JustConnected[Mod] || Key != LastSent[i])
+                    {
+                        Send((byte)Mod, (byte)Sen, DDI, Factor, Cal, Control);
+                        LastSent[i] = Key;
+                    }
+                }
+                else
+                {
+                    LastSent[i] = null;     // sent again once it is back
+                }
             }
         }
 

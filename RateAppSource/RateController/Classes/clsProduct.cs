@@ -599,10 +599,10 @@ namespace RateController.Classes
         public bool Isobus
         { get { return cIsobus; } set { cIsobus = value; } }
 
-        // the product is run as ISOBUS; a fan never is
+        // the product is run as ISOBUS (its own flag, or every product in ISOBUS mode); a fan never is
         public bool IsIsobus()
         {
-            return cIsobus && cControlType != ControlTypeEnum.Fan;
+            return (cIsobus || Props.IsobusMode) && cControlType != ControlTypeEnum.Fan;
         }
 
         // the unit an older profile's free-text quantity name stands for; "Gallons" is US or Imp, so Other

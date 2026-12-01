@@ -142,6 +142,7 @@
     <Compile Include="Classes\clsPgnLog.cs" />
     <Compile Include="Classes\clsTaskControllerRate.cs" />
     <Compile Include="Classes\Isobus\clsImplementList.cs" />
+    <Compile Include="Classes\Isobus\clsIsobusProducts.cs" />
     <Compile Include="Classes\clsTools.cs" />
     <Compile Include="Classes\clsVersionChecker.cs" />
     <Compile Include="Classes\FirmwareFiles.cs" />

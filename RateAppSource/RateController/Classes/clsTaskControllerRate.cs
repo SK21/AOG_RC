@@ -72,6 +72,7 @@ namespace RateController.Classes
 
         // PGN 0xF6 from AOG-TaskController on the same socket: its implement list (RC_Isobus_Mode_Design.md § 10)
         public readonly clsImplementList ImplementList = new clsImplementList();
+        public readonly clsIsobusProducts IsobusProducts;      // ISOBUS mode only, else null
         private readonly object ActualsLock = new object();
         private readonly TCActuals[] Actuals;
 
@@ -105,6 +106,13 @@ namespace RateController.Classes
             LastVR = Props.VariableRateEnabled;
             Actuals = new TCActuals[RateProducts];
             for (int i = 0; i < RateProducts; i++) Actuals[i] = new TCActuals();
+
+            // ISOBUS mode: products and their channels from the implement list (RC_Isobus_Mode_Design.md § 10.3)
+            if (Props.IsobusMode)
+            {
+                IsobusProducts = new clsIsobusProducts(ImplementList,
+                    (E, Mode, Source) => SetSource(E.Name, E.Element, E.DDI, Mode, Source));
+            }
 
             // UI thread timer, like Core's MainTimer: products are read on the thread that edits them
             SendTimer = new System.Windows.Forms.Timer();
@@ -429,6 +437,13 @@ namespace RateController.Classes
             return Data;
         }
 
+        // the channel's rate DDI: ISOBUS mode from the elements on it (implement list), else from the product's ISOBUS
+        // flag and unit; 0 = not in use
+        private ushort ChannelDDI(int ProductID)
+        {
+            return IsobusProducts != null ? IsobusProducts.ChannelDDI(ProductID) : Core.Products.Item(ProductID).TCddi();
+        }
+
         private void Send(ushort DDI, int Value, byte Channel)
         {
             SendFrame(BuildFrame(DDI, Value, Channel));
@@ -471,7 +486,7 @@ namespace RateController.Classes
                 for (int i = 0; i < RateProducts; i++)
                 {
                     clsProduct Prd = Core.Products.Item(i);
-                    ushort DDI = Sending[i] ? Prd.TCddi() : (ushort)0;
+                    ushort DDI = Sending[i] ? ChannelDDI(i) : (ushort)0;
                     string Name = DDI != 0 ? Prd.ProductName : "";
                     if (!Any || DDI != LastInfoDDI[i] || Name != LastInfoName[i] || (Now - LastInfoSent[i]).TotalMilliseconds >= InfoResendMs)
                     {
@@ -563,6 +578,7 @@ namespace RateController.Classes
                 // DDI 158 = 0 every second, so the implement uses its own rate. A channel that stops gets no 0 setpoint:
                 // its 0xF4 with DDI 0 hands control back.
                 DateTime Now = DateTime.Now;
+                IsobusProducts?.Update();
                 bool VR = Props.VariableRateEnabled;
                 bool VRchanged = VR != LastVR;
                 LastVR = VR;
@@ -574,7 +590,7 @@ namespace RateController.Classes
                 for (int i = 0; i < RateProducts; i++)
                 {
                     clsProduct Prd = Core.Products.Item(i);
-                    ushort DDI = Prd.TCddi();
+                    ushort DDI = ChannelDDI(i);
                     bool On = Prd.Enabled && DDI != 0;
                     byte Channel = (byte)(i + 1);
 
