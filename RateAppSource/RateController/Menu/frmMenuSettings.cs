@@ -44,9 +44,8 @@ namespace RateController.Menu
                 byte.TryParse(tbSenID.Text, out SenID);
                 clsProduct Prd = MainMenu.CurrentProduct;
 
-                // an ISOBUS product's module/sensor are greyed and unused, so they aren't checked; turning ISOBUS
-                // off checks them again
-                if (ckIsobus.Checked || Core.Products.UniqueModSen(ModID, SenID, Prd.ID))
+                // ISOBUS mode: module/sensor are greyed and unused, so they aren't checked
+                if (Props.IsobusMode || Core.Products.UniqueModSen(ModID, SenID, Prd.ID))
                 {
                     Prd.ModuleID = ModID;
                     Prd.SensorID = SenID;
@@ -72,10 +71,6 @@ namespace RateController.Menu
                         Prd.AppMode = rbFanControl.Checked ? ApplicationMode.ControlledUPM : ApplicationMode.DocumentApplied;
                         if (WasControl != Prd.FanControlSpeed) Prd.FanOn = false;
                     }
-
-                    // ISOBUS product (Isobus_Product_Design.md); a fan can't be one
-                    bool IsobusChanged = ckIsobus.Enabled && Prd.Isobus != ckIsobus.Checked;
-                    if (ckIsobus.Enabled) Prd.Isobus = ckIsobus.Checked;
 
                     bool EnabledChanged;
                     clsCalibrate Cal = Prd.CalibrateOjbect;
@@ -103,11 +98,8 @@ namespace RateController.Menu
                         Props.DisplayProducts();   // a disabled product gets no display window
                     }
 
-                    // the menu buttons (Control, Mode) and any open product page follow at once
-                    if (IsobusChanged) MainMenu.ChangeProduct(Prd.ID);
-
-                    // ISOBUS on a product whose unit can't go to the implement: it gets no rate (unit is on the Rate page)
-                    if (Prd.IsIsobus() && !Prd.TCcanSend())
+                    // ISOBUS mode, a product whose unit can't go to the implement: it gets no rate (unit is on the Rate page)
+                    if (Props.IsobusMode && !Prd.TCcanSend())
                     {
                         Props.ShowMessage(Lang.lgTCcantSendMsg, "ISOBUS", 15000, false, false, true);
                     }
@@ -143,13 +135,6 @@ namespace RateController.Menu
         private void ckEnabled_CheckedChanged(object sender, EventArgs e)
         {
             SetEnabled();
-            SetButtons(true);
-        }
-
-        private void ckIsobus_CheckedChanged(object sender, EventArgs e)
-        {
-            grpSensor.Enabled = ckEnabled.Checked && !ckIsobus.Checked;
-            grpMinUPM.Enabled = ckEnabled.Checked && !ckIsobus.Checked;
             SetButtons(true);
         }
 
@@ -336,10 +321,10 @@ namespace RateController.Menu
         {
             bool Enabled = ckEnabled.Checked;
 
-            // an ISOBUS product's rate goes to the implement: its module, sensor and Min UPM don't apply
-            // (greyed, values kept for switching back)
-            grpSensor.Enabled = Enabled && !ckIsobus.Checked;
-            grpMinUPM.Enabled = Enabled && !ckIsobus.Checked;
+            // ISOBUS mode: the rate goes to the implement, module, sensor and Min UPM don't apply
+            // (greyed, values kept for RC boards mode)
+            grpSensor.Enabled = Enabled && !Props.IsobusMode;
+            grpMinUPM.Enabled = Enabled && !Props.IsobusMode;
             ckOffRate.Enabled = Enabled;
             tbOffRate.Enabled = Enabled;
             ckDefault.Enabled = Enabled;
@@ -516,8 +501,6 @@ namespace RateController.Menu
                 ckScale.Visible = false;
 
                 grpFan.Visible = true;
-                ckIsobus.Enabled = false;
-                ckIsobus.Checked = false;
                 rbFanControl.Checked = MainMenu.CurrentProduct.FanControlSpeed;
                 rbFanMonitor.Checked = !MainMenu.CurrentProduct.FanControlSpeed;
 
@@ -540,8 +523,6 @@ namespace RateController.Menu
                 ckDefault.Visible = true;
                 ckScale.Visible = true;
                 grpFan.Visible = false;
-                ckIsobus.Enabled = true;
-                ckIsobus.Checked = MainMenu.CurrentProduct.Isobus;
 
                 ckSeparateDisplay.Top = 532;
 
@@ -582,9 +563,9 @@ namespace RateController.Menu
             ckSeparateDisplay.Checked = Props.GetShowDisplay(MainMenu.CurrentProduct.ID);
 
             UpdateMinUPMhint();
-            // ckEnabled / ckIsobus may not have changed, so their events didn't grey the groups
-            grpSensor.Enabled = ckEnabled.Checked && !ckIsobus.Checked;
-            grpMinUPM.Enabled = ckEnabled.Checked && !ckIsobus.Checked;
+            // ckEnabled may not have changed, so its event didn't grey the groups
+            grpSensor.Enabled = ckEnabled.Checked && !Props.IsobusMode;
+            grpMinUPM.Enabled = ckEnabled.Checked && !Props.IsobusMode;
 
             Initializing = false;
         }

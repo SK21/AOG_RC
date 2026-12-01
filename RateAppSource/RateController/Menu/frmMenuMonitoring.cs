@@ -163,7 +163,7 @@ namespace RateController.Menu
             bool Enabled = MainMenu.CurrentProduct.Enabled;
 
             // an ISOBUS product has no flow sensor on RC's side: counts/rev doesn't apply (value kept)
-            tbCountsRev.Enabled = Enabled && !MainMenu.CurrentProduct.IsIsobus();
+            tbCountsRev.Enabled = Enabled && !Props.IsobusMode;
         }
 
         private void SetLanguage()
@@ -232,7 +232,7 @@ namespace RateController.Menu
             lbErrorPercent.Text = RateError.ToString("N1");
             lbRateAppliedData.Text = Applied.ToString("N1");
             lbRateSetData.Text = Target.ToString("N1");
-            if (MainMenu.CurrentProduct.IsIsobus())
+            if (Props.IsobusMode)
             {
                 // the implement applies the rate: no PWM, flow pulses or meter speed on RC's side
                 lbPWMdata.Text = NoValue;

@@ -136,7 +136,7 @@ namespace RateController.Classes
             {
                 // only an enabled product can be powered on, a disabled one's module/sensor IDs aren't checked;
                 // an ISOBUS product can't be: its module gets no rate settings (Isobus_Product_Design.md)
-                if (!value || (cProduct.Enabled && !cProduct.IsIsobus()))
+                if (!value || (cProduct.Enabled && !Props.IsobusMode))
                 {
                     cPowerOn = value;
                     SetRunState(cPowerOn);

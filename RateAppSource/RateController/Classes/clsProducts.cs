@@ -157,7 +157,7 @@ namespace RateController.Classes
             byte?[] Result = new byte?[Props.MaxProducts - 2];
             for (int i = 0; i < Props.MaxProducts - 2; i++)
             {
-                if (cProducts[i].IsIsobus() && Core.TCrate != null && Core.TCrate.Announced(i))
+                if (Props.IsobusMode && Core.TCrate != null && Core.TCrate.Announced(i))
                 {
                     Result[i] = cProducts[i].ImplementRxMode();
                 }
@@ -225,7 +225,7 @@ namespace RateController.Classes
             bool Result = true;
             for (int i = 0; i < Props.MaxProducts; i++)
             {
-                if (cProducts[i].Enabled && !cProducts[i].IsIsobus() && cProducts[i].ID != ProdID && cProducts[i].ModuleID == ModID && cProducts[i].SensorID == SenID)
+                if (cProducts[i].Enabled && !Props.IsobusMode && cProducts[i].ID != ProdID && cProducts[i].ModuleID == ModID && cProducts[i].SensorID == SenID)
                 {
                     Result = false;
                     break;

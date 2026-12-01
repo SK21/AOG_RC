@@ -155,7 +155,7 @@ namespace RateController.Classes
                 // (RxCase allows cases 1-4 only with VR on, 5-6 always); the off-rate alarm only when it is,
                 // so the two never show together
                 bool OffRateApplies = true;
-                if (Prd.IsIsobus())
+                if (Props.IsobusMode)
                 {
                     RxCases Case = Prd.Enabled ? Prd.RxCase() : RxCases.None;
                     if (Working && Case != RxCases.None)

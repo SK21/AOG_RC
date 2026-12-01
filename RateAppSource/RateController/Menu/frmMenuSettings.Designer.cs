@@ -53,7 +53,6 @@
             this.lbProduct = new System.Windows.Forms.Label();
             this.timer1 = new System.Windows.Forms.Timer(this.components);
             this.ckEnabled = new System.Windows.Forms.CheckBox();
-            this.ckIsobus = new System.Windows.Forms.CheckBox();
             this.ckSeparateDisplay = new System.Windows.Forms.CheckBox();
             this.grpFan = new System.Windows.Forms.GroupBox();
             this.rbFanMonitor = new System.Windows.Forms.RadioButton();
@@ -391,22 +390,6 @@
             this.ckEnabled.UseVisualStyleBackColor = true;
             this.ckEnabled.CheckedChanged += new System.EventHandler(this.ckEnabled_CheckedChanged);
             // 
-            // ckIsobus
-            // 
-            this.ckIsobus.Appearance = System.Windows.Forms.Appearance.Button;
-            this.ckIsobus.CheckAlign = System.Drawing.ContentAlignment.MiddleCenter;
-            this.ckIsobus.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
-            this.ckIsobus.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.ckIsobus.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.ckIsobus.Location = new System.Drawing.Point(336, 87);
-            this.ckIsobus.Name = "ckIsobus";
-            this.ckIsobus.Size = new System.Drawing.Size(105, 34);
-            this.ckIsobus.TabIndex = 334;
-            this.ckIsobus.Text = "ISOBUS";
-            this.ckIsobus.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
-            this.ckIsobus.UseVisualStyleBackColor = true;
-            this.ckIsobus.CheckedChanged += new System.EventHandler(this.ckIsobus_CheckedChanged);
-            // 
             // ckSeparateDisplay
             // 
             this.ckSeparateDisplay.Appearance = System.Windows.Forms.Appearance.Button;
@@ -478,7 +461,6 @@
             this.Controls.Add(this.grpFan);
             this.Controls.Add(this.ckSeparateDisplay);
             this.Controls.Add(this.ckEnabled);
-            this.Controls.Add(this.ckIsobus);
             this.Controls.Add(this.lbProduct);
             this.Controls.Add(this.btnRight);
             this.Controls.Add(this.btnLeft);
@@ -534,7 +516,6 @@
         private System.Windows.Forms.Label lbProduct;
         private System.Windows.Forms.Timer timer1;
         private System.Windows.Forms.CheckBox ckEnabled;
-        private System.Windows.Forms.CheckBox ckIsobus;
         private System.Windows.Forms.Label lbUPMhint;
         private System.Windows.Forms.CheckBox ckSeparateDisplay;
         private System.Windows.Forms.GroupBox grpFan;

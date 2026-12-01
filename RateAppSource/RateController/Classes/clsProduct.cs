@@ -61,7 +61,6 @@ namespace RateController.Classes
         private QuantityUnits cQuantityUnit = QuantityUnits.Other;
         private ushort cQuantityDDI = 0;        // Other only: ISO rate DDI, 0 = none
         private double cQuantityFactor = 0;     // Other only: litres, kg or seeds in one unit
-        private bool cIsobus = false;           // ISOBUS product: the rate goes to the implement through the task controller
         private double cUnitsApplied = 0;
         private double cUnitsApplied2 = 0;
         private double CurrentWorkedArea_Hc = 0;
@@ -231,8 +230,8 @@ namespace RateController.Classes
 
         public ApplicationMode AppMode
         {
-            // an ISOBUS product always runs as Controlled UPM; its stored mode is kept for when ISOBUS is turned off
-            get { return IsIsobus() ? ApplicationMode.ControlledUPM : cAppMode; }
+            // ISOBUS mode: always Controlled UPM; the stored mode is kept for RC boards mode
+            get { return Props.IsobusMode ? ApplicationMode.ControlledUPM : cAppMode; }
             set
             { cAppMode = value; }
         }
@@ -596,15 +595,6 @@ namespace RateController.Classes
             set { if (value >= 0 && value <= 1000000) cQuantityFactor = value; }
         }
 
-        public bool Isobus
-        { get { return cIsobus; } set { cIsobus = value; } }
-
-        // the product is run as ISOBUS (its own flag, or every product in ISOBUS mode); a fan never is
-        public bool IsIsobus()
-        {
-            return (cIsobus || Props.IsobusMode) && cControlType != ControlTypeEnum.Fan;
-        }
-
         // the unit an older profile's free-text quantity name stands for; "Gallons" is US or Imp, so Other
         public static QuantityUnits UnitFromText(string Text)
         {
@@ -741,7 +731,6 @@ namespace RateController.Classes
             if (ushort.TryParse(Props.GetProp(IDname + "QuantityDDI"), out ushort qd)) QuantityDDI = qd;
             cQuantityFactor = 0;
             if (Props.TryParseNumber(Props.GetProp(IDname + "QuantityFactor"), out double qf)) QuantityFactor = qf;
-            bool.TryParse(Props.GetProp(IDname + "ISOBUS"), out cIsobus);
 
             Props.TryParseNumber(Props.GetProp(IDname + "RateSet"), out cRateSet);
             if (cRateSet < 0 || cRateSet > 50000) cRateSet = 0;
@@ -1061,7 +1050,6 @@ namespace RateController.Classes
             Props.SetProp(IDname + "QuantityUnit", cQuantityUnit.ToString());
             Props.SetProp(IDname + "QuantityDDI", cQuantityDDI.ToString());
             Props.SetProp(IDname + "QuantityFactor", Props.NumberText(cQuantityFactor));
-            Props.SetProp(IDname + "ISOBUS", cIsobus.ToString());
             Props.SetProp(IDname + "ManualUPM", Props.NumberText(cManualUPM));
             Props.SetProp(IDname + "ValveType", cControlType.ToString());
 
@@ -1142,7 +1130,7 @@ namespace RateController.Classes
         /// <summary>True when this product's rate is sent to the task controller.</summary>
         public bool TCsending()
         {
-            return IsIsobus() && TCcanSend();
+            return Props.IsobusMode && TCcanSend();
         }
 
         /// <summary>The ISO rate DDI sent to the task controller: 1 volume, 6 mass, 11 count per area; 0 = not sent.</summary>
@@ -1463,7 +1451,7 @@ namespace RateController.Classes
         public void Update()
         {
             bool Implement = ImplementActuals(out double ImplementUPM, out double ImplementTotal, out bool ImplementTotalValid);
-            if (IsIsobus()) UpdateRxSeen();
+            if (Props.IsobusMode) UpdateRxSeen();
             if (RateSensorData.ModuleSending() || Implement || AppMode == ApplicationMode.DocumentTarget || AppMode == ApplicationMode.DocumentAppliedManual)
             {
                 double CurrentMinutes = UpdateStopWatch.ElapsedMilliseconds / 60000.0;

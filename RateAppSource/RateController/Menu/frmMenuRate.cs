@@ -35,7 +35,7 @@ namespace RateController.Menu
             // an ISOBUS product's rate goes to the implement per area: minute and hour can't be picked (D2).
             // A saved per-time coverage from before still shows, with the "can't be sent" line.
             // Putting the previous choice back isn't an edit, so Cancel / OK stay as they were.
-            if (!Initializing && MainMenu.CurrentProduct.IsIsobus() && AreaUnits.SelectedIndex > 1)
+            if (!Initializing && Props.IsobusMode && AreaUnits.SelectedIndex > 1)
             {
                 AreaReverting = true;
                 AreaUnits.SelectedIndex = AreaIndex;
@@ -54,7 +54,7 @@ namespace RateController.Menu
         {
             if (e.Index >= 0)
             {
-                bool Off = MainMenu.CurrentProduct.IsIsobus() && e.Index > 1;
+                bool Off = Props.IsobusMode && e.Index > 1;
                 e.DrawBackground();
                 Color Fore = Off ? SystemColors.GrayText : e.ForeColor;
                 TextRenderer.DrawText(e.Graphics, AreaUnits.Items[e.Index].ToString(), e.Font, e.Bounds, Fore,
@@ -139,7 +139,7 @@ namespace RateController.Menu
 
                 // saved, but an ISOBUS product with this unit gets no rate: say so (the save isn't blocked,
                 // the unit may be part-way through a change)
-                if (MainMenu.CurrentProduct.IsIsobus() && !MainMenu.CurrentProduct.TCcanSend())
+                if (Props.IsobusMode && !MainMenu.CurrentProduct.TCcanSend())
                 {
                     Props.ShowMessage(Lang.lgTCcantSendMsg, "ISOBUS", 15000, false, false, true);
                 }
@@ -400,7 +400,7 @@ namespace RateController.Menu
 
             // an ISOBUS product's rate is applied by the implement: RC's control type and meter cal don't apply
             // (greyed, values kept for switching back)
-            bool Isobus = MainMenu.CurrentProduct.IsIsobus();
+            bool Isobus = Props.IsobusMode;
             ValveType.Enabled = !Isobus;
             FlowCal.Enabled = !Isobus;
         }
@@ -458,7 +458,7 @@ namespace RateController.Menu
             {
                 HasType = tbVolumeUnits.SelectedIndex >= 0;
             }
-            lbCantSend.Visible = MainMenu.CurrentProduct.IsIsobus() && !(PerArea && HasType);
+            lbCantSend.Visible = Props.IsobusMode && !(PerArea && HasType);
         }
 
         private void tbVolumeUnits_SelectedIndexChanged(object sender, EventArgs e)

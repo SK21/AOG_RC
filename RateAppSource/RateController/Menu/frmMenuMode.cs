@@ -209,7 +209,7 @@ namespace RateController.Menu
 
                 // an ISOBUS product's mode is fixed (Controlled UPM): nothing to set here, and saving would
                 // overwrite the mode it returns to when ISOBUS is turned off
-                if (MainMenu.CurrentProduct.IsIsobus() && MainMenu.LastScreen == this.Text) MainMenu.ShowSettings();
+                if (Props.IsobusMode && MainMenu.LastScreen == this.Text) MainMenu.ShowSettings();
             }
 
             switch (MainMenu.CurrentProduct.AppMode)

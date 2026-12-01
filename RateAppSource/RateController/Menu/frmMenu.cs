@@ -198,7 +198,7 @@ namespace RateController
             // product, whose rate is applied by the implement (Isobus_Product_Design.md). Calibrate covers every
             // product on its own page, which greys an ISOBUS product's power button.
             bool Fan = cCurrentProduct.ControlType == ControlTypeEnum.Fan;
-            bool Isobus = cCurrentProduct.IsIsobus();
+            bool Isobus = Props.IsobusMode;
             if (Fan) LastFan = NewID;
             butMode.Enabled = !Fan && !Isobus;
             butMonitor.Enabled = !Fan;

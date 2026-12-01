@@ -104,7 +104,7 @@ namespace RateController.Menu
             lblSteerAng.Text = Prod.UPMapplied().ToString("N1");
             lblPWM.Text = Prod.TargetUPM().ToString("N1");
             // an ISOBUS product's rate is applied by the implement: no PWM or flow pulses on RC's side
-            bool Isobus = Prod.IsIsobus();
+            bool Isobus = Props.IsobusMode;
             lbPWMvalue.Text = Isobus ? "—" : Prod.PWM().ToString("N0");
             lbErrorValue.Text = ErrorPercent().ToString("N1");
             lbHz.Text = Isobus ? "—" : Prod.Hz().ToString("N0");
