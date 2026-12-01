@@ -54,8 +54,12 @@ namespace RateController.PGNs
 
         public void Send()
         {
-            cData[13] = Core.Tls.CRC(cData, cData.Length - 1, 2);
-            Core.UDPaog.Send(cData);
+            // ISOBUS mode: RC doesn't hold AOG's sections, the VT / terminal owns them (RC_Isobus_Mode_Design.md § 5, § 13)
+            if (!Props.IsobusMode)
+            {
+                cData[13] = Core.Tls.CRC(cData, cData.Length - 1, 2);
+                Core.UDPaog.Send(cData);
+            }
         }
     }
 }

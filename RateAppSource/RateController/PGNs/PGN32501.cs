@@ -33,8 +33,8 @@ namespace RateController.PGNs
 
         public void Send()
         {
-            // old firmware at this module ID: send nothing (§5)
-            if (Core.ModulesBoardID.Rejected(cModuleID)) return;
+            // old firmware at this module ID: send nothing (§5); ISOBUS mode: never sent (RC_Isobus_Mode_Design.md § 13)
+            if (Props.IsobusMode || Core.ModulesBoardID.Rejected(cModuleID)) return;
 
             Array.Clear(cData, 0, cByteCount);
             cData[0] = 245;

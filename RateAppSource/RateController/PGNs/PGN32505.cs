@@ -63,7 +63,8 @@ namespace RateController.PGNs
 
         public void Send(int moduleID)
         {
-            if (moduleID >= 0 && moduleID < Props.MaxModules)
+            // ISOBUS mode: never sent, the gate is the board's (RC_Isobus_Mode_Design.md § 13)
+            if (moduleID >= 0 && moduleID < Props.MaxModules && !Props.IsobusMode)
             {
                 ushort raw = RawThreshold(moduleID);
 

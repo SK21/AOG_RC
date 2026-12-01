@@ -77,40 +77,44 @@ namespace RateController.PGNs
 
         public void Send()
         {
-            Array.Clear(cData, 0, cByteCount);
-            cData[0] = 248;
-            cData[1] = 126;
-            cData[2] = (byte)cWheelModule;
-
-            if (Props.SpeedMode == SpeedType.Wheel)
+            // ISOBUS mode: never sent (RC_Isobus_Mode_Design.md § 13)
+            if (!Props.IsobusMode)
             {
-                cData[3] = (byte)cWheelPin;
+                Array.Clear(cData, 0, cByteCount);
+                cData[0] = 248;
+                cData[1] = 126;
+                cData[2] = (byte)cWheelModule;
+
+                if (Props.SpeedMode == SpeedType.Wheel)
+                {
+                    cData[3] = (byte)cWheelPin;
+                }
+                else
+                {
+                    cData[3] = 255; // disable wheel sensor
+                }
+
+                cData[4] = (byte)(cWheelCal + 0.5);
+                cData[5] = (byte)((int)cWheelCal >> 8);
+                cData[6] = (byte)((int)cWheelCal >> 16);
+
+                cData[7] = 0;
+                if (cEraseCounts) cData[7] = 1;
+
+                cData[cByteCount - 1] = Core.Tls.CRC(cData, cByteCount - 1);
+
+                // send - route through CAN bridge or Ethernet
+                if (Props.CanEnabled && Core.CanBridgeComm != null)
+                {
+                    Core.CanBridgeComm.SendModuleCommand(cData);
+                }
+                else
+                {
+                    Core.UDPmodules.Send(cData);
+                }
+
+                cEraseCounts = false;
             }
-            else
-            {
-                cData[3] = 255; // disable wheel sensor
-            }
-
-            cData[4] = (byte)(cWheelCal + 0.5);
-            cData[5] = (byte)((int)cWheelCal >> 8);
-            cData[6] = (byte)((int)cWheelCal >> 16);
-
-            cData[7] = 0;
-            if (cEraseCounts) cData[7] = 1;
-
-            cData[cByteCount - 1] = Core.Tls.CRC(cData, cByteCount - 1);
-
-            // send - route through CAN bridge or Ethernet
-            if (Props.CanEnabled && Core.CanBridgeComm != null)
-            {
-                Core.CanBridgeComm.SendModuleCommand(cData);
-            }
-            else
-            {
-                Core.UDPmodules.Send(cData);
-            }
-
-            cEraseCounts = false;
         }
 
         private void LoadData()

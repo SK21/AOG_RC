@@ -1414,9 +1414,9 @@ namespace RateController.Classes
         {
             try
             {
-                // block the real module for a document-target product, and always for an ISOBUS product:
-                // its applied data comes only from the implement (Isobus_Product_Design.md)
-                if (AppMode != ApplicationMode.DocumentTarget && !IsIsobus())
+                // block the real module for a document-target product, and always in ISOBUS mode (fans too):
+                // applied data comes only from the implement (RC_Isobus_Mode_Design.md § 13)
+                if (AppMode != ApplicationMode.DocumentTarget && !Props.IsobusMode)
                 {
                     switch (PGN)
                     {
