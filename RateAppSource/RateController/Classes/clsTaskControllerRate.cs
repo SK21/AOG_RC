@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using RateController.Classes.Isobus;
 
 namespace RateController.Classes
 {
@@ -67,6 +68,9 @@ namespace RateController.Classes
         // implement reports (Group2_Step2_Recording_Design.md). [channel][actual DDI lo, hi][rate int32]
         // [total DDI lo, hi][total int32][elements][flags: bit 0 rate valid, bit 1 total valid]
         private const int ActualsFreshMs = 3000;
+
+        // PGN 0xF6 from AOG-TaskController on the same socket: its implement list (RC_Isobus_Mode_Design.md § 10)
+        public readonly clsImplementList ImplementList = new clsImplementList();
         private readonly object ActualsLock = new object();
         private readonly TCActuals[] Actuals;
 
@@ -287,7 +291,14 @@ namespace RateController.Classes
                 IPEndPoint From = new IPEndPoint(IPAddress.Any, 0);
                 byte[] Data = Client.EndReceive(ar, ref From);
                 Core.PgnLog.Add(PgnLink.TC, false, Data);
-                ParseActuals(Data);
+                if (Data.Length > 3 && Data[3] == 0xF6)
+                {
+                    if (ImplementList.Parse(Data, out string Summary)) Core.PgnLog.Note(PgnLink.TC, Summary);
+                }
+                else
+                {
+                    ParseActuals(Data);
+                }
             }
             catch (ObjectDisposedException)
             {
@@ -420,6 +431,31 @@ namespace RateController.Classes
         private void Send(ushort DDI, int Value, byte Channel)
         {
             SendFrame(BuildFrame(DDI, Value, Channel));
+        }
+
+        /// <summary>PGN 0xF7: puts an implement's rate element on a channel (Source), on none (None) or back to Auto
+        /// (RC_Isobus_Mode_Design.md § 10.2). No reply: the result shows in the next implement list (0xF6).</summary>
+        public void SetSource(ulong ImplementName, ushort Element, ushort DDI, clsImplementList.AssignMode Mode, byte Source)
+        {
+            byte[] Data = new byte[20];
+            Data[0] = 0x80;
+            Data[1] = 0x81;
+            Data[2] = RcSource;
+            Data[3] = 0xF7;     // set an element's rate source
+            Data[4] = 14;
+            byte[] NameBytes = BitConverter.GetBytes(ImplementName);    // little-endian
+            Array.Copy(NameBytes, 0, Data, 5, 8);
+            Data[13] = (byte)Element;
+            Data[14] = (byte)(Element >> 8);
+            Data[15] = (byte)DDI;
+            Data[16] = (byte)(DDI >> 8);
+            Data[17] = (byte)Mode;
+            Data[18] = Mode == clsImplementList.AssignMode.Source ? Source : (byte)0;
+
+            int Sum = 0;
+            for (int i = 2; i < Data.Length - 1; i++) Sum += Data[i];
+            Data[Data.Length - 1] = (byte)Sum;
+            SendFrame(Data);
         }
 
         // every channel's type and name while any product sends: on a change and every InfoResendMs;

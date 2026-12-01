@@ -392,6 +392,8 @@ namespace RateController.Classes
 
                 case 0xF4: Result = "TC channel info"; break;
                 case 0xF5: Result = "TC actuals"; break;
+                case 0xF6: Result = "TC implement list"; break;
+                case 0xF7: Result = "TC set source"; break;
                 default: Result = "TC"; break;
             }
             return Result;
