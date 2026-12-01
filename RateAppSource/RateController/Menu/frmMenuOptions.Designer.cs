@@ -34,6 +34,7 @@
             this.btnOK = new System.Windows.Forms.Button();
             this.ckMetric = new System.Windows.Forms.CheckBox();
             this.ckCompact = new System.Windows.Forms.CheckBox();
+            this.ckIsobusMode = new System.Windows.Forms.CheckBox();
             this.rbAOG = new System.Windows.Forms.RadioButton();
             this.btnCal = new System.Windows.Forms.Button();
             this.groupBox1 = new System.Windows.Forms.GroupBox();
@@ -52,6 +53,7 @@
             this.lbSimUnits = new System.Windows.Forms.Label();
             this.groupBox2 = new System.Windows.Forms.GroupBox();
             this.tabControl1 = new System.Windows.Forms.TabControl();
+            this.tabPage3 = new System.Windows.Forms.TabPage();
             this.tabPage1 = new System.Windows.Forms.TabPage();
             this.tabPage2 = new System.Windows.Forms.TabPage();
             this.pbPhoneQR = new System.Windows.Forms.PictureBox();
@@ -63,6 +65,7 @@
             this.tmrPhone = new System.Windows.Forms.Timer(this.components);
             this.groupBox2.SuspendLayout();
             this.tabControl1.SuspendLayout();
+            this.tabPage3.SuspendLayout();
             this.tabPage1.SuspendLayout();
             this.tabPage2.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.pbPhoneQR)).BeginInit();
@@ -112,7 +115,7 @@
             this.ckMetric.CheckAlign = System.Drawing.ContentAlignment.MiddleCenter;
             this.ckMetric.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.ckMetric.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.ckMetric.Location = new System.Drawing.Point(40, 465);
+            this.ckMetric.Location = new System.Drawing.Point(152, 166);
             this.ckMetric.Margin = new System.Windows.Forms.Padding(6);
             this.ckMetric.Name = "ckMetric";
             this.ckMetric.Size = new System.Drawing.Size(192, 36);
@@ -128,7 +131,7 @@
             this.ckCompact.CheckAlign = System.Drawing.ContentAlignment.MiddleCenter;
             this.ckCompact.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.ckCompact.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.ckCompact.Location = new System.Drawing.Point(296, 465);
+            this.ckCompact.Location = new System.Drawing.Point(152, 222);
             this.ckCompact.Margin = new System.Windows.Forms.Padding(6);
             this.ckCompact.Name = "ckCompact";
             this.ckCompact.Size = new System.Drawing.Size(192, 36);
@@ -137,6 +140,22 @@
             this.ckCompact.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             this.ckCompact.UseVisualStyleBackColor = true;
             this.ckCompact.CheckedChanged += new System.EventHandler(this.Setting_Changed);
+            // 
+            // ckIsobusMode
+            // 
+            this.ckIsobusMode.Appearance = System.Windows.Forms.Appearance.Button;
+            this.ckIsobusMode.CheckAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.ckIsobusMode.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
+            this.ckIsobusMode.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.ckIsobusMode.Location = new System.Drawing.Point(152, 278);
+            this.ckIsobusMode.Margin = new System.Windows.Forms.Padding(6);
+            this.ckIsobusMode.Name = "ckIsobusMode";
+            this.ckIsobusMode.Size = new System.Drawing.Size(192, 36);
+            this.ckIsobusMode.TabIndex = 342;
+            this.ckIsobusMode.Text = "ISOBUS Mode";
+            this.ckIsobusMode.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.ckIsobusMode.UseVisualStyleBackColor = true;
+            this.ckIsobusMode.CheckedChanged += new System.EventHandler(this.Setting_Changed);
             // 
             // rbAOG
             // 
@@ -367,7 +386,7 @@
             this.groupBox2.Controls.Add(this.butUpdateModules);
             this.groupBox2.Controls.Add(this.rbSimulated);
             this.groupBox2.Controls.Add(this.tbWheelPin);
-            this.groupBox2.Location = new System.Drawing.Point(3, 3);
+            this.groupBox2.Location = new System.Drawing.Point(3, 30);
             this.groupBox2.Name = "groupBox2";
             this.groupBox2.Size = new System.Drawing.Size(502, 444);
             this.groupBox2.TabIndex = 391;
@@ -377,6 +396,7 @@
             // 
             // tabControl1
             // 
+            this.tabControl1.Controls.Add(this.tabPage3);
             this.tabControl1.Controls.Add(this.tabPage1);
             this.tabControl1.Controls.Add(this.tabPage2);
             this.tabControl1.Location = new System.Drawing.Point(12, 29);
@@ -387,16 +407,27 @@
             this.tabControl1.TabIndex = 392;
             this.tabControl1.SelectedIndexChanged += new System.EventHandler(this.tabControl1_SelectedIndexChanged);
             // 
+            // tabPage3
+            // 
+            this.tabPage3.Controls.Add(this.ckMetric);
+            this.tabPage3.Controls.Add(this.ckCompact);
+            this.tabPage3.Controls.Add(this.ckIsobusMode);
+            this.tabPage3.Location = new System.Drawing.Point(4, 33);
+            this.tabPage3.Name = "tabPage3";
+            this.tabPage3.Padding = new System.Windows.Forms.Padding(3);
+            this.tabPage3.Size = new System.Drawing.Size(508, 524);
+            this.tabPage3.TabIndex = 0;
+            this.tabPage3.Text = "General";
+            this.tabPage3.UseVisualStyleBackColor = true;
+            // 
             // tabPage1
             // 
             this.tabPage1.Controls.Add(this.groupBox2);
-            this.tabPage1.Controls.Add(this.ckMetric);
-            this.tabPage1.Controls.Add(this.ckCompact);
             this.tabPage1.Location = new System.Drawing.Point(4, 33);
             this.tabPage1.Name = "tabPage1";
             this.tabPage1.Padding = new System.Windows.Forms.Padding(3);
             this.tabPage1.Size = new System.Drawing.Size(508, 524);
-            this.tabPage1.TabIndex = 0;
+            this.tabPage1.TabIndex = 1;
             this.tabPage1.Text = "Speed";
             this.tabPage1.UseVisualStyleBackColor = true;
             // 
@@ -412,7 +443,7 @@
             this.tabPage2.Name = "tabPage2";
             this.tabPage2.Padding = new System.Windows.Forms.Padding(3);
             this.tabPage2.Size = new System.Drawing.Size(508, 524);
-            this.tabPage2.TabIndex = 1;
+            this.tabPage2.TabIndex = 2;
             this.tabPage2.Text = "Phone";
             this.tabPage2.UseVisualStyleBackColor = true;
             // 
@@ -498,6 +529,7 @@
             this.groupBox2.ResumeLayout(false);
             this.groupBox2.PerformLayout();
             this.tabControl1.ResumeLayout(false);
+            this.tabPage3.ResumeLayout(false);
             this.tabPage1.ResumeLayout(false);
             this.tabPage2.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.pbPhoneQR)).EndInit();
@@ -511,6 +543,7 @@
         private System.Windows.Forms.Button btnOK;
         private System.Windows.Forms.CheckBox ckMetric;
         private System.Windows.Forms.CheckBox ckCompact;
+        private System.Windows.Forms.CheckBox ckIsobusMode;
         private System.Windows.Forms.RadioButton rbAOG;
         private System.Windows.Forms.Button btnCal;
         private System.Windows.Forms.GroupBox groupBox1;
@@ -529,6 +562,7 @@
         private System.Windows.Forms.Label lbSimUnits;
         private System.Windows.Forms.GroupBox groupBox2;
         private System.Windows.Forms.TabControl tabControl1;
+        private System.Windows.Forms.TabPage tabPage3;
         private System.Windows.Forms.TabPage tabPage1;
         private System.Windows.Forms.TabPage tabPage2;
         private System.Windows.Forms.PictureBox pbPhoneQR;

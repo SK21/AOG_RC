@@ -88,7 +88,8 @@ namespace RateController
                     this.SuspendLayout();
                     try
                     {
-                        butProfiles.Visible = !Expanded;
+                        bool Profiles = !Props.IsobusMode;      // ISOBUS mode has one fixed settings file, no profiles
+                        butProfiles.Visible = !Expanded && Profiles;
                         butJobs.Visible = !Expanded;
                         butMap.Visible = !Expanded;
                         butDisplay.Visible = !Expanded;
@@ -113,15 +114,17 @@ namespace RateController
                             butModules.Visible = false;
                             butHelpScreen.Visible = false;
 
-                            int Pos = butFile.Top;
-                            butProfiles.Visible = true;
-                            butProfiles.Left = butFile.Left + SubOffset;
-                            Pos += SubFirstSpacing;
-                            butProfiles.Top = Pos;
+                            int Pos = butFile.Top + SubFirstSpacing;
+                            if (Profiles)
+                            {
+                                butProfiles.Visible = true;
+                                butProfiles.Left = butFile.Left + SubOffset;
+                                butProfiles.Top = Pos;
+                                Pos += SubSpacing;
+                            }
 
                             butJobs.Visible = true;
                             butJobs.Left = butFile.Left + SubOffset;
-                            Pos += SubSpacing;
                             butJobs.Top = Pos;
 
                             butMap.Left = butFile.Left + SubOffset;
@@ -144,7 +147,14 @@ namespace RateController
                             Pos += SubSpacing;
                             butFolders.Top = Pos;
 
-                            butProfiles.PerformClick();
+                            if (Profiles)
+                            {
+                                butProfiles.PerformClick();
+                            }
+                            else
+                            {
+                                butJobs.PerformClick();
+                            }
                         }
                     }
                     finally
@@ -655,7 +665,7 @@ namespace RateController
                 }
                 else
                 {
-                    if (Expanded && butProfiles.Visible) butFile_Click(butFile, EventArgs.Empty);
+                    if (Expanded && butJobs.Visible) butFile_Click(butFile, EventArgs.Empty);
                     if (!Expanded) butModules_Click(butModules, EventArgs.Empty);
                 }
 

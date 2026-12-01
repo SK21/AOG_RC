@@ -58,6 +58,7 @@ namespace RateController.Classes
         private readonly DateTime?[] AskedTime;         // per product: when Ask again was sent, until its result is read
         private readonly System.Windows.Forms.Timer SendTimer;
         private bool AnySending;
+        private DateTime LastKeepAlive = DateTime.MinValue;
         private bool cDisposed;
         private UdpClient Udp;
         private bool Receiving;
@@ -480,6 +481,13 @@ namespace RateController.Classes
                         LastInfoSent[i] = Now;
                     }
                 }
+            }
+            else if (Props.IsobusMode && (Now - LastKeepAlive).TotalMilliseconds >= InfoResendMs)
+            {
+                // ISOBUS mode with no channel in use: AOG-TC drops RC after 5 s without a 0xF4, and the implement
+                // list (0xF6) goes only to a linked RC, so channel 1 "not in use" keeps the link (RC_Isobus_Mode_Design.md § 10.5)
+                SendFrame(BuildInfoFrame(1, 0, ""));
+                LastKeepAlive = Now;
             }
             AnySending = Any;
         }

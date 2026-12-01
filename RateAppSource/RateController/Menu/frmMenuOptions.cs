@@ -109,8 +109,14 @@ namespace RateController.Menu
                     butUpdateModules.Enabled = rbWheel.Checked;
                 }
 
-                SetButtons(false);
-                UpdateForm();
+                bool Restarting = false;
+                if (ckIsobusMode.Checked != Props.IsobusMode) Restarting = ChangeMode(ckIsobusMode.Checked);
+
+                if (!Restarting)
+                {
+                    SetButtons(false);
+                    UpdateForm();       // puts the mode toggle back when the change was refused or not confirmed
+                }
             }
             catch (Exception ex)
             {
@@ -121,6 +127,35 @@ namespace RateController.Menu
         private void butUpdateModules_Click(object sender, EventArgs e)
         {
             Core.WheelSpeed.Send();
+        }
+
+        // RC boards / ISOBUS mode (RC_Isobus_Mode_Design.md § 7): decided at start-up, so a change restarts RC.
+        // Not while the master is on. True when RC is restarting.
+        private bool ChangeMode(bool Isobus)
+        {
+            bool Restart = false;
+            if (Core.SectionControl.MasterOn)
+            {
+                Props.ShowMessage(Lang.lgModeMasterOn, Lang.lgIsobusMode, 10000);
+            }
+            else
+            {
+                string Mode = Isobus ? Lang.lgIsobusMode : Lang.lgRcBoardsMode;
+                using (var Hlp = new frmMsgBox(string.Format(Lang.lgModeRestart, Mode), Lang.lgIsobusMode, true))
+                {
+                    Hlp.TopMost = true;
+                    Hlp.ShowDialog(this);
+                    Restart = Hlp.Result;
+                }
+            }
+
+            if (Restart)
+            {
+                Props.IsobusModeAtRestart = Isobus;
+                Props.WriteActivityLog("Mode change: restarting in " + (Isobus ? "ISOBUS" : "RC boards") + " mode");
+                Core.RequestRestart();
+            }
+            return Restart;
         }
 
         private void ckMetric_CheckedChanged(object sender, EventArgs e)
@@ -437,6 +472,8 @@ namespace RateController.Menu
             ckMetric.Text = Lang.lgMetric;
             rbSimulated.Text = Lang.lgSimulateSpeed;
             ckCompact.Text = Lang.lgCompactDisplay;
+            ckIsobusMode.Text = Lang.lgIsobusMode;
+            tabPage3.Text = Lang.lgGeneral;
             tabPage1.Text = Lang.lgSpeed;
             tabPage2.Text = Lang.lgPhone;
             lbPhone.Text = Lang.lgPhoneAddress;
@@ -633,6 +670,7 @@ namespace RateController.Menu
 
             ckMetric.Checked = Props.UseMetric;
             ckCompact.Checked = Props.CompactDisplay;
+            ckIsobusMode.Checked = Props.IsobusMode;
 
             SetBoxes();
 

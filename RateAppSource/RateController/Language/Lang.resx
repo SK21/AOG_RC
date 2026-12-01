@@ -688,6 +688,21 @@
   <data name="lgCompactDisplay" xml:space="preserve">
     <value>Compact Display</value>
   </data>
+  <data name="lgGeneral" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="lgIsobusMode" xml:space="preserve">
+    <value>ISOBUS Mode</value>
+  </data>
+  <data name="lgRcBoardsMode" xml:space="preserve">
+    <value>RC Boards Mode</value>
+  </data>
+  <data name="lgModeRestart" xml:space="preserve">
+    <value>RateController restarts in {0}. Continue?</value>
+  </data>
+  <data name="lgModeMasterOn" xml:space="preserve">
+    <value>Turn the master off before changing the mode.</value>
+  </data>
   <data name="lgServerNotRunning" xml:space="preserve">
     <value>Not running, port {0} may be in use.</value>
   </data>

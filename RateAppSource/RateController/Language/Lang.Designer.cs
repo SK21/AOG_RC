@@ -1850,7 +1850,52 @@ namespace RateController.Language {
                 return ResourceManager.GetString("lgCompactDisplay", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to General.
+        /// </summary>
+        internal static string lgGeneral {
+            get {
+                return ResourceManager.GetString("lgGeneral", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to ISOBUS Mode.
+        /// </summary>
+        internal static string lgIsobusMode {
+            get {
+                return ResourceManager.GetString("lgIsobusMode", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to RC Boards Mode.
+        /// </summary>
+        internal static string lgRcBoardsMode {
+            get {
+                return ResourceManager.GetString("lgRcBoardsMode", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to RateController restarts in {0}. Continue?.
+        /// </summary>
+        internal static string lgModeRestart {
+            get {
+                return ResourceManager.GetString("lgModeRestart", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Turn the master off before changing the mode..
+        /// </summary>
+        internal static string lgModeMasterOn {
+            get {
+                return ResourceManager.GetString("lgModeMasterOn", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Not running, port {0} may be in use..
         /// </summary>

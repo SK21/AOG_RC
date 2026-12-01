@@ -95,7 +95,9 @@ namespace RateController.Classes
         private static string cDataFolder;
         private static int cDefaultProduct;
         private static string cErrorsFileName = "";
+        private static bool cIsobusMode = false;       // RC ISOBUS mode, read once at start-up (StartMode)
         private static bool cLogPID = false;
+        private static bool cModeRead = false;
         private static bool cMapPreview = false;
         private static bool cMasterMaintained = false;
         private static MasterSwitchMode cMasterSwitchMode = MasterSwitchMode.Standard;
@@ -220,22 +222,50 @@ namespace RateController.Classes
         {
             get
             {
-                string filename = Path.GetFileName(Properties.Settings.Default.CurrentFile);
-                string subfolder = Path.GetFileNameWithoutExtension(filename);
-                string fldr = Path.Combine(DataFolder, "Profiles", subfolder, filename);
+                string fldr;
+                if (cIsobusMode)
+                {
+                    fldr = IsobusFile;
+                }
+                else
+                {
+                    string filename = Path.GetFileName(Properties.Settings.Default.CurrentFile);
+                    string subfolder = Path.GetFileNameWithoutExtension(filename);
+                    fldr = Path.Combine(DataFolder, "Profiles", subfolder, filename);
+                }
                 return fldr;
             }
             set
             {
-                string filename = Path.GetFileName(value);
-                string subfolder = Path.GetFileNameWithoutExtension(filename);
-                string fldr = Path.Combine(DataFolder, "Profiles", subfolder);
-                if (IsValidWindowsFolderPath(fldr))
+                // ISOBUS mode always uses IsobusFile; the remembered RC boards profile is kept for switching back
+                if (!cIsobusMode)
                 {
-                    Properties.Settings.Default.CurrentFile = filename;
-                    Properties.Settings.Default.Save();
+                    string filename = Path.GetFileName(value);
+                    string subfolder = Path.GetFileNameWithoutExtension(filename);
+                    string fldr = Path.Combine(DataFolder, "Profiles", subfolder);
+                    if (IsValidWindowsFolderPath(fldr))
+                    {
+                        Properties.Settings.Default.CurrentFile = filename;
+                        Properties.Settings.Default.Save();
+                    }
                 }
             }
+        }
+
+        /// <summary>ISOBUS mode's one settings file (board setup pages), outside Profiles so the profile list never shows it.</summary>
+        public static string IsobusFile
+        { get { return Path.Combine(DataFolder, "Isobus", "Isobus.rcs"); } }
+
+        /// <summary>RC ISOBUS mode (RC_Isobus_Mode_Design.md § 7): decided once at start-up; a change
+        /// (IsobusModeAtRestart) takes effect after a restart.</summary>
+        public static bool IsobusMode
+        { get { return cIsobusMode; } }
+
+        /// <summary>The mode RC starts in next time (Options page, General tab).</summary>
+        public static bool IsobusModeAtRestart
+        {
+            get { return bool.TryParse(GetAppProp("IsobusMode"), out bool im) ? im : false; }
+            set { SetAppProp("IsobusMode", value.ToString()); }
         }
 
         public static string CurrentMenuName
@@ -908,6 +938,23 @@ namespace RateController.Classes
                 // application folder
                 string name = cDataFolder + "\\Application";
                 if (!Directory.Exists(name)) Directory.CreateDirectory(name);
+
+                if (!cModeRead)
+                {
+                    // the mode is decided once, before the profile file is chosen (CurrentFile depends on it)
+                    var StartProps = new SortedDictionary<string, string>();
+                    string AppPropsFile = Path.Combine(name, "AppData.txt");
+                    if (File.Exists(AppPropsFile)) Load(StartProps, AppPropsFile);
+                    cIsobusMode = StartProps.TryGetValue("IsobusMode", out string im) && bool.TryParse(im, out bool On) && On;
+                    cModeRead = true;
+                }
+
+                if (cIsobusMode)
+                {
+                    string IsobusFolder = Path.GetDirectoryName(IsobusFile);
+                    if (!Directory.Exists(IsobusFolder)) Directory.CreateDirectory(IsobusFolder);
+                    if (!File.Exists(IsobusFile)) File.WriteAllText(IsobusFile, "");
+                }
 
                 // profiles folder
                 name = cDataFolder + "\\Profiles";
