@@ -269,6 +269,8 @@ const uint16_t VT_ID_W_CONTAINER_BASE = 3710;	// + s
 const uint16_t VT_ID_W_NUMBER_BASE = 3730;		// + s
 const uint16_t VT_ID_W_INPUT_BASE = 3750;		// + s, input number, cm
 const uint16_t VT_ID_W_VAR_BASE = 3770;			// + s
+const uint32_t VT_MaxWidthCm = 2000;			// TC_MaxSectionWidthMm in the units shown (§ 27 V3)
+const uint32_t VT_MaxWidthIn = 787;
 
 // setup page
 const uint16_t VT_ID_S_TITLE = 2600;
@@ -1189,7 +1191,7 @@ FLASHMEM void VT_BuildSections()
 		char number[3];
 		snprintf(number, sizeof(number), "%u", s + 1);
 		w.OutputString(VT_ID_W_NUMBER_BASE + s, 30, 20, VT_ID_FONT_NORMAL, 2, number, VT_RIGHT_MIDDLE);
-		w.InputNumber(VT_ID_W_INPUT_BASE + s, 110, 28, VT_ID_FONT_NORMAL, VT_ID_W_VAR_BASE + s, 1, TC_MaxSectionWidthCm, 1.0f, 0);
+		w.InputNumber(VT_ID_W_INPUT_BASE + s, 110, 28, VT_ID_FONT_NORMAL, VT_ID_W_VAR_BASE + s, 1, VT_MaxWidthCm, 1.0f, 0);	// cm or in: VT_OnNumber checks the inch range
 		w.NumberVariable(VT_ID_W_VAR_BASE + s);
 	}
 }
@@ -1945,15 +1947,26 @@ float VT_RateIn(uint8_t r, float Shown)
 	return Result;
 }
 
-// an amount (or per minute) in litres, kg or seeds -> the product's unit, and back
+// calibration amounts (§ 27 V4): a tonne product's in kg (0.01 t = 10 kg was too coarse for a catch), else its own unit
+bool VT_CalInKg(uint8_t r)
+{
+	return (r < TCmaxRates && TCset.QuantityUnit[r] == TC_QTY_TONNE);
+}
+
+float VT_CalFactor(uint8_t r)
+{
+	return VT_CalInKg(r) ? 1.0f : VT_QtyFactor(r);
+}
+
+// a calibration amount (or per minute) in litres, kg or seeds -> the product's unit (kg for tonnes), and back
 float VT_AmountOut(uint8_t r, float Iso)
 {
-	return Iso / VT_QtyFactor(r);
+	return Iso / VT_CalFactor(r);
 }
 
 float VT_AmountIn(uint8_t r, float Shown)
 {
-	return Shown * VT_QtyFactor(r);
+	return Shown * VT_CalFactor(r);
 }
 
 float VT_AreaOut(float Ha)
@@ -1971,15 +1984,26 @@ float VT_SpeedIn(float Shown)
 	return VT_DistanceImperial() ? Shown * VT_KMH_PER_MPH : Shown;
 }
 
-// a section width: cm stored, whole inches shown when imperial
-uint32_t VT_WidthOut(uint16_t Cm)
+// a section width: mm stored (§ 27), whole cm or whole inches shown
+uint32_t VT_WidthOut(uint16_t Mm)
 {
-	return VT_DistanceImperial() ? static_cast<uint32_t>(Cm / VT_CM_PER_IN + 0.5f) : Cm;
+	return VT_DistanceImperial() ? static_cast<uint32_t>(Mm / (VT_CM_PER_IN * 10.0f) + 0.5f) : (Mm + 5u) / 10u;
 }
 
 uint32_t VT_WidthIn(uint32_t Shown)
 {
-	return VT_DistanceImperial() ? static_cast<uint32_t>(Shown * VT_CM_PER_IN + 0.5f) : Shown;
+	return VT_DistanceImperial() ? static_cast<uint32_t>(Shown * VT_CM_PER_IN * 10.0f + 0.5f) : Shown * 10u;
+}
+
+// the width range in the units shown (§ 27 V3): 2000 cm, 787 in (20 m)
+uint32_t VT_MaxWidthShown()
+{
+	return VT_DistanceImperial() ? VT_MaxWidthIn : VT_MaxWidthCm;
+}
+
+const char* VT_WidthRangeText()
+{
+	return VT_DistanceImperial() ? "Width 1 to 787 in" : "Width 1 to 2000 cm";
 }
 
 const char* VT_AreaAbbr()
@@ -2315,16 +2339,16 @@ void VT_ScanSections(uint8_t& budget)
 {
 	VT_SendNumber(VT_ID_W_COUNT_VAR, TCset.SectionCount, VT_SentWCount, budget);
 	VT_SendShown(VT_ID_W_HEAD2_CONTAINER, TCset.SectionCount > 8, VT_SentWHead2Shown, budget);
-	uint32_t totalCm = 0;		// the sections in use (TC_FullWidthM), in cm = hundredths of m
-	for (uint8_t s = 0; s < TCset.SectionCount && s < VT_SECTIONS; s++) totalCm += TCset.SectionWidthCm[s];
-	// § 26: hundredths of m, or of ft when imperial (user: Total in feet)
-	uint32_t total = VT_DistanceImperial() ? static_cast<uint32_t>(totalCm / (VT_M_PER_FT * 100.0f) * 100.0f + 0.5f) : totalCm;
+	uint32_t totalMm = 0;		// the sections in use (TC_FullWidthM)
+	for (uint8_t s = 0; s < TCset.SectionCount && s < VT_SECTIONS; s++) totalMm += TCset.SectionWidthMm[s];
+	// § 26: hundredths of m, or of ft when imperial (user: Total in feet); from mm (§ 27 V2)
+	uint32_t total = VT_DistanceImperial() ? static_cast<uint32_t>(totalMm / (VT_M_PER_FT * 10.0f) + 0.5f) : (totalMm + 5u) / 10u;
 	VT_SendNumber(VT_ID_W_TOTAL_VAR, total, VT_SentWTotal, budget);
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
 		bool shown = s < TCset.SectionCount;
 		VT_SendShown(VT_ID_W_CONTAINER_BASE + s, shown, VT_SentWShown[s], budget);
-		if (shown) VT_SendNumber(VT_ID_W_VAR_BASE + s, VT_WidthOut(TCset.SectionWidthCm[s]), VT_SentWWidth[s], budget);	// cm or in
+		if (shown) VT_SendNumber(VT_ID_W_VAR_BASE + s, VT_WidthOut(TCset.SectionWidthMm[s]), VT_SentWWidth[s], budget);	// cm or in
 	}
 }
 
@@ -2426,17 +2450,17 @@ void VT_ScanCalOverview(uint8_t& budget)
 	}
 }
 
-// a product's amount unit: its own quantity unit (§ 26 Q-B; was the ISO unit of its rate DDI)
+// a product's calibration amount unit: its own quantity unit (§ 26 Q-B), kg for tonnes (§ 27 V4)
 const char* VT_AmountUnit(uint8_t r)
 {
-	return VT_QtyAbbr(r);
+	return VT_CalInKg(r) ? "kg" : VT_QtyAbbr(r);
 }
 
 // built in a buffer: use it before the next call (VT_Want copies it)
 const char* VT_PerMinUnit(uint8_t r)
 {
 	static char text[12];
-	snprintf(text, sizeof(text), "%s/min", VT_QtyAbbr(r));
+	snprintf(text, sizeof(text), "%s/min", VT_AmountUnit(r));
 	return text;
 }
 
@@ -2935,13 +2959,13 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				break;
 			case VT_KEY_SAME:
 			{
-				uint16_t cm = TCset.SectionWidthCm[0];
-				const char* error = TC_SetAllWidths(cm);
+				uint16_t mm = TCset.SectionWidthMm[0];
+				const char* error = TC_SetAllWidths(mm);
 				if (error != nullptr) VT_Message(error);
 				else
 				{
 					char text[VT_MESSAGE_LENGTH + 1];
-					snprintf(text, sizeof(text), "All sections %lu %s", (unsigned long)VT_WidthOut(cm), VT_DistanceImperial() ? "in" : "cm");	// § 26
+					snprintf(text, sizeof(text), "All sections %lu %s", (unsigned long)VT_WidthOut(mm), VT_DistanceImperial() ? "in" : "cm");	// § 26
 					VT_Message(text);
 				}
 				VT_ForgetSectionsSent();
@@ -3037,7 +3061,7 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	}
 	else if (event.objectID == VT_ID_C_MEASURED || event.objectID == VT_ID_C_MEASURED_VAR)
 	{
-		if (TC_CalBin < 0 || !TC_CalSetMeasured(TC_CalBin, VT_AmountIn(TC_CalBin, event.value * 0.01f))) VT_Message("Amount out of range");	// product unit (§ 26 Q-B)
+		if (TC_CalBin < 0 || !TC_CalSetMeasured(TC_CalBin, VT_AmountIn(TC_CalBin, event.value * 0.01f))) VT_Message("Amount out of range");	// product unit (§ 26 Q-B), kg for tonnes (§ 27)
 		VT_SentCMeasured = VT_UNSENT;
 	}
 	else if (event.objectID == VT_ID_T_LEFT || event.objectID == VT_ID_T_LEFT_VAR)
@@ -3057,10 +3081,18 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	else if ((event.objectID >= VT_ID_W_INPUT_BASE && event.objectID < VT_ID_W_INPUT_BASE + VT_SECTIONS) ||
 		(event.objectID >= VT_ID_W_VAR_BASE && event.objectID < VT_ID_W_VAR_BASE + VT_SECTIONS))
 	{
-		// § 24 U4: a section's width, cm
+		// § 24 U4: a section's width, cm or in (§ 26) -> mm (§ 27); the range checked in the units shown (§ 27 V3)
 		uint8_t s = static_cast<uint8_t>((event.objectID >= VT_ID_W_VAR_BASE) ? event.objectID - VT_ID_W_VAR_BASE : event.objectID - VT_ID_W_INPUT_BASE);
-		uint32_t cm = VT_WidthIn(event.value);	// cm or inches -> cm (§ 26)
-		const char* error = TC_SetSectionWidth(s, static_cast<uint16_t>(cm > TC_MaxSectionWidthCm ? 0 : cm));
+		const char* error = TC_SectionEditRefused();
+		if (error == nullptr)
+		{
+			if (event.value < 1 || event.value > VT_MaxWidthShown()) error = VT_WidthRangeText();
+			else
+			{
+				uint32_t mm = VT_WidthIn(event.value);
+				error = TC_SetSectionWidth(s, static_cast<uint16_t>(mm > TC_MaxSectionWidthMm ? 0 : mm));
+			}
+		}
 		if (error != nullptr) VT_Message(error);
 		VT_ForgetSectionsSent();
 	}

@@ -71,11 +71,15 @@ const uint16_t TC_OBJ_DPT_WIDTH_BASE = 3100;
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
 const int TCsettingsAddr = 1024;		// after the sensors (253 + 6 x 124 = 997); nothing after it
-const uint16_t TCsettingsID = 0x544C;	// change when TCsettings changes shape (0x5444: one rate; 0x5445: no meter cal;
+const uint16_t TCsettingsID = 0x544D;	// change when TCsettings changes shape (0x5444: one rate; 0x5445: no meter cal;
 										// 0x5446: no control type; 0x5447: 2 bins, no operator rate / VR / mode;
 										// 0x5448: with the control mode byte, removed in § 18; 0x5449: no calibration;
 										// 0x544A: no name / units / density / minimum, § 21; 0x544B: meter unit + rate type,
-										// replaced by RC's quantity unit + density on / off)
+										// replaced by RC's quantity unit + density on / off; 0x544C: section widths in cm,
+										// same shape, loaded with the widths x 10 (§ 27 M2))
+const uint16_t TCsettingsID_CM = 0x544C;
+const uint16_t TC_MaxSectionWidthMm = 20000;
+const uint16_t TC_DefaultSectionWidthMm = 500;
 const uint8_t TCnoControlType = 255;	// TCsettings.ControlType not set by RC yet
 const float TC_MaxOperatorRate = 1.0e7f;	// per ha (seeds per ha reach millions)
 
@@ -131,7 +135,7 @@ struct TCsettings
 {
 	uint16_t Identifier = TCsettingsID;
 	uint8_t SectionCount = 8;
-	uint16_t SectionWidthCm[TCmaxSections] = { 50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50 };
+	uint16_t SectionWidthMm[TCmaxSections] = { 500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500 };	// § 27 M1 (was cm)
 	uint16_t RateDDI[TCmaxRates] = { 1, 1, 1, 1, 1, 1 };	// per sensor, setpoint rate DDI: 1 volume, 6 mass, 11 count per area (from RC)
 	float UnitsPerISO[TCmaxRates] = { 0.0f };		// per sensor, metered units per litre, kg or seed (from RC); 0 = not set
 	float MeterCal[TCmaxRates] = { 0.0f };			// per sensor, pulses per metered unit (from RC's 32509, which an ISOBUS product
@@ -243,13 +247,27 @@ void TC_LoadSettings()
 {
 	TCsettings Stored;
 	EEPROM.get(TCsettingsAddr, Stored);
-	if (Stored.Identifier == TCsettingsID && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
+	bool fromCm = (Stored.Identifier == TCsettingsID_CM);	// § 27 M2: the cm record, same shape: kept, widths x 10
+	if ((Stored.Identifier == TCsettingsID || fromCm) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
 	{
 		TCset = Stored;
+		if (fromCm)
+		{
+			for (uint8_t s = 0; s < TCmaxSections; s++)
+			{
+				uint32_t mm = static_cast<uint32_t>(TCset.SectionWidthMm[s]) * 10;
+				TCset.SectionWidthMm[s] = (mm > TC_MaxSectionWidthMm) ? TC_DefaultSectionWidthMm : static_cast<uint16_t>(mm);
+			}
+		}
 	}
 	else
 	{
+		fromCm = false;
 		TCset = TCsettings();	// defaults, not written until settings are saved
+	}
+	for (uint8_t s = 0; s < TCmaxSections; s++)
+	{
+		if (TCset.SectionWidthMm[s] < 1 || TCset.SectionWidthMm[s] > TC_MaxSectionWidthMm) TCset.SectionWidthMm[s] = TC_DefaultSectionWidthMm;
 	}
 	for (uint8_t r = 0; r < TCmaxRates; r++)
 	{
@@ -289,6 +307,11 @@ void TC_LoadSettings()
 		TC_IgnoreRequestUntil[r] = 0;
 	}
 	if (!(TCset.CalSpeedKmh >= TC_CalMinSpeed && TCset.CalSpeedKmh <= TC_CalMaxSpeed)) TCset.CalSpeedKmh = 8.0f;	// also NaN
+	if (fromCm)
+	{
+		TC_SaveSettings();		// written once as the mm record
+		Serial.println(F("TC: settings record moved to section widths in mm"));
+	}
 }
 
 // Terminal mode = the VT build (§ 18): the VT controls the board and AOG; the non-VT build is RC app
@@ -1352,7 +1375,7 @@ bool TC_SetSectionSwitch(uint8_t s, bool On)
 // The board is the authority: under any ISO TC its DDOP sections are what the TC uses for section control and
 // coverage. A change is saved (TCsettings, same shape) and re-uploads the DDOP. Refused with master on or during a
 // calibration run; returns why, nullptr = done.
-const uint16_t TC_MaxSectionWidthCm = 2000;
+// widths in mm (§ 27 M3): TC_MaxSectionWidthMm at the top
 
 const char* TC_SectionEditRefused()
 {
@@ -1382,49 +1405,49 @@ const char* TC_SetSectionCount(uint8_t Count)
 	return Result;
 }
 
-const char* TC_SetSectionWidth(uint8_t s, uint16_t Cm)
+const char* TC_SetSectionWidth(uint8_t s, uint16_t Mm)
 {
 	const char* Result = TC_SectionEditRefused();
 	if (Result == nullptr)
 	{
 		if (s >= TCmaxSections) Result = "No such section";
-		else if (Cm < 1 || Cm > TC_MaxSectionWidthCm) Result = "Width 1 to 2000 cm";
-		else if (Cm != TCset.SectionWidthCm[s])
+		else if (Mm < 1 || Mm > TC_MaxSectionWidthMm) Result = "Width 1 to 2000 cm";
+		else if (Mm != TCset.SectionWidthMm[s])
 		{
-			TCset.SectionWidthCm[s] = Cm;
+			TCset.SectionWidthMm[s] = Mm;
 			TC_GeometryChanged();
 			Serial.print(F("TC: section "));
 			Serial.print(s + 1);
 			Serial.print(F(" width "));
-			Serial.print(Cm);
-			Serial.println(F(" cm"));
+			Serial.print(Mm);
+			Serial.println(F(" mm"));
 		}
 	}
 	return Result;
 }
 
 // every section (also those past the count) the same width
-const char* TC_SetAllWidths(uint16_t Cm)
+const char* TC_SetAllWidths(uint16_t Mm)
 {
 	const char* Result = TC_SectionEditRefused();
 	if (Result == nullptr)
 	{
-		if (Cm < 1 || Cm > TC_MaxSectionWidthCm) Result = "Width 1 to 2000 cm";
+		if (Mm < 1 || Mm > TC_MaxSectionWidthMm) Result = "Width 1 to 2000 cm";
 		else
 		{
 			bool Changed = false;
 			for (uint8_t s = 0; s < TCmaxSections; s++)
 			{
-				if (TCset.SectionWidthCm[s] != Cm)
+				if (TCset.SectionWidthMm[s] != Mm)
 				{
-					TCset.SectionWidthCm[s] = Cm;
+					TCset.SectionWidthMm[s] = Mm;
 					Changed = true;
 				}
 			}
 			if (Changed) TC_GeometryChanged();
 			Serial.print(F("TC: all section widths "));
-			Serial.print(Cm);
-			Serial.println(F(" cm"));
+			Serial.print(Mm);
+			Serial.println(F(" mm"));
 		}
 	}
 	return Result;
@@ -1570,7 +1593,7 @@ float TC_ActiveWidthM()
 	for (uint8_t i = 0; i < TCset.SectionCount; i++)
 	{
 		bool on = (i < 8) ? bitRead(RelayLo, i) : bitRead(RelayHi, i - 8);
-		if (on) Result += TCset.SectionWidthCm[i] * 0.01f;
+		if (on) Result += TCset.SectionWidthMm[i] * 0.001f;
 	}
 	return Result;
 }
@@ -1631,7 +1654,7 @@ float TC_ActualRate(uint8_t r)
 float TC_FullWidthM()
 {
 	float Result = 0.0f;
-	for (uint8_t i = 0; i < TCset.SectionCount; i++) Result += TCset.SectionWidthCm[i] * 0.01f;
+	for (uint8_t i = 0; i < TCset.SectionCount; i++) Result += TCset.SectionWidthMm[i] * 0.001f;
 	return Result;
 }
 
@@ -2382,7 +2405,7 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 
 		// element numbers are unique in the DDOP: the device is 0, the boom 1, sections from 2, bins from 20
 		ddop->add_device_element(name, TC_ELEMENT_BOOM + 1 + i, TC_OBJ_BOOM, DeviceElementType::Section, sectionObjectID);
-		ddop->add_device_property("Width", static_cast<std::int32_t>(TCset.SectionWidthCm[i]) * 10, static_cast<std::uint16_t>(isobus::DataDescriptionIndex::DefaultWorkingWidth), TC_OBJ_DVP_WIDTH, widthPropertyID);
+		ddop->add_device_property("Width", static_cast<std::int32_t>(TCset.SectionWidthMm[i]), static_cast<std::uint16_t>(isobus::DataDescriptionIndex::DefaultWorkingWidth), TC_OBJ_DVP_WIDTH, widthPropertyID);
 
 		auto section = std::static_pointer_cast<isobus::task_controller_object::DeviceElementObject>(ddop->get_object_by_id(sectionObjectID));
 		if (section != nullptr)
@@ -2476,7 +2499,7 @@ void TC_PrintStatus()
 	for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
 	{
 		Serial.print(F(" "));
-		Serial.print(TCset.SectionWidthCm[s]);
+		Serial.print(TCset.SectionWidthMm[s] * 0.1f, 1);	// mm stored (§ 27)
 	}
 	Serial.print(F(" (full width "));
 	Serial.print(TC_FullWidthM(), 2);
