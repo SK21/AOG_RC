@@ -2206,6 +2206,14 @@ bool TC_ValueCommand(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 					Serial.print(F("TC: bin "));
 					Serial.print(r);
 					Serial.println(F(" refuses 158 = 1, VR off by the operator"));
+#if ISOBUS_VT
+					// the VT says why the TC's rate isn't taken (the TC only sees 158 = 0)
+					char name[TC_NameLength + 12];
+					VT_NameText(r, name, sizeof(name));
+					char note[48];		// VT_Message cuts it to the bar's length
+					snprintf(note, sizeof(note), "%s: Rx rate refused, Rx off", name);
+					VT_Message(note);
+#endif
 				}
 				TC_RxRequest[r] = Request;
 				TC_UpdateRx(r, true);

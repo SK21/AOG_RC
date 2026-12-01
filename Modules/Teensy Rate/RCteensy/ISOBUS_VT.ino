@@ -94,7 +94,7 @@ const uint16_t VT_ID_FONT_KEY = 106;		// 12 x 16 white: labels of the stateless 
 // key fonts are used by keys only (K2a): AgIsoVirtualTerminal seems to scale a font object once, where first drawn,
 // so a font shared with a mask (drawn 1:1) showed unscaled on the ~62 px keys
 const uint16_t VT_ID_FONT_BUTTON_LARGE = 108;	// 16 x 24 white: + / - on the product page (§ 21.18)
-const uint16_t VT_ID_FONT_PWM = 109;		// 12 x 16, the product page's Manual PWM line: grey in auto (user 2026-11-30)
+const uint16_t VT_ID_FONT_PWM = 109;		// 12 x 16, the product page's PWM line: black (no longer greyed in auto, user 2026-12-01)
 const uint16_t VT_ID_FONT_KEY_BLACK = 107;		// 12 x 16 black, keys only: state key labels on green / yellow (K3)
 // K3 (§ 21.18): a state key shows its label through an object pointer, switched between a white label (1300 + k)
 // and a black one (1500 + k). Change Font Attributes is not used on keys: AgIsoVirtualTerminal applied its size
@@ -131,10 +131,10 @@ const uint16_t VT_ID_BFRAME_PM = 132;		// product page + / - buttons 44 x 32: te
 const uint16_t VT_ID_BFRAME_WIDE = 133;		// product page Tank / Area buttons 170 x 34: teal face, edge (§ 23)
 const uint16_t VT_ID_BFRAME_BAR = 134;		// tank bar frame 44 x 220 (vertical, user 2026-11-30), 1 px, no fill
 const uint16_t VT_ID_FILL_BAR_EMPTY = 136;	// tank bar's empty part: silver, as the mask
-// the Manual PWM line's own look, so auto can grey it (user 2026-11-30: look disabled)
+// the PWM line's own objects: only the - / + faces change with auto / manual (user 2026-12-01)
 const uint16_t VT_ID_FILL_BUTTON_PM = 137;	// - / + face: teal, grey in auto
-const uint16_t VT_ID_FFRAME_PWM = 138;		// the PWM value's frame 114 x 24
-const uint16_t VT_ID_LINE_PWM = 139;		// its line: black, grey in auto
+const uint16_t VT_ID_FFRAME_PWM = 138;		// the PWM value's frame 64 x 24
+const uint16_t VT_ID_LINE_PWM = 139;		// its line: black
 const uint16_t VT_ID_FILL_BAR = 135;		// tank bar fill: green, red below 10 %
 const uint16_t VT_ID_MASK = 1000;			// run screen
 const uint16_t VT_ID_MASK_PRODUCT = 1001;
@@ -207,7 +207,7 @@ const uint16_t VT_ID_P_PLUS_LABEL = 2540;
 const uint8_t VT_KEYCODE_P_MINUS = 80;
 const uint8_t VT_KEYCODE_P_PLUS = 81;
 const uint8_t VT_P_LINES = 3;				// labels: Actual, Target, PWM output (§ 23 V1; the PWM one in its container)
-// § 23 V1: Tank and Area buttons (RC's main screen), the tank bar, the PWM line in a container hidden in auto
+// § 23 V1: Tank and Area buttons (RC's main screen), the tank bar, the PWM line in a container (always shown)
 const uint16_t VT_ID_P_TANK_BTN = 2541;
 const uint16_t VT_ID_P_TANK_LABEL = 2542;	// "Tank left" / "Tank applied" / "Bin empty"
 const uint16_t VT_ID_P_TANK = 2543;			// tenths of the quantity unit
@@ -222,7 +222,7 @@ const uint16_t VT_ID_P_BAR = 2552;			// fill rectangle, the whole inside of the 
 const uint16_t VT_ID_P_BAR_EMPTY = 2553;	// silver cover from the top, its height = the empty part: the level rises
 											// from the bottom (Change Size keeps the top-left corner)
 const uint16_t VT_ID_P_BAR_PCT = 2554;		// level as one text, "62%", centred over the bar (2555-2556 no longer used)
-const uint16_t VT_ID_P_PWM_CONTAINER = 2557;	// Manual PWM label, value, % and - / +: always shown, greyed and - / + disabled in auto
+const uint16_t VT_ID_P_PWM_CONTAINER = 2557;	// PWM label, value, % and - / +: always shown and active; - / + disabled in auto
 const uint8_t VT_KEYCODE_P_TANK = 82;
 const uint8_t VT_KEYCODE_P_AREA = 83;
 const uint16_t VT_BAR_WIDTH = 40;			// inside the 44 x 220 frame, 2 px from each side (vertical bar)
@@ -472,12 +472,10 @@ uint32_t VT_SentPTarget;
 uint32_t VT_SentPActual;
 uint32_t VT_SentPOpRate;
 uint32_t VT_SentPPWM;
-uint32_t VT_SentPPwmColour;		// the Manual PWM line's font colour: black manual, grey auto (user 2026-11-30)
 uint32_t VT_SentPMinusEnabled;	// - / + enabled in manual only
 uint32_t VT_SentPPlusEnabled;
 uint32_t VT_SentPPmFace;		// - / + face colour
 uint32_t VT_SentPPmText;		// - / + text colour
-uint32_t VT_SentPPwmFrame;		// the value's frame colour
 uint32_t VT_SentPTank;
 uint32_t VT_SentPArea;
 uint32_t VT_SentPBarWidth;
@@ -560,6 +558,7 @@ const uint32_t VT_HOLD_TIMEOUT_MS = 1500;
 const uint32_t VT_MESSAGE_MS = 4000;
 const uint32_t VT_NO_TC_AFTER_MS = 10000;	// the No TC warning waits until the TC has been down this long (§ 21.15 F5)
 const char* const VT_NO_TC_TEXT = "No TC: AOG rates and sections stopped";
+const uint32_t VT_NO_TC_RATE_AFTER_MS = 3000;	// "No TC rate" waits this long, so the 158 handshake doesn't flash it
 isobus::EventCallbackHandle VT_KeyListener;
 isobus::EventCallbackHandle VT_NumberListener;
 isobus::EventCallbackHandle VT_ButtonListener;
@@ -1424,7 +1423,7 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_P_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
 	for (uint8_t k = 0; k < VT_P_LINES; k++)
 	{
-		uint16_t font = (k == 2) ? VT_ID_FONT_PWM : VT_ID_FONT_NORMAL;	// Manual PWM: greyed in auto
+		uint16_t font = (k == 2) ? VT_ID_FONT_PWM : VT_ID_FONT_NORMAL;	// PWM line: its own font, always black
 		w.OutputString(VT_ID_P_LABEL_BASE + k, 180, 20, font, strlen(PLabel[k]), PLabel[k]);
 	}
 	w.OutputNumber(VT_ID_P_TARGET, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_TARGET_VAR, 0, 0.1f, 1);	// values framed, transparent (§ 21.17)
@@ -1449,15 +1448,15 @@ FLASHMEM void VT_BuildPool()
 	w.Rectangle(VT_ID_P_BAR_EMPTY, VT_BAR_WIDTH, VT_BAR_HEIGHT, VT_ID_LINE_BLACK, VT_ID_FILL_BAR_EMPTY, 0x0F);	// empty until the scan sizes it
 	w.FillAttributes(VT_ID_FILL_BAR_EMPTY, VT_SILVER);
 	w.OutputString(VT_ID_P_BAR_PCT, 48, 20, VT_ID_FONT_NORMAL, 4, "", VT_CENTRE_MIDDLE);	// "100%" fits
-	// the PWM line in a container, hidden in auto (V2)
+	// the PWM line in a container, always shown; - / + disabled in auto
 	const VT_Child pwmLine[] = {
 		{ VT_ID_P_LABEL_BASE + 2, 5, 8 },
-		{ VT_ID_FFRAME_PWM, 250 - VT_FRAME, 8 - VT_FRAME },	// its own frame: greyed in auto
+		{ VT_ID_FFRAME_PWM, 250 - VT_FRAME, 8 - VT_FRAME },	// its own frame, always black
 		{ VT_ID_P_PWM, 250, 8 },	// 60 wide, ends at 310 as the other values
 		{ VT_ID_P_PWM_UNIT, 316, 8 },
 		{ VT_ID_P_MINUS, 334, 2 },	// beside PWM output (§ 21.18 P2), 40 wide; + ends at 420, the bar starts at 436
 		{ VT_ID_P_PLUS, 380, 2 } };
-	w.Container(VT_ID_P_PWM_CONTAINER, VT_MASK_SIZE, 36, pwmLine, 6);	// always shown; greyed in auto by the scan
+	w.Container(VT_ID_P_PWM_CONTAINER, VT_MASK_SIZE, 36, pwmLine, 6);	// always shown; the scan disables - / + in auto
 	// operator rate in tenths per ha, 0 - 10,000,000 (TC_MaxOperatorRate); on the product settings page now (V6)
 	w.InputNumber(VT_ID_P_OPRATE, 110, 24, VT_ID_FONT_NORMAL, VT_ID_P_OPRATE_VAR, 0, 100000000UL, 0.1f, 1);
 	w.NumberVariable(VT_ID_P_OPRATE_VAR);
@@ -1827,12 +1826,10 @@ void VT_ForgetSent()
 	VT_SentPActual = VT_UNSENT;
 	VT_SentPOpRate = VT_UNSENT;
 	VT_SentPPWM = VT_UNSENT;
-	VT_SentPPwmColour = VT_UNSENT;
 	VT_SentPMinusEnabled = VT_UNSENT;
 	VT_SentPPlusEnabled = VT_UNSENT;
 	VT_SentPPmFace = VT_UNSENT;
 	VT_SentPPmText = VT_UNSENT;
-	VT_SentPPwmFrame = VT_UNSENT;
 	VT_SentPTank = VT_UNSENT;
 	VT_SentPArea = VT_UNSENT;
 	VT_SentPBarWidth = VT_UNSENT;
@@ -2159,15 +2156,11 @@ uint8_t VT_RxState(uint8_t r)
 	return Result;
 }
 
-// in the operator's words: is the map driving the product, and if not, why the base rate is used
-const char* VT_VariableRateText(uint8_t r)
+// Rx on here, the TC in command, but its rate not applied (red Rx key): the TC doesn't supply a rate (VR off at the
+// rate source, or a TC without rates). The bar says so (user 2026-12-01).
+bool VT_NoTcRate(uint8_t r)
 {
-	const char* Result = "On, no map (base rate)";
-	uint8_t rx = VT_RxState(r);
-	if (rx == VT_RX_MAP) Result = "On (map rate)";
-	else if (rx == VT_RX_OFF) Result = "Off (base rate)";
-	else if (!TC_InCommand) Result = "On, no job (base rate)";
-	return Result;
+	return TC_InCommand && VT_RxState(r) == VT_RX_NO_MAP;
 }
 
 // a state key's background colour (Change Background Colour, ISO 11783-6) and its label's colour (its own font,
@@ -2300,18 +2293,11 @@ void VT_ScanProduct(uint8_t& budget)
 		if (ISOBUSvt->send_change_size_command(VT_ID_P_BAR_EMPTY, VT_BAR_WIDTH, empty)) VT_SentPBarWidth = empty;	// sent value: the cover's height
 	}
 
-	// Manual PWM line: always shown; in auto its text is grey and - / + are disabled (user 2026-11-30, was hidden)
+	// PWM line: label, value and frame always active (user 2026-12-01); only - / + follow auto / manual: disabled in
+	// auto with grey faces and silver signs, enabled in manual with teal faces and white signs
 	bool manual = !AutoOn[r];
-	VT_SendFontColour(VT_ID_FONT_PWM, manual ? VT_BLACK : VT_GREY, VT_SentPPwmColour, budget);
 	VT_SendEnabled(VT_ID_P_MINUS, manual, VT_SentPMinusEnabled, budget);
 	VT_SendEnabled(VT_ID_P_PLUS, manual, VT_SentPPlusEnabled, budget);
-	// and look disabled: the value's frame grey, - / + grey faces with silver signs (manual: black frame, teal / white)
-	uint8_t frame = manual ? VT_BLACK : VT_GREY;
-	if (frame != VT_SentPPwmFrame && budget > 0)
-	{
-		budget--;
-		if (ISOBUSvt->send_change_line_attributes(VT_ID_LINE_PWM, frame, 1, 0xFFFF)) VT_SentPPwmFrame = frame;
-	}
 	VT_SendColour(VT_ID_FILL_BUTTON_PM, manual ? VT_TEAL : VT_GREY, VT_SentPPmFace, budget);
 	uint8_t sign = manual ? VT_WHITE : VT_SILVER;
 	if (sign != VT_SentPPmText && budget > 0)
@@ -2366,6 +2352,7 @@ void VT_StatusText(uint8_t r, char* out, size_t size)
 		else if (rx == VT_RX_MAP) source = "map rate";
 		else if (rx == VT_RX_OFF) source = "base rate";
 		else if (!TC_InCommand) source = "base rate, no job";
+		else source = "base rate, no Rx rate";
 		snprintf(out, size, "Applying: %s", source);
 	}
 }
@@ -2550,12 +2537,38 @@ void VT_Scan()
 		// F7: a re-upload the board started itself restarts the count, so several quick units changes don't show it
 		uint32_t from = tcDownSince;
 		if (TC_ReuploadAt != 0 && static_cast<int32_t>(TC_ReuploadAt - from) > 0) from = TC_ReuploadAt;
-		noTC = (millis() - from >= VT_NO_TC_AFTER_MS);
+		noTC = static_cast<int32_t>(millis() - from) >= static_cast<int32_t>(VT_NO_TC_AFTER_MS);	// signed, as noRate below
 	}
+	// No TC rate (user 2026-12-01): every page, while a product's Rx is on and the TC's rate isn't applied, after
+	// VT_NO_TC_RATE_AFTER_MS in a row so the 158 handshake or a DDOP re-upload doesn't flash it. First product + "+N more".
+	static uint32_t noRateSince = 0;	// 0 = no product without a TC rate
+	uint8_t noRateCount = 0;
+	uint8_t noRateFirst = 0;
+	for (uint8_t i = 0; i < VT_ProductCount(); i++)
+	{
+		if (VT_NoTcRate(i))
+		{
+			if (noRateCount == 0) noRateFirst = i;
+			noRateCount++;
+		}
+	}
+	if (noRateCount == 0) noRateSince = 0;
+	else if (noRateSince == 0) noRateSince = millis() | 1;
+	// signed: a start set to millis() | 1 can be 1 ms ahead, which unsigned reads as ~49 days (flashed the line)
+	bool noRate = (noRateSince != 0) && static_cast<int32_t>(millis() - noRateSince) >= static_cast<int32_t>(VT_NO_TC_RATE_AFTER_MS);
 	// § 23 V4: on the product page the bar shows the product's status when nothing else is up
 	bool status = (VT_ActiveMask == VT_ID_MASK_PRODUCT);
 	if (VT_MessageUntil != 0) VT_Want(VT_SLOT_MESSAGE, VT_MessageText);
 	else if (noTC) VT_Want(VT_SLOT_MESSAGE, VT_NO_TC_TEXT);
+	else if (noRate)
+	{
+		char name[TC_NameLength + 12];
+		VT_NameText(noRateFirst, name, sizeof(name));
+		char noRateText[VT_MESSAGE_LENGTH + 1];
+		if (noRateCount > 1) snprintf(noRateText, sizeof(noRateText), "No Rx rate available: %s +%u", name, noRateCount - 1);
+		else snprintf(noRateText, sizeof(noRateText), "No Rx rate available: %s", name);
+		VT_Want(VT_SLOT_MESSAGE, noRateText);
+	}
 	else if (status)
 	{
 		char statusText[VT_MESSAGE_LENGTH + 1];
@@ -2563,7 +2576,7 @@ void VT_Scan()
 		VT_Want(VT_SLOT_MESSAGE, statusText);
 	}
 	// F6: shown only once its new text is on the VT (no stale text); hidden at once; kept shown while its text changes
-	bool barWanted = (VT_MessageUntil != 0) || noTC || status;
+	bool barWanted = (VT_MessageUntil != 0) || noTC || noRate || status;
 	const VT_StringSlot& bar = VT_Str[VT_SLOT_MESSAGE];
 	bool textThere = bar.SentValid && (strcmp(bar.Want, bar.Sent) == 0);
 	bool barShown = (VT_SentMessageShown == 1);
