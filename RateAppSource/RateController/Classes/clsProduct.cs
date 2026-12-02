@@ -1235,7 +1235,7 @@ namespace RateController.Classes
                     {
                         Result = RxCases.Error;
                     }
-                    else if (State == 0)
+                    else if (State == 0 || State == 3)  // 3 = not installed: a refusal (#44, 2026-12-02)
                     {
                         if (cRxSeen1)
                         {

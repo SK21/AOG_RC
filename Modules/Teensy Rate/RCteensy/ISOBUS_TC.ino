@@ -122,8 +122,10 @@ bool TC_RateIgnoredLogged[TCmaxRates];
 bool TC_DefaultOn = true;					// serial d (bench tool): the default rate property in the DDOP
 bool TC_DefaultChanged = false;				// operator rate changed: DDOP re-upload once master is off
 
-// ---- bench tools (Group 2 step 3 tests), serial r / x / d ----
+// ---- bench tools (Group 2 step 3 tests), serial r / x / n / d ----
 bool TC_RefuseNext[TCmaxRates];				// serial r<bin>: answer the next 158 = 1 with 0
+bool TC_NotInstalled[TCmaxRates];			// serial n<bin>: 158 = 3 (not installed), reported and answered, until n<bin>
+											// again. Not cleared when the TC is lost, so it holds across a TC restart
 uint8_t TC_IgnoreCount[TCmaxRates];			// serial x<bin> [n]: ignore the next n 158 commands completely
 uint32_t TC_IgnoreRequestUntil[TCmaxRates];	// ...and no answer to 158 requests until then (millis), so the TC's
 											// confirm request 1 s after an ignored command gets none. A window, not a one-shot:
@@ -1537,7 +1539,7 @@ void TC_SetOperatorRate(uint8_t r, float Rate)
 // Answer = called for the TC's own 158 command.
 void TC_UpdateRx(uint8_t r, bool Answer)
 {
-	uint8_t NewRx = (TC_RxRequest[r] && !TCset.VrOff[r]) ? 1 : 0;
+	uint8_t NewRx = TC_NotInstalled[r] ? 3 : ((TC_RxRequest[r] && !TCset.VrOff[r]) ? 1 : 0);
 	bool Changed = NewRx != TC_Rx[r];
 	// Q-a: on the TC's own 158 = 1 the setpoint resets and the TC sends it straight after. When the operator turns
 	// VR back on the TC sends nothing (AOG-TC, bench 2026-11-27), so the TC's latest rate, kept while 158 = 0, applies.
@@ -2142,7 +2144,7 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			{
 				// bench tool: x<bin> also swallows the requests in the window after an ignored command
 				Result = !(TC_IgnoreRequestUntil[r] != 0 && static_cast<int32_t>(millis() - TC_IgnoreRequestUntil[r]) < 0);
-				value = TC_Rx[r];
+				value = TC_NotInstalled[r] ? 3 : TC_Rx[r];	// n<bin>: 3 also after a TC restart (TC_ClearCommands sets 0)
 			}
 			else if (DDI == DDI_RX_SOURCE)
 			{
@@ -2637,6 +2639,7 @@ void TC_PrintStatus()
 // Bench tools for the Group 2 step 3 tests (TC_RX_DDIS):
 //   r<bin>      refuse the next 158 = 1 (answer 0)
 //   x<bin> [n]  ignore the next n 158 commands (default 1): no change, no report, no answer to the request after
+//   n<bin>      158 = 3 (not installed) on / off: reported, and every 158 command and request answered with 3
 //   d           default rate property in the DDOP on / off (DDOP re-uploaded)
 // <bin> is 0-5 (Rate 1 - Rate 6). One command per line.
 void TC_SerialCommands()
@@ -2758,11 +2761,19 @@ void TC_SerialCommands()
 					Serial.print(n);
 					Serial.println(F(" 158 command(s)"));
 				}
+				else if (Cmd == 'n' && BinOk)
+				{
+					TC_NotInstalled[Bin] = !TC_NotInstalled[Bin];
+					Serial.print(F("TC bench: bin "));
+					Serial.print(Bin);
+					Serial.println(TC_NotInstalled[Bin] ? F(" 158 not installed (3) on") : F(" 158 not installed (3) off"));
+					TC_UpdateRx(Bin, false);	// the change goes to the TC at once
+				}
 #endif
 				else
 				{
 #if TC_RX_DDIS
-					Serial.println(F("TC: M, o<bin> <rate>, v<bin>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, ?; bench r<bin>, x<bin> [n], d"));
+					Serial.println(F("TC: M, o<bin> <rate>, v<bin>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, ?; bench r<bin>, x<bin> [n], n<bin>, d"));
 #else
 					Serial.println(F("TC: M, o<bin> <rate>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, ?"));
 #endif
