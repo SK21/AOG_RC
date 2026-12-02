@@ -1207,7 +1207,8 @@ namespace RateController.Classes
             return Result;
         }
 
-        /// <summary>Why this ISOBUS product isn't on RC's rate (cases 1-6), or None. Cases 1-4 only with VR on;
+        /// <summary>Why this ISOBUS product isn't on RC's rate (cases 1-6), or None. Cases 1-4 only with RC's rate
+        /// (RcRate: VR on, and on the map in ISOBUS mode: a hand-back RC chose isn't a refusal);
         /// 5 and 6 whatever VR is. An old 15-byte 0xF5, or a channel without DDI 158, gives none of 1-4.</summary>
         public RxCases RxCase()
         {
@@ -1224,7 +1225,7 @@ namespace RateController.Classes
                 {
                     Result = RxCases.NoMatch;
                 }
-                else if (Props.VariableRateEnabled && Extended && Has158)
+                else if (RcRate() && Extended && Has158)
                 {
                     if (NoReply)
                     {
@@ -1285,17 +1286,26 @@ namespace RateController.Classes
             return Result;
         }
 
-        /// <summary>True when the implement isn't using RC's rate for this ISOBUS product: VR off, or cases 1-4.
-        /// The target then shows "Implement". Cases 5 and 6 aren't included: nothing reports the implement's state.</summary>
+        /// <summary>True when the implement isn't using RC's rate for this ISOBUS product: VR off or off the map
+        /// (RcRate false), or cases 1-4. The target then shows "Implement". Cases 5 and 6 aren't included: nothing
+        /// reports the implement's state.</summary>
         public bool ImplementOwnRate()
         {
             bool Result = false;
             if (Core.TCrate != null && Core.TCrate.Announced(cProductID))
             {
                 RxCases Case = RxCase();
-                Result = !Props.VariableRateEnabled || (Case >= RxCases.TurnedOff && Case <= RxCases.NoReply);
+                Result = !RcRate() || (Case >= RxCases.TurnedOff && Case <= RxCases.NoReply);
             }
             return Result;
+        }
+
+        /// <summary>True when RC's rate goes to the implement: VR on and, in ISOBUS mode, the target comes from a map
+        /// zone. Off the map (base rate) ISOBUS mode hands back (DDI 158 = 0), so the implement runs its own base rate
+        /// set on its VT (RC_Isobus_Mode_Design.md § 12a). Reads the zone state of the last TargetRate().</summary>
+        public bool RcRate()
+        {
+            return Props.VariableRateEnabled && (!Props.IsobusMode || MapController.InZone(cProductID));
         }
 
         // Update(): note 158 = 1 when the implement reports it

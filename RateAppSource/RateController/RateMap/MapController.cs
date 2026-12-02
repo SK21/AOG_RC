@@ -394,6 +394,12 @@ namespace RateController.RateMap
             return Result;
         }
 
+        /// <summary>True when the product's last target (GetRateWithLookAhead) came from a map zone, not the base rate.</summary>
+        public static bool InZone(int RateID)
+        {
+            return ZnOverlays != null && ZnOverlays.InZone(RateID);
+        }
+
         public static double GetRateWithLookAhead(int RateID)
         {
             double Result = 0.0;

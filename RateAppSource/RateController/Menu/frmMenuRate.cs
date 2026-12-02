@@ -403,6 +403,9 @@ namespace RateController.Menu
             bool Isobus = Props.IsobusMode;
             ValveType.Enabled = !Isobus;
             FlowCal.Enabled = !Isobus;
+
+            // ISOBUS mode: off the map the implement runs its own base rate (set on its VT), RC's isn't used (§ 12a)
+            lbBaseRate.Enabled = !Isobus;
         }
 
         private void SetLanguage()

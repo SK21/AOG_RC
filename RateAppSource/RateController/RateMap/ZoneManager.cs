@@ -25,6 +25,7 @@ namespace RateController.RateMap
         private GMapOverlay cAppliedOverlay;
         private List<MapZone> cAppliedZonesList = new List<MapZone>();
         private double[] cLookAheadSeconds = new double[Props.MaxProducts - 2];
+        private readonly bool[] cInZone = new bool[Props.MaxProducts - 2];   // last target came from a zone, not the base rate
         private GMapOverlay cNewZoneMarkerOverlay;
         private bool cShowApplied;
         private bool cShowTarget;
@@ -520,9 +521,17 @@ namespace RateController.RateMap
             return Result;
         }
 
+        /// <summary>True when the last target for the product came from a map zone with a rate for it, false when
+        /// it was the base rate (off the map, or no map). ISOBUS mode hands back to the implement off the map.</summary>
+        public bool InZone(int productIndex)
+        {
+            return productIndex >= 0 && productIndex < cInZone.Length && cInZone[productIndex];
+        }
+
         public double GetTargetRateWithLookAhead(int productIndex, PointLatLng tractorPos, double headingDegrees, double speedMetersPerSecond)
         {
             double targetRate = 0.0;
+            bool inZone = false;
 
             try
             {
@@ -557,13 +566,14 @@ namespace RateController.RateMap
                                 if (zoneToUse.Rates.TryGetValue(productKey, out value))
                                 {
                                     targetRate = value;
+                                    inZone = true;
                                 }
                             }
                         }
                     }
                     else
                     {
-                        // use current rate
+                        // use current rate (the base-rate zone when the tractor is in no zone)
                         zoneToUse = CurrentZone.Zone;
                         if (zoneToUse != null && zoneToUse.Rates != null)
                         {
@@ -573,9 +583,11 @@ namespace RateController.RateMap
                             if (zoneToUse.Rates.TryGetValue(productKey, out value))
                             {
                                 targetRate = value;
+                                inZone = CurrentZone.IsDefined;
                             }
                         }
                     }
+                    if (productIndex < cInZone.Length) cInZone[productIndex] = inZone;
 
                     // auto-tune user-provided look-ahead time (persisted)
                     AutoTuneLookAhead(productIndex, targetRate);

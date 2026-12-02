@@ -49,6 +49,7 @@ namespace RateController.Classes
         private readonly int[] LastValue;
         private readonly DateTime[] LastRxOffSent;      // VR off: DDI 158 = 0 per channel every ResendMs
         private readonly bool[] Sending;                // the channel is announced: ISOBUS, enabled, its unit can be sent
+        private readonly bool[] LastRcRate;             // RC's rate (setpoints) on the last tick, else DDI 158 = 0
         private bool LastVR;                            // VR as on the last tick
         private readonly DateTime StartTime = DateTime.Now;
         private const ushort DDIrxState = 158;          // Prescription Control State (Group2_Step3_Prescription_State_Design.md)
@@ -103,6 +104,7 @@ namespace RateController.Classes
             LastRxOffSent = new DateTime[RateProducts];
             AskedTime = new DateTime?[RateProducts];
             Sending = new bool[RateProducts];
+            LastRcRate = new bool[RateProducts];
             LastVR = Props.VariableRateEnabled;
             Actuals = new TCActuals[RateProducts];
             for (int i = 0; i < RateProducts; i++) Actuals[i] = new TCActuals();
@@ -594,6 +596,11 @@ namespace RateController.Classes
                     bool On = Prd.Enabled && DDI != 0;
                     byte Channel = (byte)(i + 1);
 
+                    // the target first: it also updates the map's zone state that RcRate reads. RC's rate = VR on and,
+                    // in ISOBUS mode, inside a map zone; off the map DDI 158 = 0 hands back (design § 12a)
+                    int Value = (VR && On) ? Prd.TCvalue() : 0;
+                    bool RcRate = Prd.RcRate();
+
                     if (On != Sending[i])
                     {
                         Sending[i] = On;
@@ -601,20 +608,26 @@ namespace RateController.Classes
                             + (On ? ": on channel " + Channel.ToString() + ", DDI " + DDI.ToString() : ": stopped"));
                         LastDDI[i] = 0;
                         LastRxOffSent[i] = DateTime.MinValue;
-                        if (On && VR) Prd.RxRequest();      // a new request: case 1 vs 2 counts from here
+                        if (On && RcRate) Prd.RxRequest();  // a new request: case 1 vs 2 counts from here
                     }
-                    else if (On && VRchanged)
+                    else if (On && RcRate != LastRcRate[i])
                     {
                         LastDDI[i] = 0;                     // the first message of the new mode goes at once
                         LastRxOffSent[i] = DateTime.MinValue;
-                        if (VR) Prd.RxRequest();
+                        if (RcRate) Prd.RxRequest();
+                        if (VR && !VRchanged)
+                        {
+                            // VR stayed on: the tractor crossed a zone edge
+                            Core.PgnLog.Note(PgnLink.TC, "product " + Channel.ToString()
+                                + (RcRate ? ": in a map zone, RC's rate" : ": off the map, implement's own rate (DDI 158 = 0)"));
+                        }
                     }
+                    LastRcRate[i] = RcRate;
 
                     if (On)
                     {
-                        if (VR)
+                        if (RcRate)
                         {
-                            int Value = Prd.TCvalue();
                             if (Value != LastValue[i] || DDI != LastDDI[i] || (Now - LastSent[i]).TotalMilliseconds >= ResendMs)
                             {
                                 Send(DDI, Value, Channel);
