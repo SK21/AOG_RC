@@ -212,7 +212,7 @@ namespace RateController.Forms
             prod3.Visible = Full;
             prod4.Visible = Full;
             prod5.Visible = Full;
-            Fans.Visible = Full;
+            Fans.Visible = Full && !Props.IsobusMode;     // ISOBUS mode: fans hidden (RC_Isobus_Mode_Design.md § 5)
             pbAOGstatus.Visible = Full;
             btnUnits.Visible = Full;
             btnTarget.Visible = Full;
@@ -691,6 +691,7 @@ namespace RateController.Forms
             }
 
             SwitchDisplay(false);
+            ApplyVisibility();      // SwitchDisplay only applies it on a change; the Fans tab depends on the mode
             UpdateSwitches();
             UpdateForm();
 

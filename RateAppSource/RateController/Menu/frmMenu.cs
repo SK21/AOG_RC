@@ -101,7 +101,7 @@ namespace RateController
                             Expanded = false;
                             butFile.Visible = true;
                             butProducts.Visible = true;
-                            butMachine.Visible = true;
+                            butMachine.Visible = !Props.IsobusMode;
                             butModules.Visible = true;
                             butHelpScreen.Visible = true;
                         }
@@ -191,7 +191,8 @@ namespace RateController
         {
             if (NewID < 0) NewID = 0;
             if (NewID > Props.MaxProducts - 1) NewID = Props.MaxProducts - 1;
-            if (NoFans && NewID > Props.MaxProducts - 3) NewID = Props.MaxProducts - 3;
+            // ISOBUS mode: fans are hidden (RC_Isobus_Mode_Design.md § 5)
+            if ((NoFans || Props.IsobusMode) && NewID > Props.MaxProducts - 3) NewID = Props.MaxProducts - 3;
             cCurrentProduct = Core.Products.Item(NewID);
 
             // Mode, Monitoring and Data don't apply to a fan; Control (PID) and Mode don't apply to an ISOBUS
@@ -567,7 +568,7 @@ namespace RateController
                             Expanded = false;
                             butFile.Visible = true;
                             butProducts.Visible = true;
-                            butMachine.Visible = true;
+                            butMachine.Visible = !Props.IsobusMode;
                             butModules.Visible = true;
                             butHelpScreen.Visible = true;
                             butMachine.Top = (int)butMachine.Tag;
@@ -577,7 +578,7 @@ namespace RateController
                             Expanded = true;
                             butFile.Visible = false;
                             butProducts.Visible = false;
-                            butMachine.Visible = true;
+                            butMachine.Visible = !Props.IsobusMode;
                             butModules.Visible = false;
                             butHelpScreen.Visible = false;
                             butMachine.Tag = butMachine.Top;
@@ -700,7 +701,7 @@ namespace RateController
                             Expanded = false;
                             butFile.Visible = true;
                             butProducts.Visible = true;
-                            butMachine.Visible = true;
+                            butMachine.Visible = !Props.IsobusMode;
                             butModules.Visible = true;
                             butHelpScreen.Visible = true;
                             butModules.Top = (int)butModules.Tag;
@@ -839,10 +840,11 @@ namespace RateController
                     this.SuspendLayout();
                     try
                     {
+                        // ISOBUS mode: no Control (PID) or Mode, the implement applies the rate (§ 5)
                         butRate.Visible = !Expanded;
-                        butControl.Visible = !Expanded;
+                        butControl.Visible = !Expanded && !Props.IsobusMode;
                         butSettings.Visible = !Expanded;
-                        butMode.Visible = !Expanded;
+                        butMode.Visible = !Expanded && !Props.IsobusMode;
                         butMonitor.Visible = !Expanded;
                         butData.Visible = !Expanded;
 
@@ -851,7 +853,7 @@ namespace RateController
                             Expanded = false;
                             butFile.Visible = true;
                             butProducts.Visible = true;
-                            butMachine.Visible = true;
+                            butMachine.Visible = !Props.IsobusMode;
                             butModules.Visible = true;
                             butHelpScreen.Visible = true;
                             butProducts.Top = (int)butProducts.Tag;
@@ -876,13 +878,16 @@ namespace RateController
                             Pos += SubSpacing;
                             butRate.Top = Pos;
 
-                            butControl.Left = butFile.Left + SubOffset;
-                            Pos += SubSpacing;
-                            butControl.Top = Pos;
+                            if (!Props.IsobusMode)
+                            {
+                                butControl.Left = butFile.Left + SubOffset;
+                                Pos += SubSpacing;
+                                butControl.Top = Pos;
 
-                            butMode.Left = butFile.Left + SubOffset;
-                            Pos += SubSpacing;
-                            butMode.Top = Pos;
+                                butMode.Left = butFile.Left + SubOffset;
+                                Pos += SubSpacing;
+                                butMode.Top = Pos;
+                            }
 
                             butMonitor.Left = butFile.Left + SubOffset;
                             Pos += SubSpacing;
@@ -1437,6 +1442,15 @@ namespace RateController
             btnHelp.Top = this.Height - 75;
             butClose.Left = 120;
             butClose.Top = this.Height - 75;
+            if (Props.IsobusMode)
+            {
+                // ISOBUS mode: every Machine page is RC-board machine control (§ 5), so Machine goes and
+                // Modules and Help move up a slot
+                int Slot = butModules.Top - butMachine.Top;
+                butMachine.Visible = false;
+                butModules.Top -= Slot;
+                butHelpScreen.Top -= Slot;
+            }
             if (LoadLast) LoadLastScreen();
             SetLanguage();
             ShowProfile();
@@ -1482,11 +1496,34 @@ namespace RateController
             btn.FlatAppearance.BorderColor = Color.Blue;
         }
 
+        // pages not shown in ISOBUS mode (RC_Isobus_Mode_Design.md § 5), so the last screen isn't reopened there
+        private static bool IsobusHiddenPage(string Name)
+        {
+            bool Result = false;
+            switch (Name)
+            {
+                case "frmMenuControl":
+                case "frmMenuMode":
+                case "frmMenuCalibrate":
+                case "frmMenuRateGraph":
+                case "frmMenuSections":
+                case "frmMenuRelays":
+                case "frmMenuSwitches":
+                case "frmMenuPrimed":
+                case "frmMenuPressure":
+                case "frmMenuProfiles":
+                    Result = true;
+                    break;
+            }
+            return Result;
+        }
+
         private void LoadLastScreen()
         {
             try
             {
                 string Last = Props.CurrentMenuName;
+                if (Props.IsobusMode && IsobusHiddenPage(Last)) Last = "";
                 if (Props.IsFormNameValid(Last) || Last == "")
                 {
                     Form fs;

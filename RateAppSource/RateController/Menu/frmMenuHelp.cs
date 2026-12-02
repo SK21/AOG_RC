@@ -141,6 +141,7 @@ namespace RateController.Menu
             MainMenu.MenuMoved += MainMenu_MenuMoved;
             this.BackColor = Properties.Settings.Default.MainBackColour;
             PositionForm();
+            butGraph.Visible = !Props.IsobusMode;   // ISOBUS mode: no rate graph, the implement controls the rate (§ 5)
             timer1.Enabled = true;
             lbIP.Text = Core.UDPmodules.SubNet;
             lbAppVersion.Text = Props.AppVersion();

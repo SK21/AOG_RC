@@ -149,7 +149,7 @@ namespace RateController.Menu
 
             if (ckOffRate.Checked)
             {
-                tbOffRate.Enabled = true;
+                tbOffRate.Enabled = !Props.IsobusMode;
             }
             else
             {
@@ -325,10 +325,14 @@ namespace RateController.Menu
             // (greyed, values kept for RC boards mode)
             grpSensor.Enabled = Enabled && !Props.IsobusMode;
             grpMinUPM.Enabled = Enabled && !Props.IsobusMode;
-            ckOffRate.Enabled = Enabled;
-            tbOffRate.Enabled = Enabled;
+
+            // ISOBUS mode: placement from the implement list enables the product, the rate alarm is the
+            // implement's (§ 12) and a scale module is an RC-board feature
+            ckEnabled.Enabled = !Props.IsobusMode;
+            ckOffRate.Enabled = Enabled && !Props.IsobusMode;
+            tbOffRate.Enabled = Enabled && !Props.IsobusMode;
             ckDefault.Enabled = Enabled;
-            ckScale.Enabled = Enabled;
+            ckScale.Enabled = Enabled && !Props.IsobusMode;
             ckSeparateDisplay.Enabled = Enabled;
         }
 

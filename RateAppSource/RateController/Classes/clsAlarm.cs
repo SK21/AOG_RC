@@ -147,13 +147,12 @@ namespace RateController.Classes
             bool[] NewPressure = new bool[Props.MaxModules];
             bool[] NewRx = new bool[Props.MaxProducts];
 
-            bool Working = Core.Sections.WorkRatePerHour() > 0;
+            bool Working = Core.Sections.Working();
             RxAlarmIsOn = false;
             foreach (clsProduct Prd in Core.Products.Items)
             {
-                // ISOBUS product (step 3 design § 4): an Rx alarm while working when it isn't on RC's rate
-                // (RxCase allows cases 1-4 only with VR on, 5-6 always); the off-rate alarm only when it is,
-                // so the two never show together
+                // ISOBUS mode (step 3 design § 4): an Rx alarm while working when it isn't on RC's rate
+                // (RxCase allows cases 1-4 only with VR on, 5-6 always)
                 bool OffRateApplies = true;
                 if (Props.IsobusMode)
                 {
@@ -163,7 +162,9 @@ namespace RateController.Classes
                         NewRx[Prd.ID] = true;
                         RxAlarmIsOn = true;
                     }
-                    OffRateApplies = Props.VariableRateEnabled && Case == RxCases.None;
+                    // no off-rate alarm in ISOBUS mode: the implement has the same target and raises the rate
+                    // alarm (VT rate alarm), one fault, one alarm (RC_Isobus_Mode_Design.md § 12)
+                    OffRateApplies = false;
                 }
 
                 // a started fan (Control Speed) is checked at any time, after a spin-up grace;

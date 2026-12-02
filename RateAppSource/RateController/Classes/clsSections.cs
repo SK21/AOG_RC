@@ -168,6 +168,24 @@ namespace RateController.Classes
             return Result;
         }
 
+        // working = sections on and moving. ISOBUS mode: RC's section widths mean nothing there, so it is any of
+        // AOG's sections on (PGN 229, or 254's relay bytes) and moving (RC_Isobus_Mode_Design.md § 12)
+        public bool Working()
+        {
+            bool Result;
+            if (Props.IsobusMode)
+            {
+                bool AnyOn = false;
+                for (int i = 0; i < Props.MaxSections && !AnyOn; i++) AnyOn = Core.AOGsections.SectionIsOn(i);
+                Result = AnyOn && Props.RealSpeed_KMH >= 0.1;
+            }
+            else
+            {
+                Result = WorkRatePerHour() > 0;
+            }
+            return Result;
+        }
+
         public double WorkRatePerHour()
         {
             double Result = 0;
