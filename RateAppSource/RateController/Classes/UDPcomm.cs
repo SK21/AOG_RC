@@ -16,7 +16,7 @@ namespace RateController
         // learned subnets: a subnet modules were heard on drops out this long after the last packet
         private const int LearnedExpirySec = 30;
 
-        private readonly frmMain mf;
+        private readonly frmMainBase mf;
         private readonly Dictionary<string, DateTime> cLearned = new Dictionary<string, DateTime>();   // subnet broadcast -> last heard (UTC), socket thread writes
         private readonly Dictionary<string, string> cBroadcastOf = new Dictionary<string, string>();  // sender address -> its subnet broadcast (BroadcastFor), under LearnedLock
         private readonly bool cLearnSubnets;
@@ -36,7 +36,7 @@ namespace RateController
         private volatile bool Running = false;
         private Socket sendSocket;
 
-        public UDPComm(frmMain CallingForm, int ReceivePort, int SendToPort, int SendFromPort, string ConnectionName, string DestinationEndPoint = "", bool LearnSubnets = false)
+        public UDPComm(frmMainBase CallingForm, int ReceivePort, int SendToPort, int SendFromPort, string ConnectionName, string DestinationEndPoint = "", bool LearnSubnets = false)
         {
             // LearnSubnets: also send to every subnet data has arrived from recently, not just the
             // selected one. Modules on the tablet hotspot (192.168.137.x) or the PC's WiFi are heard

@@ -46,7 +46,7 @@ namespace RateController.Classes
         private readonly DateTime[] LastRxOffSent;      // VR off: DDI 158 = 0 per channel every ResendMs
         private readonly bool[] Sending;                // the channel is announced: ISOBUS, enabled, its unit can be sent
         private readonly bool[] LastRcRate;             // RC's rate (setpoints) on the last tick, else DDI 158 = 0
-        private bool LastVR;                            // VR as on the last tick
+        private bool?[] LastVR;                         // each product's VR as on the last tick (null = not seen yet)
         private readonly DateTime StartTime = DateTime.Now;
         private const ushort DDIrxState = 158;          // Prescription Control State (Group2_Step3_Prescription_State_Design.md)
         private const int StartupHoldSeconds = 5;       // no "no TC" case right after RC starts
@@ -106,7 +106,7 @@ namespace RateController.Classes
             AskedTime = new DateTime?[RateProducts];
             Sending = new bool[RateProducts];
             LastRcRate = new bool[RateProducts];
-            LastVR = Props.VariableRateEnabled;
+            LastVR = new bool?[RateProducts];
             Actuals = new TCActuals[RateProducts];
             for (int i = 0; i < RateProducts; i++) Actuals[i] = new TCActuals();
 
@@ -229,15 +229,39 @@ namespace RateController.Classes
             return ProductID >= 0 && ProductID < RateProducts && Sending[ProductID];
         }
 
-        /// <summary>True while VR is on and at least one ISOBUS product is in case 1-6: the Rx button shows red.</summary>
+        /// <summary>True while a product with VR on is in case 1-6: the Rx button shows red.</summary>
         public bool AnyRxCase()
         {
             bool Result = false;
-            if (Props.VariableRateEnabled)
+            for (int i = 0; i < RateProducts && !Result; i++)
+            {
+                Result = RxCaseOn(i);
+            }
+            return Result;
+        }
+
+        /// <summary>True while the product has VR on (its own in ISOBUS mode) and is in case 1-6.</summary>
+        public bool RxCaseOn(int ProductID)
+        {
+            bool Result = false;
+            if (ProductID >= 0 && ProductID < RateProducts && Sending[ProductID])
+            {
+                clsProduct Prd = Core.Products.Item(ProductID);
+                Result = Prd.VariableRate() && Prd.RxCase() != RxCases.None;
+            }
+            return Result;
+        }
+
+        /// <summary>True while AOG-TaskController answers: a 0xF5 frame for any channel within 3 s (it sends one per
+        /// announced channel every 1 s, with or without elements). The main screen's TC indicator.</summary>
+        public bool TCLinked()
+        {
+            bool Result = false;
+            lock (ActualsLock)
             {
                 for (int i = 0; i < RateProducts && !Result; i++)
                 {
-                    Result = Sending[i] && Core.Products.Item(i).RxCase() != RxCases.None;
+                    Result = (DateTime.Now - Actuals[i].Received).TotalMilliseconds < ActualsFreshMs;
                 }
             }
             return Result;
@@ -251,7 +275,7 @@ namespace RateController.Classes
             CanAskAgain = false;
             for (int i = 0; i < RateProducts; i++)
             {
-                if (Sending[i])
+                if (RxCaseOn(i))
                 {
                     clsProduct Prd = Core.Products.Item(i);
                     RxCases Case = Prd.RxCase();
@@ -271,7 +295,7 @@ namespace RateController.Classes
         {
             for (int i = 0; i < RateProducts; i++)
             {
-                RxCases Case = Sending[i] ? Core.Products.Item(i).RxCase() : RxCases.None;
+                RxCases Case = RxCaseOn(i) ? Core.Products.Item(i).RxCase() : RxCases.None;
                 if (Case >= RxCases.TurnedOff && Case <= RxCases.NoReply) AskAgain(i);
             }
         }
@@ -470,8 +494,8 @@ namespace RateController.Classes
         }
 
         // the channel's rate DDI: ISOBUS mode from the elements on it (implement list), else from the product's ISOBUS
-        // flag and unit; 0 = not in use
-        private ushort ChannelDDI(int ProductID)
+        // flag and unit; 0 = not in use. The ISOBUS main screen's tabs: a product with a DDI holds implement elements.
+        public ushort ChannelDDI(int ProductID)
         {
             return IsobusProducts != null ? IsobusProducts.ChannelDDI(ProductID) : Core.Products.Item(ProductID).TCddi();
         }
@@ -608,13 +632,6 @@ namespace RateController.Classes
                 // its 0xF4 with DDI 0 hands control back.
                 DateTime Now = DateTime.Now;
                 IsobusProducts?.Update();
-                bool VR = Props.VariableRateEnabled;
-                bool VRchanged = VR != LastVR;
-                LastVR = VR;
-                if (VRchanged && AnySending)
-                {
-                    Props.WriteActivityLog("Task controller rate: " + (VR ? "VR on, RC's rate" : "VR off, implement's own rate (DDI 158 = 0)"));
-                }
 
                 for (int i = 0; i < RateProducts; i++)
                 {
@@ -622,6 +639,16 @@ namespace RateController.Classes
                     ushort DDI = ChannelDDI(i);
                     bool On = Prd.Enabled && DDI != 0;
                     byte Channel = (byte)(i + 1);
+
+                    // VR per product in ISOBUS mode (design § 12a 4c), the global VR otherwise
+                    bool VR = Prd.VariableRate();
+                    bool VRchanged = LastVR[i].HasValue && VR != LastVR[i].Value;
+                    LastVR[i] = VR;
+                    if (VRchanged && Sending[i])
+                    {
+                        Props.WriteActivityLog("Task controller rate, product " + Channel.ToString() + ": "
+                            + (VR ? "VR on, RC's rate" : "VR off, implement's own rate (DDI 158 = 0)"));
+                    }
 
                     // the target first: it also updates the map's zone state that RcRate reads. RC's rate = VR on and,
                     // in ISOBUS mode, inside a map zone; off the map DDI 158 = 0 hands back (design § 12a)

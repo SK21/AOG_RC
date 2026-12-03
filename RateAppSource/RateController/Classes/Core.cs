@@ -19,7 +19,7 @@ namespace RateController.Classes
         public static PGN208 GPS;
         public static PGN238 MachineConfig;
         public static PGN239 MachineData;
-        public static frmMain MainForm;
+        public static frmMainBase MainForm;     // frmMain, or frmIsobusMain in ISOBUS mode
         public static PGN32700 ModuleConfig;
         public static PGN32507 SensorPins;
         public static PGN32401 ModulesStatus;
@@ -123,7 +123,7 @@ namespace RateController.Classes
             }
         }
 
-        public static void Initialize(frmMain frm)
+        public static void Initialize(frmMainBase frm)
         {
             try
             {

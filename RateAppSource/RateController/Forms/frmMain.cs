@@ -9,9 +9,8 @@ using System.Windows.Forms;
 
 namespace RateController.Forms
 {
-    public partial class frmMain : Form
+    public partial class frmMain : frmMainBase
     {
-        public RCRestore MainMini;
         private int AlarmButtonCountDown = 5;
 
         private bool FlashState;
@@ -25,10 +24,7 @@ namespace RateController.Forms
 
         private bool LastUseLight;
 
-        private int LastRxImage = -1;       // Rx button: 0 off (white), 1 on (green), 2 error (red)
-        private Font TargetFont;            // the target box's normal font, put back when it shows a number again
-        private Font ImplementFont;         // the largest size of it that fits "Implement" in the box
-        private int ImplementFontWidth;     // the box width ImplementFont was fitted to
+        private int LastRxImage = -1;       // VR button: 0 off (white), 1 on (green)
 
         private Point MouseDownLocation;
 
@@ -67,30 +63,6 @@ namespace RateController.Forms
         {
             InitializeComponent();
         }
-
-        public event EventHandler Minimize;
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-
-            // Define the border color and thickness
-            Color borderColor = Properties.Settings.Default.DisplayForeColour;
-            // a wider pen is centred on the edge pixels, so half of it is cut off on the top
-            // and left but not on the right and bottom - 1 keeps all four sides the same
-            int borderWidth = 1;
-
-            // Draw the border
-            using (Pen pen = new Pen(borderColor, borderWidth))
-            {
-                e.Graphics.DrawRectangle(pen, 0, 0, this.ClientSize.Width - 1, this.ClientSize.Height - 1);
-            }
-        }
-
-        [DllImport("user32.dll")]
-        private static extern int GetSystemMetrics(int nIndex);
-
-        private static bool IsTabletPC() => GetSystemMetrics(86) != 0; // SM_TABLETPC
 
         #region Images
 
@@ -212,7 +184,7 @@ namespace RateController.Forms
             prod3.Visible = Full;
             prod4.Visible = Full;
             prod5.Visible = Full;
-            Fans.Visible = Full && !Props.IsobusMode;     // ISOBUS mode: fans hidden (RC_Isobus_Mode_Design.md § 5)
+            Fans.Visible = Full;
             pbAOGstatus.Visible = Full;
             btnUnits.Visible = Full;
             btnTarget.Visible = Full;
@@ -290,7 +262,7 @@ namespace RateController.Forms
             }
             else
             {
-                Minimize?.Invoke(this, EventArgs.Empty);
+                OnMinimize();
                 Core.SetMainDisplay(false);
             }
         }
@@ -368,33 +340,7 @@ namespace RateController.Forms
 
         private void btnVR_Click(object sender, EventArgs e)
         {
-            if (Props.VariableRateEnabled && Core.TCrate != null && Core.TCrate.AnyRxCase())
-            {
-                // red Rx: which ISOBUS products aren't on RC's rate, with Ask again / Turn VR off / Cancel
-                var Entries = Core.TCrate.RxLines(out bool CanAskAgain);
-                using (frmRxDialog Dlg = new frmRxDialog(Entries, CanAskAgain))
-                {
-                    Dlg.ShowDialog(this);
-                    switch (Dlg.Choice)
-                    {
-                        case frmRxDialog.Choices.AskAgain:
-                            Core.TCrate.AskAgainAll();
-                            break;
-
-                        case frmRxDialog.Choices.VROff:
-                            Props.VariableRateEnabled = false;
-                            break;
-                    }
-                }
-            }
-            else if (Props.VariableRateEnabled)
-            {
-                Props.VariableRateEnabled = false;
-            }
-            else
-            {
-                Props.VariableRateEnabled = true;
-            }
+            Props.VariableRateEnabled = !Props.VariableRateEnabled;
             UpdateForm();
         }
 
@@ -467,145 +413,7 @@ namespace RateController.Forms
         private void FlashTimer_Tick(object sender, EventArgs e)
         {
             ShowAlarmButton();
-            if (++cSetupTick >= 2)
-            {
-                cSetupTick = 0;
-                CheckNewBoardSetup();
-                CheckBoardNetworks();
-                CheckOldFirmware();
-            }
-        }
-
-        // one install, one board with firmware too old for this app: offer the update instead of
-        // leaving it to the Boards page. The board comes back as a new board (the old firmware's
-        // update clears its settings) and CheckNewBoardSetup sets it up. Once per module per session.
-        private void CheckOldFirmware()
-        {
-            if (!cSetupPromptOpen)
-            {
-                int ID = Core.OldBoardToUpdate(out bool CanUpdate);
-                frmMenu Menu = Application.OpenForms.OfType<frmMenu>().FirstOrDefault();
-
-                // with unsaved module page edits it is asked once they are saved or cancelled
-                if (ID >= 0 && (Menu == null || !Menu.AnyPageEdited()))
-                {
-                    cSetupPromptOpen = true;
-                    try
-                    {
-                        Core.OldFirmwareAsked(ID);      // whatever the answer
-                        if (!CanUpdate)
-                        {
-                            // an ESP32 on another WiFi network comes back on its own hotspot
-                            // (192.168.225.1), out of the app's sight. Heard on Ethernet or with
-                            // this PC on its hotspot, the new board prompt follows the update.
-                            bool Esp = Core.ModulesStatus.OldFirmwareType(ID) == ModuleTypes.ESP_Rate;
-                            bool EspWifi = Esp && !Core.ModulesStatus.OldFirmwareOnEthernet(ID)
-                                && !Core.ModulesBoardID.RejectedOnOwnHotspot(ID);
-                            string Msg = EspWifi ? Lang.lgOldFwEspWifi : Esp ? Lang.lgOldFwEsp : Lang.lgOldFwManual;
-                            Props.ShowMessage(string.Format(Msg, ID), "Boards", 30000);
-                        }
-                        else if (AskYesNo(string.Format(Lang.lgOldFwUpdate, ID)))
-                        {
-                            using (var frm = new frmFirmwareUpdate(0, ID))
-                            {
-                                frm.ShowDialog(this);
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Props.WriteErrorLog("frmMain/CheckOldFirmware: " + ex.Message);
-                    }
-                    finally
-                    {
-                        cSetupPromptOpen = false;
-                    }
-                }
-            }
-        }
-
-        // a board with a module on a network this PC can't reach (Core.BoardToMoveNetwork): ask
-        // to move it, so the user needn't find it on the Boards page. Once per board per session.
-        private void CheckBoardNetworks()
-        {
-            if (!cSetupPromptOpen)
-            {
-                PGNs.BoardInfo Brd = Core.BoardToMoveNetwork();
-                frmMenu Menu = Application.OpenForms.OfType<frmMenu>().FirstOrDefault();
-
-                // with unsaved module page edits it is asked once they are saved or cancelled
-                if (Brd != null && (Menu == null || !Menu.AnyPageEdited()))
-                {
-                    cSetupPromptOpen = true;
-                    try
-                    {
-                        Core.MoveNetworkAsked(Brd.MAC);     // whatever the answer
-                        if (AskYesNo(string.Format(Lang.lgMoveModuleNetwork, Brd.ID, Brd.Text, Brd.Network, Core.UDPmodules.SubNet)))
-                        {
-                            Core.MoveBoardNetwork(Brd);
-                            Props.ShowMessage(string.Format(Lang.lgNetworkMoveSent, Brd.ID, Core.UDPmodules.SubNet), "Boards", 15000);
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        Props.WriteErrorLog("frmMain/CheckBoardNetworks: " + ex.Message);
-                    }
-                    finally
-                    {
-                        cSetupPromptOpen = false;
-                    }
-                }
-            }
-        }
-
-        private int cSetupTick = 0;
-        private bool cSetupPromptOpen = false;
-
-        // one install, one board: a single yes/no instead of the Boards page
-        // (design New_Board_Setup_Prompt.md). Checked every 1 s; the menu may be closed.
-        private void CheckNewBoardSetup()
-        {
-            if (cSetupPromptOpen) return;
-            if (Application.OpenForms.OfType<frmFirmwareUpdate>().Any()) return;   // asked once the update page closes
-            PGNs.BoardInfo Brd = Core.NewBoardToSetUp();
-            if (Brd == null) return;
-
-            frmMenu Menu = Application.OpenForms.OfType<frmMenu>().FirstOrDefault();
-            if (Menu != null && Menu.AnyPageEdited()) return;   // asked again once saved or cancelled
-
-            cSetupPromptOpen = true;
-            try
-            {
-                Core.NewBoardSetupAsked(Brd.MAC);   // asked once per session, whatever the answer
-                if (AskYesNo(string.Format(Lang.lgNewBoardSetup, Brd.Text, 0)))
-                {
-                    // a board on its Ethernet address on another network is moved to the app's
-                    // network; asked only when this PC also has an adapter on the board's network,
-                    // otherwise the board would be out of reach (New_Board_Any_Network.md)
-                    bool move = Brd.OtherNetwork
-                        && (!Brd.CanStayOnNetwork
-                        || AskYesNo(string.Format(Lang.lgMoveBoardNetwork, Core.UDPmodules.SubNet, Brd.Network)));
-                    Core.SetUpNewBoard(Brd, Menu, move);
-                }
-            }
-            catch (Exception ex)
-            {
-                Props.WriteErrorLog("frmMain/CheckNewBoardSetup: " + ex.Message);
-            }
-            finally
-            {
-                cSetupPromptOpen = false;
-            }
-        }
-
-        private static bool AskYesNo(string Message)
-        {
-            using (var Hlp = new frmMsgBox(Message, "Boards", true))
-            {
-                Hlp.TopMost = true;
-                Hlp.ShowDialog();
-                return Hlp.Result;
-            }
+            CheckBoards();      // new board setup, other network, old firmware (frmMainBase)
         }
 
         private void frmMain_FormClosing(object sender, FormClosingEventArgs e)
@@ -627,27 +435,6 @@ namespace RateController.Forms
             {
                 e.Cancel = true;
             }
-        }
-
-        protected override void WndProc(ref Message m)
-        {
-            if (Program.WM_SHOWINSTANCE != 0 && m.Msg == Program.WM_SHOWINSTANCE)
-            {
-                // a second copy was started; show this one instead
-                if (WindowState == FormWindowState.Minimized)
-                {
-                    if (MainMini != null)
-                    {
-                        Core.SetMainDisplay(true);
-                    }
-                    else
-                    {
-                        WindowState = FormWindowState.Normal;
-                    }
-                }
-                Activate();
-            }
-            base.WndProc(ref m);
         }
 
         private void frmMainDisplay_Load(object sender, EventArgs e)
@@ -722,7 +509,7 @@ namespace RateController.Forms
             bool sm = bool.TryParse(Props.GetAppProp("StartMinimized"), out bool mm) ? mm : false;
             if (sm)
             {
-                Minimize?.Invoke(this, EventArgs.Empty);
+                OnMinimize();
                 Core.SetMainDisplay(false);
             }
         }
@@ -908,7 +695,7 @@ namespace RateController.Forms
                     {
                         // a newly announced product alarm switches the display to
                         // that product, once
-                        if ((kind == AlarmKind.Rate || kind == AlarmKind.Bin || kind == AlarmKind.Rx)
+                        if ((kind == AlarmKind.Rate || kind == AlarmKind.Bin)
                             && (LastAlarmKind != kind || LastAlarm != idx))
                         {
                             LastAlarmKind = kind;
@@ -929,12 +716,6 @@ namespace RateController.Forms
 
                             case AlarmKind.Bin:
                                 family = "Bin Empty";
-                                specific = Core.Tls.ClipText((idx + 1).ToString() + ". " + Core.Products.Item(idx).ProductName, 20);
-                                break;
-
-                            case AlarmKind.Rx:
-                                // an ISOBUS product not on RC's rate (red Rx); tap Rx for why
-                                family = "Implement Rate";
                                 specific = Core.Tls.ClipText((idx + 1).ToString() + ". " + Core.Products.Item(idx).ProductName, 20);
                                 break;
 
@@ -1112,36 +893,10 @@ namespace RateController.Forms
                     lbRateAmount.ForeColor = lbTargetAmount.ForeColor;
                 }
 
-                // target rate; an ISOBUS product not on RC's rate (VR off, or the implement turned it off,
-                // refused, error, no reply) runs at the implement's own rate
+                // target rate
                 lbTargetType.Text = Core.Tls.ClipText(Prd.Units(), 8);
                 rt = Prd.TargetRate();
-                if (TargetFont == null) TargetFont = lbTargetAmount.Font;
-                if (Prd.ImplementOwnRate())
-                {
-                    // a word, not a number: the largest size up to the normal one that fits the box
-                    lbTargetAmount.Text = Lang.lgImplement;
-                    if (ImplementFont == null || ImplementFontWidth != lbTargetAmount.ClientSize.Width)
-                    {
-                        ImplementFontWidth = lbTargetAmount.ClientSize.Width;
-                        float FitSize = TargetFont.Size;
-                        Font Fit = TargetFont;
-                        while (FitSize > 8 && TextRenderer.MeasureText(Lang.lgImplement, Fit).Width > ImplementFontWidth)
-                        {
-                            FitSize -= 0.5F;
-                            if (Fit != TargetFont) Fit.Dispose();
-                            Fit = new Font(TargetFont.FontFamily, FitSize, TargetFont.Style);
-                        }
-                        if (ImplementFont != null && ImplementFont != TargetFont && ImplementFont != lbTargetAmount.Font) ImplementFont.Dispose();
-                        ImplementFont = Fit;
-                    }
-                    if (lbTargetAmount.Font != ImplementFont) lbTargetAmount.Font = ImplementFont;
-                }
-                else
-                {
-                    if (lbTargetAmount.Font != TargetFont) lbTargetAmount.Font = TargetFont;
-                    lbTargetAmount.Text = rt > 999 ? rt.ToString("N0") : rt.ToString("N1");
-                }
+                lbTargetAmount.Text = rt > 999 ? rt.ToString("N0") : rt.ToString("N1");
 
                 // quantity
                 lbQuantityType.Text = Prd.QuantityAbbr();
@@ -1274,19 +1029,13 @@ namespace RateController.Forms
                 }
             }
 
-            // Rx button: white = VR off, green = VR on, red = VR on and an ISOBUS product isn't on RC's rate
-            // (cases 1-6, Group2_Step3_Prescription_State_Design.md § 4)
-            int RxImage = 0;
-            if (Props.VariableRateEnabled) RxImage = (Core.TCrate != null && Core.TCrate.AnyRxCase()) ? 2 : 1;
+            // VR button: white = VR off, green = VR on
+            int RxImage = Props.VariableRateEnabled ? 1 : 0;
             if (ThemeChanged || RxImage != LastRxImage)
             {
                 LastRxImage = RxImage;
                 switch (RxImage)
                 {
-                    case 2:
-                        btnVR.Image = UseLight ? Properties.Resources.VRerrorLight : Properties.Resources.VRerror;
-                        break;
-
                     case 1:
                         btnVR.Image = UseLight ? Properties.Resources.VRonLight : Properties.Resources.VRon;
                         break;

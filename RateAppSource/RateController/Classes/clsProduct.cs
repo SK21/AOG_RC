@@ -66,6 +66,7 @@ namespace RateController.Classes
         private double cUnitsApplied2 = 0;
         private double CurrentWorkedArea_Hc = 0;
         private bool cUseAltRate = false;
+        private bool cVrOn = true;          // ISOBUS mode: VR per product (design § 12a 4c)
         private bool cUseMinUPMbySpeed = false;
         private bool cUseOffRateAlarm;
         private PGN32502 SensorControlSettings;
@@ -631,6 +632,24 @@ namespace RateController.Classes
         public bool UseAltRate
         { get { return cUseAltRate; } set { cUseAltRate = value; } }
 
+        /// <summary>ISOBUS mode: this product's own VR on / off (design § 12a 4c; channel = product, so the
+        /// implement's elements on it share it). Stored in Isobus.rcs. RC boards mode uses the global VR.</summary>
+        public bool VrOn
+        {
+            get { return cVrOn; }
+            set
+            {
+                cVrOn = value;
+                Props.SetProp(IDname + "VrOn", cVrOn.ToString());
+            }
+        }
+
+        /// <summary>VR for this product: its own VR in ISOBUS mode, the global VR otherwise.</summary>
+        public bool VariableRate()
+        {
+            return Props.IsobusMode ? cVrOn : Props.VariableRateEnabled;
+        }
+
         public bool UseMinUPMbySpeed
         {
             get { return cUseMinUPMbySpeed; }
@@ -702,6 +721,7 @@ namespace RateController.Classes
         {
             int tmp;
 
+            if (bool.TryParse(Props.GetProp(IDname + "VrOn"), out bool vr)) cVrOn = vr;
             Props.TryParseNumber(Props.GetProp(IDname + "Coverage"), out Coverage);
             Props.TryParseNumber(Props.GetProp(IDname + "Coverage2"), out Coverage2);
             byte.TryParse(Props.GetProp(IDname + "CoverageUnits"), out CoverageUnits);
@@ -1031,6 +1051,7 @@ namespace RateController.Classes
         public void Save()
         {
             Props.SetProp(IDname + "IsNew", "false");
+            Props.SetProp(IDname + "VrOn", cVrOn.ToString());
             Props.SetProp(IDname + "Coverage", Props.NumberText(Coverage));
             Props.SetProp(IDname + "Coverage2", Props.NumberText(Coverage2));
             Props.SetProp(IDname + "CoverageUnits", CoverageUnits.ToString());
@@ -1108,7 +1129,7 @@ namespace RateController.Classes
             }
             else if (cEnabled)
             {
-                if (Props.VariableRateEnabled && !Props.RateCalibrationOn && !UseRateSet)
+                if (VariableRate() && !Props.RateCalibrationOn && !UseRateSet)
                 {
                     Result = MapController.GetRateWithLookAhead(ID);
                 }
@@ -1328,7 +1349,7 @@ namespace RateController.Classes
         /// set on its VT (RC_Isobus_Mode_Design.md § 12a). Reads the zone state of the last TargetRate().</summary>
         public bool RcRate()
         {
-            return Props.VariableRateEnabled && (!Props.IsobusMode || MapController.InZone(cProductID));
+            return VariableRate() && (!Props.IsobusMode || MapController.InZone(cProductID));
         }
 
         // Update(): note 158 = 1 when the implement reports it

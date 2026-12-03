@@ -480,7 +480,9 @@ namespace RateController.RateMap
             try
             {
                 string rxPath = JobManager.MapPath(JobManager.CurrentJob?.ID ?? -1);
-                bool applySidecar = ApplySidecar && Props.VariableRateEnabled && !string.IsNullOrEmpty(rxPath);
+                // ISOBUS mode: VR is per product (design § 12a 4c), so any product with it on
+                bool VR = Props.IsobusMode ? Core.Products.Items.Any(P => P.VrOn) : Props.VariableRateEnabled;
+                bool applySidecar = ApplySidecar && VR && !string.IsNullOrEmpty(rxPath);
 
                 if (applySidecar && Core.Products.ProductsAreOn())
                 {

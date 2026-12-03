@@ -215,7 +215,9 @@ namespace RateController
                 Thread.CurrentThread.CurrentUICulture = fallback;
             }
 
-            using (frmMain StartUp = new frmMain())
+            // the mode is read once (CheckFolders) and decides the main form (RC_Isobus_Mode_Design.md § 7, § 12a 4b)
+            Props.CheckFolders();
+            using (frmMainBase StartUp = Props.IsobusMode ? (frmMainBase)new frmIsobusMain() : new frmMain())
             {
                 Application.Run(StartUp);
             }
