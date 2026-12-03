@@ -17,6 +17,8 @@ namespace RateController.RateMap
         private readonly List<Segment> _segments = new List<Segment>();
         private bool _hasPrev;
         private int _lastDrawnSegmentIndex = 0;
+        private int _lastBand = -1;          // band of the last segment drawn, held across incremental draws
+        private int _lastBandRun = -1;       // its run
         private PointLatLng _prev;
         private int _runId;
 
@@ -118,6 +120,8 @@ namespace RateController.RateMap
             {
                 legend.ResetLegendChanged();
                 overlay.Polygons.Clear();
+                _lastBand = -1;
+                _lastBandRun = -1;
                 segmentsToDraw = _segments.Where(s => s.Rate > NearZero).ToList();
                 _lastDrawnSegmentIndex = _segments.Count;
             }
@@ -145,7 +149,9 @@ namespace RateController.RateMap
                     var segs = run.ToList();
                     if (segs.Count == 0) continue;
 
-                    // Walk contiguous segments grouped by band index
+                    // Walk contiguous segments grouped by band index; a band is held until the rate is clearly past
+                    // its edge, so a rate wobbling on an edge doesn't stripe the trail
+                    int Held = (run.Key == _lastBandRun) ? _lastBand : -1;
                     int i = 0;
                     while (i < segs.Count)
                     {
@@ -153,9 +159,10 @@ namespace RateController.RateMap
                         int count = 1;
                         int j = i + 1;
 
-                        int BandIndex = legend.BandIndex(segs[i].Rate);
+                        int BandIndex = legend.BandIndexHeld(segs[i].Rate, Held);
+                        Held = BandIndex;
 
-                        while (j < segs.Count && legend.BandIndex(segs[j].Rate) == BandIndex)
+                        while (j < segs.Count && legend.BandIndexHeld(segs[j].Rate, BandIndex) == BandIndex)
                         {
                             RateTotal += segs[j].Rate;
                             j++;
@@ -193,6 +200,8 @@ namespace RateController.RateMap
 
                         i = j;
                     }
+                    _lastBand = Held;
+                    _lastBandRun = run.Key;
                 }
             }
         }
@@ -205,6 +214,8 @@ namespace RateController.RateMap
                 _hasPrev = false;
                 _prev = new PointLatLng(0, 0);
                 _runId = 0;
+                _lastBand = -1;
+                _lastBandRun = -1;
             }
         }
 

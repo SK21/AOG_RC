@@ -110,6 +110,24 @@ namespace RateController.RateMap
         public bool LegendChanged
         { get { return cLegendChanged; } }
 
+        /// <summary>The band for a trail segment, held at the previous segment's band (PrevBand, -1 = none) while the
+        /// rate is within BandHold (of the base rate) beyond that band's edges, so a rate wobbling on an edge doesn't
+        /// stripe the trail. Yield data: the plain band.</summary>
+        public int BandIndexHeld(double value, int PrevBand)
+        {
+            const double BandHold = 0.03;
+            int Result = BandIndex(value);
+            if (!cIsYieldData && PrevBand >= 0 && PrevBand != Result && LegendBaseValue > 0)
+            {
+                var t = FixedRateBands.Thresholds;
+                double ratio = value / LegendBaseValue;
+                double Lower = PrevBand == 0 ? double.MinValue : t[PrevBand - 1] - BandHold;
+                double Upper = PrevBand >= t.Length ? double.MaxValue : t[PrevBand] + BandHold;
+                if (ratio >= Lower && ratio < Upper) Result = PrevBand;
+            }
+            return Result;
+        }
+
         public int BandIndex(double value)
         {
             if (cIsYieldData)
@@ -401,14 +419,11 @@ namespace RateController.RateMap
                 {
                     if (Props.IsobusMode)
                     {
-                        // RC's base rate drives nothing in ISOBUS mode: centre on the rate the implement is given
-                        if (Prd.RcRate())
+                        // RC's base rate drives nothing in ISOBUS mode: centre on the implement's base rate (its VT base
+                        // rate), fixed through the map's zones as RC's base rate is without ISOBUS
+                        if (Prd.ImplementBaseRate(out double BaseRate))
                         {
-                            CurrentTarget = Prd.TargetRate();       // the map target RC sends
-                        }
-                        else if (Prd.ImplementBaseRate(out double BaseRate))
-                        {
-                            CurrentTarget = BaseRate;               // VR off or off the map: the implement's VT base rate
+                            CurrentTarget = BaseRate;
                         }
                         else
                         {
