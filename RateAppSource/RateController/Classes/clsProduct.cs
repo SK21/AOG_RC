@@ -34,6 +34,7 @@ namespace RateController.Classes
         private bool cEnableProdDensity = false;
         private bool cFanOn;
         private double cHectaresPerMinute;
+        private int cImplementAreaM2 = -1;      // ISOBUS: the implement's area at the last update, -1 = none yet
         private double cHours1;
         private double cHours2;
         private int cManualPWM;
@@ -1163,6 +1164,28 @@ namespace RateController.Classes
             return Result;
         }
 
+        /// <summary>The implement's own base rate (its default rate, on our board the VT base rate; 0xF5) in this product's
+        /// units per coverage unit: the inverse of TCvalue(). False when not in ISOBUS mode or not known.</summary>
+        public bool ImplementBaseRate(out double Rate)
+        {
+            bool Result = false;
+            Rate = 0;
+            if (TCsending() && QuantityFactor > 0 && Core.TCrate != null && Core.TCrate.ImplementDefaultRate(cProductID, out int Raw))
+            {
+                double Scale;
+                switch (QuantityDDI)
+                {
+                    case 1: Scale = 10000; break;
+                    case 6: Scale = 100; break;
+                    default: Scale = 0.1; break;
+                }
+                double PerHa = Raw / Scale / QuantityFactor;        // quantity units per ha
+                Rate = (CoverageUnits == 0) ? PerHa / 2.47105 : PerHa;
+                Result = true;
+            }
+            return Result;
+        }
+
         /// <summary>Metered units (what a module's flow cal counts) per litre, kg or seed of the product's ISO type:
         /// 1 / (quantity factor x density when on). 0 when the unit has no ISO type. Used for PGN 32509 and for
         /// the implement's actuals (PGN 0xF5).</summary>
@@ -1318,6 +1341,55 @@ namespace RateController.Classes
             }
         }
 
+        /// <summary>The implement's working width for this product, m (ISOBUS mode, 0xF5 § 12b); 0 when not known.</summary>
+        public double ImplementWidthM()
+        {
+            double Result = 0;
+            if (Props.IsobusMode && TCsending() && Core.TCrate != null &&
+                Core.TCrate.ImplementWidthArea(cProductID, out double WidthM, out bool WidthValid, out _, out _) && WidthValid)
+            {
+                Result = WidthM;
+            }
+            return Result;
+        }
+
+        // hectares per minute this product works: in ISOBUS mode the implement's own width (RC's sections mean
+        // nothing there, RC_Isobus_Mode_Design.md § 12b), else RC's working width
+        private double ProductHectaresPerMinute()
+        {
+            double Result;
+            if (Props.IsobusMode)
+            {
+                Result = ImplementWidthM() * Props.Speed_KMH / 600.0;
+            }
+            else
+            {
+                Result = Core.Sections.HectaresPerMinute;
+            }
+            return Result;
+        }
+
+        // ISOBUS: the area the implement worked since the last update, ha, from its absolute area (0xF5). A drop is a
+        // reset on the implement (e.g. the VT's Reset Area) and the first value after start or a relink is the base:
+        // both count 0. False without an area: the caller uses width x speed x time.
+        private bool ImplementAreaIncrement(out double AreaHa)
+        {
+            bool Result = false;
+            AreaHa = 0;
+            if (Props.IsobusMode && TCsending() && Core.TCrate != null &&
+                Core.TCrate.ImplementWidthArea(cProductID, out _, out _, out int AreaM2, out bool AreaValid) && AreaValid)
+            {
+                if (cImplementAreaM2 >= 0 && AreaM2 > cImplementAreaM2) AreaHa = (AreaM2 - cImplementAreaM2) / 10000.0;
+                cImplementAreaM2 = AreaM2;
+                Result = true;
+            }
+            else
+            {
+                cImplementAreaM2 = -1;
+            }
+            return Result;
+        }
+
         private bool ImplementActuals(out double UPM, out double Total, out bool TotalValid)
         {
             bool Result = false;
@@ -1339,7 +1411,7 @@ namespace RateController.Classes
                         case 7: PerHa = Rate / 100.0; break;
                         default: PerHa = Rate * 10.0; break;
                     }
-                    UPM = PerHa * PerISO * Core.Sections.HectaresPerMinute;
+                    UPM = PerHa * PerISO * ProductHectaresPerMinute();
                 }
                 if (TotalOK)
                 {
@@ -1468,14 +1540,15 @@ namespace RateController.Classes
                 UpdateStopWatch.Restart();
 
                 // update worked area
-                cHectaresPerMinute = Core.Sections.HectaresPerMinute;
+                cHectaresPerMinute = ProductHectaresPerMinute();
                 // primed and stopped: no ground covered. flow, quantity and time coverage still count.
                 // Once moving, area counts at the real speed.
                 CurrentWorkedArea_Hc = (Core.SectionControl.PrimeOn && Props.RealSpeed_KMH < 0.1) ? 0 : cHectaresPerMinute * CurrentMinutes;
+                if (ImplementAreaIncrement(out double AreaHa)) CurrentWorkedArea_Hc = AreaHa;     // ISOBUS: the implement's own area
                 cSessionTotalHectares += CurrentWorkedArea_Hc;
 
                 //coverage
-                if (cHectaresPerMinute > 0)    // Is application on?
+                if (cHectaresPerMinute > 0 || CurrentWorkedArea_Hc > 0)    // Is application on?
                 {
                     switch (CoverageUnits)
                     {

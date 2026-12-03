@@ -87,6 +87,11 @@ namespace RateController.Classes
             public byte RxState;        // flags bits 2-3: DDI 158 as reported (0 off, 1 on, 2 error, 3 not installed)
             public int Total;
             public ushort TotalDDI;
+            public int AreaM2;          // data bytes 20-23 of a 24-byte frame: the channel's implements' area, m2 (drop = reset)
+            public bool AreaValid;      // flags bit 7
+            public int WidthMm;         // data bytes 16-19: working width of the channel's implements, mm
+            public bool WidthValid;     // flags bit 6
+            public int DefaultRaw = -1; // data bytes 24-27 of a 28-byte frame: the implement's default rate (VT base rate), -1 = not known
         }
 
         public clsTaskControllerRate()
@@ -163,6 +168,54 @@ namespace RateController.Classes
                         TotalDDI = A.TotalDDI;
                         Total = A.Total;
                         TotalValid = (A.Flags & 2) != 0;
+                        Result = true;
+                    }
+                }
+            }
+            return Result;
+        }
+
+        /// <summary>The working width (m) and area (m2) of the implements on the product's channel (0xF5, 24 bytes;
+        /// RC_Isobus_Mode_Design.md § 12b), when fresh as ImplementActuals. The area is absolute: a drop is a reset.</summary>
+        public bool ImplementWidthArea(int ProductID, out double WidthM, out bool WidthValid, out int AreaM2, out bool AreaValid)
+        {
+            bool Result = false;
+            WidthM = 0;
+            WidthValid = false;
+            AreaM2 = 0;
+            AreaValid = false;
+            if (ProductID >= 0 && ProductID < RateProducts)
+            {
+                lock (ActualsLock)
+                {
+                    TCActuals A = Actuals[ProductID];
+                    if (A.Elements > 0 && (DateTime.Now - A.Received).TotalMilliseconds < ActualsFreshMs)
+                    {
+                        WidthValid = A.WidthValid && A.WidthMm >= 0;
+                        if (WidthValid) WidthM = A.WidthMm / 1000.0;
+                        AreaValid = A.AreaValid && A.AreaM2 >= 0;
+                        if (AreaValid) AreaM2 = A.AreaM2;
+                        Result = true;
+                    }
+                }
+            }
+            return Result;
+        }
+
+        /// <summary>The implement's default rate on the product's channel (0xF5, 28 bytes): what it applies when RC's rate
+        /// isn't used (on our board the VT base rate), raw in the setpoint DDI's unit. False when not known or not fresh.</summary>
+        public bool ImplementDefaultRate(int ProductID, out int Raw)
+        {
+            bool Result = false;
+            Raw = 0;
+            if (ProductID >= 0 && ProductID < RateProducts)
+            {
+                lock (ActualsLock)
+                {
+                    TCActuals A = Actuals[ProductID];
+                    if (A.Elements > 0 && A.DefaultRaw >= 0 && (DateTime.Now - A.Received).TotalMilliseconds < ActualsFreshMs)
+                    {
+                        Raw = A.DefaultRaw;
                         Result = true;
                     }
                 }
@@ -332,7 +385,8 @@ namespace RateController.Classes
         private void ParseActuals(byte[] Data)
         {
             // 80 81 80 F5 0F [15 bytes] [checksum]; step 3: 80 81 80 F5 10 [16 bytes] [checksum], byte 15 = DDI 288,
-            // flags bits 2-3 = DDI 158, bit 4 = has 158, bit 5 = no reply. A frame with elements = 0 is stored too:
+            // flags bits 2-3 = DDI 158, bit 4 = has 158, bit 5 = no reply; § 12b: 80 81 80 F5 18 [24 bytes] [checksum],
+            // + width mm (data 16-19), area m2 (data 20-23), flags bit 6 / 7 valid. A frame with elements = 0 is stored too:
             // the TC is there but nothing is matched to the channel (case 6); ImplementActuals still needs elements.
             if (Data != null && Data.Length >= 21 && Data[0] == 0x80 && Data[1] == 0x81 && Data[3] == 0xF5 && Data[4] >= 15)
             {
@@ -354,6 +408,15 @@ namespace RateController.Classes
                         A.Has158 = Extended && (Data[19] & 0x10) != 0;
                         A.NoReply = Extended && (Data[19] & 0x20) != 0;
                         A.RxMode = Extended ? Data[20] : (byte)0;
+
+                        // 24-byte frame (RC_Isobus_Mode_Design.md § 12b): working width mm, area m2, flags bits 6-7
+                        bool WidthArea = Data[4] >= 24 && Data.Length >= 30;
+                        A.WidthValid = WidthArea && (Data[19] & 0x40) != 0;
+                        A.AreaValid = WidthArea && (Data[19] & 0x80) != 0;
+                        A.WidthMm = WidthArea ? BitConverter.ToInt32(Data, 21) : 0;
+                        A.AreaM2 = WidthArea ? BitConverter.ToInt32(Data, 25) : 0;
+                        // 28-byte frame: the implement's default rate (the VT base rate), raw in the setpoint DDI's unit
+                        A.DefaultRaw = (Data[4] >= 28 && Data.Length >= 34) ? BitConverter.ToInt32(Data, 29) : -1;
                         A.Received = DateTime.Now;
                     }
                 }

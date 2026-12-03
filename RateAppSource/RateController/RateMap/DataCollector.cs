@@ -15,7 +15,9 @@ namespace RateController.RateMap
         public const string CSVheader = "Timestamp,Latitude,Longitude," +
             "AppliedRate1,AppliedRate2,AppliedRate3,AppliedRate4,AppliedRate5," +
             "WidthMeters,Elevation," +
-            "RxMode1,RxMode2,RxMode3,RxMode4,RxMode5";      // ISOBUS: DDI 288 per product, blank otherwise (written only)
+            "RxMode1,RxMode2,RxMode3,RxMode4,RxMode5," +    // ISOBUS: DDI 288 per product, blank otherwise (written only)
+            "Width1,Width2,Width3,Width4,Width5";            // ISOBUS: each product's implement width, m, blank otherwise (§ 12b)
+        private const int CSVwidthColumn = 15;              // Width1
 
         private readonly object _lock = new object();
         private readonly List<RateReading> Readings = new List<RateReading>();
@@ -205,9 +207,23 @@ namespace RateController.RateMap
                                 elevation = double.TryParse(parts[9], NumberStyles.Number, CultureInfo.InvariantCulture, out double el) ? el : 0;
                             }
 
+                            // per-product widths (ISOBUS, Width1-5), when the file has them
+                            double[] productWidths = null;
+                            if (parts.Length >= CSVwidthColumn + 5)
+                            {
+                                for (int j = 0; j < 5; j++)
+                                {
+                                    if (double.TryParse(parts[CSVwidthColumn + j], NumberStyles.Number, CultureInfo.InvariantCulture, out double pw))
+                                    {
+                                        if (productWidths == null) productWidths = new double[5];
+                                        productWidths[j] = pw;
+                                    }
+                                }
+                            }
+
                             if (appliedRates.Count > 0)
                             {
-                                var reading = new RateReading(timestamp, latitude, longitude, appliedRates.ToArray(), width, elevation);
+                                var reading = new RateReading(timestamp, latitude, longitude, appliedRates.ToArray(), width, elevation, null, productWidths);
                                 lock (_lock)
                                 {
                                     Readings.Add(reading);
@@ -230,11 +246,12 @@ namespace RateController.RateMap
         }
 
         // Update RecordReading method signature
-        public void RecordReading(double latitude, double longitude, double[] appliedRates, double elevation = 0.0, byte?[] rxModes = null)
+        public void RecordReading(double latitude, double longitude, double[] appliedRates, double elevation = 0.0, byte?[] rxModes = null, double[] productWidths = null)
         {
             if (cEnabled)
             {
-                double ImplementWidthMeters = Core.Sections.TotalWidth();
+                // ISOBUS: RC's sections mean nothing, each product has its implement's width (§ 12b); WidthMeters = the widest
+                double ImplementWidthMeters = (productWidths != null) ? productWidths.DefaultIfEmpty(0).Max() : Core.Sections.TotalWidth();
 
                 bool IsValid = true;
                 if (appliedRates == null || appliedRates.Length == 0 || appliedRates.Length > 5)
@@ -248,7 +265,7 @@ namespace RateController.RateMap
 
                 if (IsValid && HasMoved(latitude, longitude))
                 {
-                    var reading = new RateReading(DateTime.Now, latitude, longitude, appliedRates, ImplementWidthMeters, elevation, rxModes);
+                    var reading = new RateReading(DateTime.Now, latitude, longitude, appliedRates, ImplementWidthMeters, elevation, rxModes, productWidths);
                     lock (_lock)
                     {
                         Readings.Add(reading);
@@ -316,7 +333,15 @@ namespace RateController.RateMap
                                 }
                                 string rxData = string.Join(",", rxColumns);
 
-                                string csvLine = string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4}", basicValues, appliedData, implementWidthMeters, elevation, rxData);
+                                string[] widthColumns = new string[5];
+                                for (int i = 0; i < 5; i++)
+                                {
+                                    bool Has = reading.ProductWidths != null && i < reading.ProductWidths.Length;
+                                    widthColumns[i] = Has ? reading.ProductWidths[i].ToString(CultureInfo.InvariantCulture) : string.Empty;
+                                }
+                                string widthData = string.Join(",", widthColumns);
+
+                                string csvLine = string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5}", basicValues, appliedData, implementWidthMeters, elevation, rxData, widthData);
                                 writer.WriteLine(csvLine);
                             }
                         }

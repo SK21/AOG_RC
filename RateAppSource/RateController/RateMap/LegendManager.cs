@@ -399,8 +399,34 @@ namespace RateController.RateMap
                 clsProduct Prd = Core.Products.Item(MapController.ProductFilter);
                 if (Prd.ProductOn(false))
                 {
-                    // product is being applied update legend target based on current rate
-                    CurrentTarget = Prd.TargetRate(true);
+                    if (Props.IsobusMode)
+                    {
+                        // RC's base rate drives nothing in ISOBUS mode: centre on the rate the implement is given
+                        if (Prd.RcRate())
+                        {
+                            CurrentTarget = Prd.TargetRate();       // the map target RC sends
+                        }
+                        else if (Prd.ImplementBaseRate(out double BaseRate))
+                        {
+                            CurrentTarget = BaseRate;               // VR off or off the map: the implement's VT base rate
+                        }
+                        else
+                        {
+                            // VT base rate not known (an older AOG-TaskController): centre on the reported rate; move the
+                            // centre only on a change over 20 % so the legend doesn't follow every wobble, rounded to 2
+                            // significant figures
+                            double Actual = Prd.CurrentRate();
+                            if (Actual > 0 && (LegendBaseValue <= 0 || Math.Abs(Actual - LegendBaseValue) > 0.2 * LegendBaseValue))
+                            {
+                                CurrentTarget = RoundSignificant(Actual, 2);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        // product is being applied update legend target based on current rate
+                        CurrentTarget = Prd.TargetRate(true);
+                    }
                 }
 
                 bool Changed = ((LegendBaseValue != CurrentTarget) || (MapController.ProductFilter != CurrentProduct));
@@ -442,6 +468,17 @@ namespace RateController.RateMap
             {
                 Props.WriteErrorLog("LegendManager/CreateYieldLegend: " + ex.Message);
             }
+        }
+
+        private static double RoundSignificant(double Value, int Digits)
+        {
+            double Result = Value;
+            if (Value > 0)
+            {
+                double Scale = Math.Pow(10, Math.Floor(Math.Log10(Value)) + 1 - Digits);
+                Result = Math.Round(Value / Scale) * Scale;
+            }
+            return Result;
         }
 
         private void CreateLegend(double BaseValue, string NewTitle)

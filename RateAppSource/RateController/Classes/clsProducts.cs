@@ -165,6 +165,22 @@ namespace RateController.Classes
             return Result;
         }
 
+        /// <summary>The job CSV's Width1-5 (RC_Isobus_Mode_Design.md § 12b): in ISOBUS mode each product's implement
+        /// working width, m (0 when not known); null outside ISOBUS mode (RC's own section width is used).</summary>
+        public double[] ProductWidths()
+        {
+            double[] Result = null;
+            if (Props.IsobusMode)
+            {
+                Result = new double[Props.MaxProducts - 2];
+                for (int i = 0; i < Props.MaxProducts - 2; i++)
+                {
+                    Result[i] = cProducts[i].ImplementWidthM();
+                }
+            }
+            return Result;
+        }
+
         public bool ProductsAreOn()
         {
             bool Result = false;

@@ -220,7 +220,7 @@ namespace RateController.RateMap
 
                     if (canBridge)
                     {
-                        Trail.AddPoint(currPoint, heading, rateValue, r.ImplementWidthMeters);
+                        Trail.AddPoint(currPoint, heading, rateValue, r.WidthFor(ProductFilter));    // ISOBUS: the product's own width
                     }
                     else
                     {
@@ -789,8 +789,10 @@ namespace RateController.RateMap
                     {
                         double Rates = AppliedRates[MapController.ProductFilter];  // product rates to display
 
+                        // ISOBUS: the shown product's implement width (RC's sections mean nothing there, § 12b)
+                        double Width = Props.IsobusMode ? Core.Products.Item(MapController.ProductFilter).ImplementWidthM() : Core.Sections.TotalWidth();
                         Trail.UpdateTrail(cAppliedOverlay, readings, MapController.TractorPosition, MapController.TravelHeading,
-                            Core.Sections.TotalWidth(), Rates, MapController.ProductFilter);
+                            Width, Rates, MapController.ProductFilter);
 
                         if (cAppliedOverlay.Polygons.Count > 0 && !MapController.legendManager.IsVisible)
                         {

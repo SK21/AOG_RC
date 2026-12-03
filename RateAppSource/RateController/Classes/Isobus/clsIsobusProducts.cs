@@ -67,6 +67,7 @@ namespace RateController.Classes.Isobus
                 {
                     UpdateIdentities(OnProduct);
                     PlaceNewElements(Elements, OnProduct);
+                    FollowNames(Elements, OnProduct);
                 }
             }
         }
@@ -163,15 +164,42 @@ namespace RateController.Classes.Isobus
             }
             if (Free || Prd.CoverageUnits > 1) Prd.CoverageUnits = (byte)(Props.UseMetric ? 1 : 0);
 
-            if (Free)
-            {
-                // one implement: the element's name; several: the implement's name too
-                string Designator = E.Designator != "" ? E.Designator : "Element " + E.Element.ToString();
-                Prd.ProductName = Implements > 1 && E.ImplementName != ""
-                    ? Core.Tls.ClipText(E.ImplementName, 9) + " " + Designator
-                    : Designator;
-            }
+            if (Free) Prd.ProductName = NameFor(E, Implements);
             Prd.Save();
+        }
+
+        // one implement: the element's name (the VT's product name on our board); several: the implement's name too
+        private static string NameFor(clsImplementList.ImplementElement E, int Implements)
+        {
+            string Designator = E.Designator != "" ? E.Designator : "Element " + E.Element.ToString();
+            return Implements > 1 && E.ImplementName != ""
+                ? Core.Tls.ClipText(E.ImplementName, 9) + " " + Designator
+                : Designator;
+        }
+
+        // the VT owns the product name (Products_Sections_Modules_Design.md § 1): a product with elements on it takes
+        // its first element's name whenever that changes, e.g. renamed on the VT (a name typed in RC is replaced)
+        private void FollowNames(List<clsImplementList.ImplementElement> Elements, List<string>[] OnProduct)
+        {
+            int Implements = Elements.Select(E => E.Name).Distinct().Count();
+            for (int i = 0; i < RateProducts; i++)
+            {
+                if (OnProduct[i].Count > 0)
+                {
+                    var E = Elements.FirstOrDefault(El => El.Key == OnProduct[i][0]);
+                    if (E != null)
+                    {
+                        string Name = Core.Tls.ClipText(NameFor(E, Implements), 20);    // as the ProductName setter, so it's stable
+                        clsProduct Prd = Core.Products.Item(i);
+                        if (Prd.ProductName != Name)
+                        {
+                            Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (i + 1).ToString() + " name \"" + Prd.ProductName + "\" -> \"" + Name + "\"");
+                            Prd.ProductName = Name;
+                            Prd.Save();
+                        }
+                    }
+                }
+            }
         }
 
         private void SetIdentities(int ProductID, List<string> Keys)
