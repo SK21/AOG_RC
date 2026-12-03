@@ -123,6 +123,7 @@ const uint16_t TC_OBJ_DPD_RX_MODE_BASE = 1060;
 const uint16_t TC_OBJ_DPT_DEFAULT_BASE = 3200;
 uint8_t TC_Rx[TCmaxRates];					// 158 as reported per bin: TC asked for 1 and VR not off; 0 at boot and when the TC is lost
 bool TC_RxRequest[TCmaxRates];				// the TC's last 158 command was 1
+bool TC_RxHandBack[TCmaxRates];			// the TC's last 158 command was 0: it hands the rate back (RC off the map / VR off), normal on the VT
 int32_t TC_RxSource[TCmaxRates];			// 287 as the TC set it
 bool TC_RateIgnoredLogged[TCmaxRates];
 bool TC_DefaultOn = true;					// serial d (bench tool): the default rate property in the DDOP
@@ -309,6 +310,7 @@ void TC_LoadSettings()
 		TC_UnitsWarned[r] = false;
 		TC_Rx[r] = 0;
 		TC_RxRequest[r] = false;
+		TC_RxHandBack[r] = false;
 		TC_RxSource[r] = 0;
 		TC_RateIgnoredLogged[r] = false;
 		TC_RefuseNext[r] = false;
@@ -1128,6 +1130,7 @@ void TC_ClearCommands()
 		// prescription control back to off with the TC
 		TC_Rx[r] = 0;
 		TC_RxRequest[r] = false;
+		TC_RxHandBack[r] = false;
 		TC_RxSource[r] = 0;
 		TC_RefuseNext[r] = false;
 		TC_IgnoreCount[r] = 0;
@@ -2238,6 +2241,7 @@ bool TC_ValueCommand(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 					VT_Message(note);
 #endif
 				}
+				TC_RxHandBack[r] = (value == 0);
 				TC_RxRequest[r] = Request;
 				TC_UpdateRx(r, true);
 			}

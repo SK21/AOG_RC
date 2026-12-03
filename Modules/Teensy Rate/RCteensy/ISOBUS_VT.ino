@@ -2144,15 +2144,18 @@ const char* VT_PerAreaUnit(uint8_t r)
 	return text;
 }
 
-// a product's Rx: 0 off, 1 on with the map rate, 2 on without one (no job / no map: base rate, RC's red)
+// a product's Rx: 0 off, 1 on with the map rate, 2 on without one (no job / no map: base rate, RC's red),
+// 3 on but the TC handed the rate back (158 = 0: RC off the map or VR off there; base rate, normal, option A 2026-12-01)
 const uint8_t VT_RX_OFF = 0;
 const uint8_t VT_RX_MAP = 1;
 const uint8_t VT_RX_NO_MAP = 2;
+const uint8_t VT_RX_HANDBACK = 3;
 uint8_t VT_RxState(uint8_t r)
 {
 	uint8_t Result = VT_RX_NO_MAP;
 	if (TC_InCommand && TC_Rx[r] == 1) Result = VT_RX_MAP;
 	else if (TCset.VrOff[r]) Result = VT_RX_OFF;
+	else if (TC_InCommand && TC_RxHandBack[r]) Result = VT_RX_HANDBACK;
 	return Result;
 }
 
@@ -2190,7 +2193,7 @@ void VT_ScanKeys(uint8_t& budget)
 	for (uint8_t i = 0; i < VT_ProductCount(); i++)
 	{
 		uint8_t rx = VT_RxState(i);
-		if (rx != VT_RX_OFF) on++;
+		if (rx == VT_RX_MAP || rx == VT_RX_HANDBACK) on++;	// the key shows the switch: a hand-back is on (user 2026-12-03)
 		if (rx == VT_RX_NO_MAP) noMap = true;
 	}
 	if (noMap) rxAll = VT_RED;
@@ -2207,7 +2210,8 @@ void VT_ScanKeys(uint8_t& budget)
 	uint8_t rx = VT_TEAL;
 #if TC_RX_DDIS
 	uint8_t state = VT_RxState(r);
-	rx = (state == VT_RX_MAP) ? VT_GREEN : ((state == VT_RX_NO_MAP) ? VT_RED : VT_TEAL);
+	// green while Rx is on (map rate or handed back: the bar says which), teal off, red a fault (user 2026-12-03)
+	rx = (state == VT_RX_MAP || state == VT_RX_HANDBACK) ? VT_GREEN : ((state == VT_RX_NO_MAP) ? VT_RED : VT_TEAL);
 #endif
 	VT_SendKeyColour(VT_KEY_RX, rx, budget);
 	VT_SendKeyColour(VT_KEY_AUTO, AutoOn[r] ? VT_GREEN : VT_TEAL, budget);
@@ -2350,7 +2354,7 @@ void VT_StatusText(uint8_t r, char* out, size_t size)
 		const char* source = "base rate, no map";
 		if (TC_MinActive(r)) source = "minimum rate";	// the floor sets the target (user 2026-11-29)
 		else if (rx == VT_RX_MAP) source = "map rate";
-		else if (rx == VT_RX_OFF) source = "base rate";
+		else if (rx == VT_RX_OFF || rx == VT_RX_HANDBACK) source = "base rate";
 		else if (!TC_InCommand) source = "base rate, no job";
 		else source = "base rate, no Rx rate";
 		snprintf(out, size, "Applying: %s", source);
