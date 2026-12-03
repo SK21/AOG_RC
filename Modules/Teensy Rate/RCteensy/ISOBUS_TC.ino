@@ -62,11 +62,17 @@ const uint16_t TC_OBJ_DPD_SETPOINT_WORK_STATE = 1000;
 const uint16_t TC_OBJ_DPD_ACTUAL_WORK_STATE = 1001;
 const uint16_t TC_OBJ_DPD_WORK_STATE = 1002;		// DDI 141 on the boom = master (Group3_Step2 design § 16 B2)
 const uint16_t TC_OBJ_DPD_ACTUAL_SPEED = 1004;
+const uint16_t TC_OBJ_DPD_ACTUAL_WIDTH = 1005;		// DDI 67 on the boom: width of the sections on (RC_Isobus_Mode_Design.md § 12b)
 const uint16_t TC_OBJ_DPD_SETPOINT_RATE_BASE = 1010;
 const uint16_t TC_OBJ_DPD_ACTUAL_RATE_BASE = 1020;
 const uint16_t TC_OBJ_DPD_TOTAL_BASE = 1030;
+const uint16_t TC_OBJ_DPD_AREA_BASE = 1070;			// DDI 116 per bin, VT build (§ 12b)
 const uint16_t TC_OBJ_DVP_WIDTH = 3000;
+const uint16_t TC_OBJ_DPT_MAX_WIDTH = 3010;			// DDI 70 on the boom: every section's width
 const uint16_t TC_OBJ_DPT_WIDTH_BASE = 3100;
+const uint16_t TC_DDI_ACTUAL_WIDTH = 67;			// Actual Working Width, mm
+const uint16_t TC_DDI_MAX_WIDTH = 70;				// Maximum Working Width, mm
+const uint16_t TC_DDI_TOTAL_AREA = 116;				// Total Area, m2
 
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
@@ -121,6 +127,7 @@ int32_t TC_RxSource[TCmaxRates];			// 287 as the TC set it
 bool TC_RateIgnoredLogged[TCmaxRates];
 bool TC_DefaultOn = true;					// serial d (bench tool): the default rate property in the DDOP
 bool TC_DefaultChanged = false;				// operator rate changed: DDOP re-upload once master is off
+bool TC_NameChanged = false;				// product name changed (the bin's designator): DDOP re-upload once master is off
 
 // ---- bench tools (Group 2 step 3 tests), serial r / x / n / d ----
 bool TC_RefuseNext[TCmaxRates];				// serial r<bin>: answer the next 158 = 1 with 0
@@ -917,6 +924,7 @@ void TC_SetName(uint8_t r, const char* Text)
 		{
 			strcpy(TCset.Name[r], name);
 			TC_SaveSettings();
+			TC_NameChanged = true;	// the bin's designator in the DDOP (the VT owns the name, Products_Sections_Modules_Design.md § 1)
 			Serial.print(F("TC: name product "));
 			Serial.print(r + 1);
 			Serial.print(F(": "));
@@ -2058,6 +2066,7 @@ void TC_ReportActualSectionState(bool force)
 			TC_LastReportedActualHi = NewHi;
 			TC_LastActualSectionReport = millis();
 			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualCondensedWorkState1_16));
+			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, TC_DDI_ACTUAL_WIDTH);	// the width changes with the sections
 		}
 	}
 }
@@ -2119,6 +2128,10 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			{
 				value = TC_WorkStateOn() ? 1 : 0;	// the implement's work state = master (both modes), 0 while calibrating
 			}
+			else if (DDI == TC_DDI_ACTUAL_WIDTH)
+			{
+				value = static_cast<std::int32_t>(TC_ActiveWidthM() * 1000.0f + 0.5f);	// mm: the width the rates use
+			}
 			else
 			{
 				Result = false;
@@ -2139,6 +2152,14 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			{
 				value = TC_TotalValue(r);
 			}
+#if ISOBUS_VT
+			else if (DDI == TC_DDI_TOTAL_AREA)
+			{
+				// m2; drops to 0 when the area is reset on the VT; int32 holds 214 748 ha
+				float m2 = TCtk.AreaHa[r] * 10000.0f;
+				value = (m2 < 2.0e9f) ? static_cast<std::int32_t>(m2) : 2000000000;
+			}
+#endif
 #if TC_RX_DDIS
 			else if (DDI == DDI_RX_STATE)
 			{
@@ -2293,14 +2314,13 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	// change the structure label whenever the DDOP changes (ISO 11783-10; AgIsoStack logs an error and a TC may
 	// keep its stored copy otherwise): 'R' + the layout letter + 5 base-36 characters from the bins' types, the bin count, the
 	// default rate flag, the 158 / 287 / 288 flag and a checksum of the default rates (the operator rates, as
-	// sent). Same content, same label. Extended label: the same 7 characters + one type letter per bin
-	// (V volume, M mass, C count), readable in a TC's log.
+	// sent, when in the DDOP) and the bin names (designators). Same content, same label. Extended label: the
+	// same 7 characters + one type letter per bin (V volume, M mass, C count), readable in a TC's log.
 	const uint32_t RateChecksums = 2958;	// 20412 structure codes x 2958 < 36^5
-	uint32_t Checksum = 0;
+	uint32_t Hash = 2166136261UL;			// FNV-1a
 #if TC_RX_DDIS
 	if (TC_DefaultOn)
 	{
-		uint32_t Hash = 2166136261UL;		// FNV-1a over the default rates' raw values
 		for (uint8_t r = 0; r < Rates; r++)
 		{
 			uint32_t Value = static_cast<uint32_t>(TC_PerHaToValue(r, TCset.OperatorRate[r]));
@@ -2310,9 +2330,19 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 				Hash *= 16777619UL;
 			}
 		}
-		Checksum = Hash % RateChecksums;
 	}
 #endif
+	for (uint8_t r = 0; r < Rates; r++)
+	{
+		// each name with its terminator, so "AB" + "" and "A" + "B" differ
+		for (uint8_t i = 0; i <= TC_NameLength; i++)
+		{
+			Hash ^= static_cast<uint8_t>(TCset.Name[r][i]);
+			Hash *= 16777619UL;
+			if (TCset.Name[r][i] == 0) break;
+		}
+	}
+	uint32_t Checksum = Hash % RateChecksums;
 	uint32_t Code = 0;
 	for (uint8_t r = 0; r < TCmaxRates; r++)
 	{
@@ -2331,8 +2361,9 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	Code = Code * RateChecksums + Checksum;
 	const char Base36[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 	// layout letter: change by hand when the DDOP's layout changes (the code above has no room left), so a TC
-	// that keeps pools by label asks for the new one. C = Group 3 step 2a, D = with DDI 141 on the boom (15a)
-	const char LayoutLetter = 'D';
+	// that keeps pools by label asks for the new one. C = Group 3 step 2a, D = with DDI 141 on the boom (15a),
+	// E = DDI 67 / 70 on the boom, DDI 116 per bin (VT build), bin names from the VT (§ 12b)
+	const char LayoutLetter = 'E';
 	char structureLabel[8] = { 'R',LayoutLetter,0,0,0,0,0,0 };
 	for (int8_t i = 6; i >= 2; i--)
 	{
@@ -2357,6 +2388,10 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	ddop->add_device_process_data("Actual Speed", static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualSpeed), isobus::NULL_OBJECT_ID, measurement, onChange, TC_OBJ_DPD_ACTUAL_SPEED);
 	// work state = master; not settable, so a TC records it but doesn't use it for section control
 	ddop->add_device_process_data("Work State", static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualWorkState), isobus::NULL_OBJECT_ID, measurement, onChange, TC_OBJ_DPD_WORK_STATE);
+	// § 12b: the width of the sections on (the width the rates use) and every section's width, so a TC can record
+	// width and area per implement
+	ddop->add_device_process_data("Actual Width", TC_DDI_ACTUAL_WIDTH, TC_OBJ_DVP_WIDTH, measurement, onChange, TC_OBJ_DPD_ACTUAL_WIDTH);
+	ddop->add_device_property("Max Width", static_cast<std::int32_t>(TC_FullWidthM() * 1000.0f + 0.5f), TC_DDI_MAX_WIDTH, TC_OBJ_DVP_WIDTH, TC_OBJ_DPT_MAX_WIDTH);
 
 	auto boom = std::static_pointer_cast<isobus::task_controller_object::DeviceElementObject>(ddop->get_object_by_id(TC_OBJ_BOOM));
 	if (boom != nullptr)
@@ -2365,18 +2400,26 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 		boom->add_reference_to_child_object(TC_OBJ_DPD_ACTUAL_WORK_STATE);
 		boom->add_reference_to_child_object(TC_OBJ_DPD_ACTUAL_SPEED);
 		boom->add_reference_to_child_object(TC_OBJ_DPD_WORK_STATE);
+		boom->add_reference_to_child_object(TC_OBJ_DPD_ACTUAL_WIDTH);
+		boom->add_reference_to_child_object(TC_OBJ_DPT_MAX_WIDTH);
 	}
 
 	// a bin per rate sensor under the boom; rate DDIs follow the product's type from RC:
 	// 1/2 volume, 6/7 mass, 11/12 count per area
 	for (uint8_t r = 0; r < Rates; r++)
 	{
-		char binName[8];
-		snprintf(binName, sizeof(binName), "Rate %u", r + 1);
+		// the bin's designator = the product name from the VT (Products_Sections_Modules_Design.md § 1), else "Rate N"
+		char binName[TC_NameLength + 1];
+		if (TCset.Name[r][0] != 0) strcpy(binName, TCset.Name[r]);
+		else snprintf(binName, sizeof(binName), "Rate %u", r + 1);
 		ddop->add_device_element(binName, TC_ELEMENT_BIN_BASE + r, TC_OBJ_BOOM, DeviceElementType::Bin, TC_OBJ_BIN_BASE + r);
 		ddop->add_device_process_data("Target Rate", TCset.RateDDI[r], isobus::NULL_OBJECT_ID, settable, onChange, TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
 		ddop->add_device_process_data("Actual Rate", TC_ActualRateDDI(r), isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
 		ddop->add_device_process_data("Total", TC_TotalDDI(r), isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_TOTAL_BASE + r);
+#if ISOBUS_VT
+		// § 12b: the area the bin applied on (the VT's area count; reset on the VT)
+		ddop->add_device_process_data("Area", TC_DDI_TOTAL_AREA, isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_AREA_BASE + r);
+#endif
 
 #if TC_RX_DDIS
 		// prescription control and the default rate (3 / 8 / 13, the rate DDI + 2) = the operator's rate
@@ -2395,6 +2438,9 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 			bin->add_reference_to_child_object(TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
 			bin->add_reference_to_child_object(TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
 			bin->add_reference_to_child_object(TC_OBJ_DPD_TOTAL_BASE + r);
+#if ISOBUS_VT
+			bin->add_reference_to_child_object(TC_OBJ_DPD_AREA_BASE + r);
+#endif
 #if TC_RX_DDIS
 			bin->add_reference_to_child_object(TC_OBJ_DPD_RX_STATE_BASE + r);
 			bin->add_reference_to_child_object(TC_OBJ_DPD_RX_SOURCE_BASE + r);
@@ -2841,6 +2887,12 @@ void TC_Update()
 		if (TC_DefaultOn) TC_DDOPNeedsReupload = true;
 	}
 #endif
+	// a product name change goes into the bin's designator, the same way
+	if (TC_NameChanged && !MasterOn)
+	{
+		TC_NameChanged = false;
+		TC_DDOPNeedsReupload = true;
+	}
 
 	TC_UpdateMasterLink();
 
@@ -2874,7 +2926,11 @@ void TC_Update()
 		{
 			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_ActualRateDDI(r));
 			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_TotalDDI(r));
+#if ISOBUS_VT
+			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_DDI_TOTAL_AREA);
+#endif
 		}
+		ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, TC_DDI_ACTUAL_WIDTH);
 		ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualSpeed));
 		ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualWorkState));
 	}
