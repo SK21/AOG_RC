@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Net;
-using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using RateController.Classes.Isobus;
 
@@ -13,11 +12,11 @@ namespace RateController.Classes
     // Sent every second (AOG-TaskController sends 0 after 4 s without a setpoint) and at once on a change.
     // Source 0x70 (RcSource): RC's own, so AOG-TaskController can tell RC's 0xF4 from AOG's Guidance Track
     // Context 0xF4, which AgIO forwards to 8888 from source 0x7F.
-    // Sent to AOG-TaskController on this PC: to 127.0.0.1:8888 and to each of this PC's own IPv4
-    // addresses on 8888. AOG-TaskController reads 8888 through a socket bound to ONE address: loopback
-    // when no adapter matches its subnet, the adapter's address once AgIO sends its subnet (it rebinds),
-    // and then packets to 127.0.0.1 never reach it. Packets to the PC's own address stay on the PC.
-    // Another PC would need the subnet broadcast.
+    // Sent to AOG-TaskController on this PC at 127.0.0.1:8888 only. Since AOG-TaskController #138 (upstream
+    // develop 2026-12-02) it reads 8888 on one socket bound to 0.0.0.0 and takes packets from loopback or its
+    // AOG subnet, with a checked checksum (source through last data byte). A copy to each of the PC's own
+    // addresses, needed when it was bound to one address, would now arrive twice. An AOG-TaskController
+    // from before #138 bound to the LAN address doesn't receive these. Another PC would need the subnet broadcast.
     //
     // Channel info (Group2_Step1_Channels_Design.md): 80 81 70 F4 <len> [channel] [DDI lo, hi]
     // [product name, UTF-8, 0-24 bytes] [checksum], len = 3 + name bytes. DDI 0 = the channel is not
@@ -31,15 +30,12 @@ namespace RateController.Classes
     // adds 158 / has 158 / no reply (flags bits 2-5) and DDI 288 (byte 15); clsProduct.RxCase() reads them.
     public class clsTaskControllerRate : IDisposable
     {
-        private const int AddressRefreshMs = 5000;
         private const int CheckMs = 200;
         private const int InfoResendMs = 2000;
         private const int MaxNameBytes = 24;
         private const int ResendMs = 1000;
         private const byte RcSource = 0x70;             // AgIO framing source byte for everything RC sends to AOG-TaskController
         private const int TCport = 8888;
-        private List<IPAddress> LocalAddresses = new List<IPAddress>();
-        private DateTime LocalAddressesTime = DateTime.MinValue;
         private readonly int RateProducts = Props.MaxProducts - 2;     // the last two are fans
         private readonly ushort[] LastDDI;
         private readonly ushort[] LastInfoDDI;
@@ -386,35 +382,6 @@ namespace RateController.Classes
             return Data;
         }
 
-        // 127.0.0.1 plus this PC's own IPv4 addresses on adapters that are up, refreshed every few seconds
-        private List<IPAddress> Destinations()
-        {
-            if ((DateTime.Now - LocalAddressesTime).TotalMilliseconds >= AddressRefreshMs)
-            {
-                List<IPAddress> Found = new List<IPAddress> { IPAddress.Loopback };
-                try
-                {
-                    foreach (NetworkInterface Nic in NetworkInterface.GetAllNetworkInterfaces())
-                    {
-                        if (Nic.OperationalStatus == OperationalStatus.Up && Nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-                        {
-                            foreach (UnicastIPAddressInformation Info in Nic.GetIPProperties().UnicastAddresses)
-                            {
-                                if (Info.Address.AddressFamily == AddressFamily.InterNetwork && !Found.Contains(Info.Address)) Found.Add(Info.Address);
-                            }
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Props.WriteErrorLog("clsTaskControllerRate/Destinations: " + ex.Message);
-                }
-                LocalAddresses = Found;
-                LocalAddressesTime = DateTime.Now;
-            }
-            return LocalAddresses;
-        }
-
         // channel info frame (PGN 0xF4): channel, DDI (0 = not in use), name cut to MaxNameBytes on a UTF-8 character boundary
         private static byte[] BuildInfoFrame(byte Channel, ushort DDI, string Name)
         {
@@ -557,11 +524,8 @@ namespace RateController.Classes
                 const int SIO_UDP_CONNRESET = -1744830452;
                 Udp.Client.IOControl(SIO_UDP_CONNRESET, new byte[] { 0 }, null);
             }
-            Core.PgnLog.Add(PgnLink.TC, true, Frame);     // once per frame, not per destination
-            foreach (IPAddress Address in Destinations())
-            {
-                Udp.Send(Frame, Frame.Length, new IPEndPoint(Address, TCport));
-            }
+            Core.PgnLog.Add(PgnLink.TC, true, Frame);
+            Udp.Send(Frame, Frame.Length, new IPEndPoint(IPAddress.Loopback, TCport));
 
             // the socket has a port once it has sent: AOG-TaskController's actuals (0xF5) come back to it
             if (!Receiving)
