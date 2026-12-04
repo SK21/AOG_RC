@@ -56,7 +56,7 @@ namespace RateController.Forms
             this.lbHelp.Name = "lbHelp";
             this.lbHelp.Size = new System.Drawing.Size(464, 97);
             this.lbHelp.TabIndex = 4;
-            this.lbHelp.Text = "Ask again: ask the implement to use RC\'s rate.";
+            this.lbHelp.Text = "Ask again: ask the module to use RC\'s rate.";
             //
             // btnAskAgain
             //
@@ -78,7 +78,7 @@ namespace RateController.Forms
             this.btnVROff.Name = "btnVROff";
             this.btnVROff.Size = new System.Drawing.Size(220, 72);
             this.btnVROff.TabIndex = 2;
-            this.btnVROff.Text = "Use implement\'s rate";
+            this.btnVROff.Text = "Use module\'s rate";
             this.btnVROff.UseVisualStyleBackColor = false;
             this.btnVROff.Click += new System.EventHandler(this.btnVROff_Click);
             //
@@ -114,7 +114,7 @@ namespace RateController.Forms
             this.ShowIcon = false;
             this.ShowInTaskbar = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.Manual;
-            this.Text = "Variable rate not reaching the implement";
+            this.Text = "Variable rate not reaching the module";
             this.TopMost = true;
             this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.frmRxDialog_FormClosed);
             this.Load += new System.EventHandler(this.frmRxDialog_Load);

@@ -669,6 +669,7 @@ namespace RateController.Menu
             }
 
             ckMetric.Checked = Props.UseMetric;
+            ckMetric.Enabled = !Props.IsobusMode;      // ISOBUS mode: follows the VT's units (clsIsobusProducts.FollowUnits)
             ckCompact.Checked = Props.CompactDisplay;
             ckIsobusMode.Checked = Props.IsobusMode;
 

@@ -39,9 +39,7 @@
             this.lbSensorCounts = new System.Windows.Forms.Label();
             this.AreaUnits = new System.Windows.Forms.ComboBox();
             this.tbVolumeUnits = new System.Windows.Forms.ComboBox();
-            this.TankSize = new System.Windows.Forms.TextBox();
             this.FlowCal = new System.Windows.Forms.TextBox();
-            this.lb6 = new System.Windows.Forms.Label();
             this.tbAltRate = new System.Windows.Forms.TextBox();
             this.lbBaseRateDes = new System.Windows.Forms.Label();
             this.lb2 = new System.Windows.Forms.Label();
@@ -209,20 +207,6 @@
             this.tbVolumeUnits.DropDownClosed += new System.EventHandler(this.List_DropDownClosed);
             this.tbVolumeUnits.SelectionChangeCommitted += new System.EventHandler(this.tbVolumeUnits_SelectionChangeCommitted);
             // 
-            // TankSize
-            // 
-            this.TankSize.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.TankSize.Location = new System.Drawing.Point(243, 427);
-            this.TankSize.MaxLength = 8;
-            this.TankSize.Name = "TankSize";
-            this.TankSize.Size = new System.Drawing.Size(100, 30);
-            this.TankSize.TabIndex = 148;
-            this.TankSize.Text = "0";
-            this.TankSize.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
-            this.TankSize.TextChanged += new System.EventHandler(this.tbProduct_TextChanged);
-            this.TankSize.Enter += new System.EventHandler(this.TankSize_Enter);
-            this.TankSize.Validating += new System.ComponentModel.CancelEventHandler(this.TankSize_Validating);
-            // 
             // FlowCal
             // 
             this.FlowCal.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
@@ -235,16 +219,6 @@
             this.FlowCal.TextChanged += new System.EventHandler(this.tbProduct_TextChanged);
             this.FlowCal.Enter += new System.EventHandler(this.FlowCal_Enter);
             this.FlowCal.Validating += new System.ComponentModel.CancelEventHandler(this.FlowCal_Validating);
-            // 
-            // lb6
-            // 
-            this.lb6.AutoSize = true;
-            this.lb6.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lb6.Location = new System.Drawing.Point(16, 431);
-            this.lb6.Name = "lb6";
-            this.lb6.Size = new System.Drawing.Size(90, 23);
-            this.lb6.TabIndex = 151;
-            this.lb6.Text = "Tank Size";
             // 
             // tbAltRate
             // 
@@ -467,11 +441,9 @@
             this.pnlMain.Controls.Add(this.ProdDensity);
             this.pnlMain.Controls.Add(this.tbAltRate);
             this.pnlMain.Controls.Add(this.lbSensorCounts);
-            this.pnlMain.Controls.Add(this.lb6);
             this.pnlMain.Controls.Add(this.AreaUnits);
             this.pnlMain.Controls.Add(this.FlowCal);
             this.pnlMain.Controls.Add(this.tbVolumeUnits);
-            this.pnlMain.Controls.Add(this.TankSize);
             this.pnlMain.Controls.Add(this.lbCantSend);
             this.pnlMain.Location = new System.Drawing.Point(71, 75);
             this.pnlMain.Name = "pnlMain";
@@ -598,9 +570,7 @@
         private System.Windows.Forms.Label lbSensorCounts;
         private System.Windows.Forms.ComboBox AreaUnits;
         private System.Windows.Forms.ComboBox tbVolumeUnits;
-        private System.Windows.Forms.TextBox TankSize;
         private System.Windows.Forms.TextBox FlowCal;
-        private System.Windows.Forms.Label lb6;
         private System.Windows.Forms.TextBox tbAltRate;
         private System.Windows.Forms.Label lbBaseRateDes;
         private System.Windows.Forms.Label lb2;

@@ -26,6 +26,7 @@ namespace RateController.RateMap
         private List<MapZone> cAppliedZonesList = new List<MapZone>();
         private double[] cLookAheadSeconds = new double[Props.MaxProducts - 2];
         private readonly bool[] cInZone = new bool[Props.MaxProducts - 2];   // last target came from a zone, not the base rate
+        private readonly string[] cRateSource = new string[Props.MaxProducts - 2];  // where the last target came from (diagnostic)
         private GMapOverlay cNewZoneMarkerOverlay;
         private bool cShowApplied;
         private bool cShowTarget;
@@ -523,6 +524,13 @@ namespace RateController.RateMap
 
         /// <summary>True when the last target for the product came from a map zone with a rate for it, false when
         /// it was the base rate (off the map, or no map). ISOBUS mode hands back to the implement off the map.</summary>
+        /// <summary>Where the product's last target came from (look-ahead or current position, the zone, the rate); a
+        /// diagnostic for the PGN log.</summary>
+        public string RateSource(int productIndex)
+        {
+            return productIndex >= 0 && productIndex < cRateSource.Length ? (cRateSource[productIndex] ?? "") : "";
+        }
+
         public bool InZone(int productIndex)
         {
             return productIndex >= 0 && productIndex < cInZone.Length && cInZone[productIndex];
@@ -588,6 +596,13 @@ namespace RateController.RateMap
                         }
                     }
                     if (productIndex < cInZone.Length) cInZone[productIndex] = inZone;
+                    if (productIndex < cRateSource.Length)
+                    {
+                        string Path = (productIndex < cLookAheadSeconds.Length && cLookAheadSeconds[productIndex] > 0 && speedMetersPerSecond > 0.0)
+                            ? "look-ahead " + cLookAheadSeconds[productIndex].ToString("N1") + " s" : "current position";
+                        cRateSource[productIndex] = Path + ", " + (zoneToUse != null ? "zone \"" + zoneToUse.Name + "\"" : "no zone (base rate)")
+                            + (inZone ? "" : ", not in a zone") + ", rate " + targetRate.ToString("G6");
+                    }
 
                     // auto-tune user-provided look-ahead time (persisted)
                     AutoTuneLookAhead(productIndex, targetRate);

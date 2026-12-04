@@ -19,10 +19,17 @@ namespace RateController
 
         private void btnCancel_Click(object sender, EventArgs e)
         {
+            tbTankSize.Text = Prd.TankSize.ToString("N0");
             tbQuantity.Text = Prd.CurrentTankAmount.ToString("N1");
             ckFillTank.Checked = false;
             ckReset.Checked = false;
             SetButtons(false);
+        }
+
+        // the size in the box, as typed (Fill tank uses it before Save)
+        private double ShownTankSize()
+        {
+            return double.TryParse(tbTankSize.Text, out double Size) ? Size : Prd.TankSize;
         }
 
         private void btnOK_Click(object sender, EventArgs e)
@@ -30,6 +37,13 @@ namespace RateController
             try
             {
                 if (ckReset.Checked) Prd.ResetApplied();
+
+                // tank size moved here from the Rate page (both modes)
+                if (tbTankSize.Enabled && double.TryParse(tbTankSize.Text, out double Size) && Size >= 0 && Size <= 100000)
+                {
+                    Prd.TankSize = Size;
+                    Prd.Save();
+                }
 
                 Prd.CurrentTankAmount = double.TryParse(tbQuantity.Text, out double nv) ? nv : Prd.TankSize;
 
@@ -44,7 +58,7 @@ namespace RateController
 
         private void ckFillTank_CheckedChanged(object sender, EventArgs e)
         {
-            if (ckFillTank.Checked) tbQuantity.Text = Prd.TankSize.ToString("N1");
+            if (ckFillTank.Checked) tbQuantity.Text = ShownTankSize().ToString("N1");
             SetButtons(true);
         }
 
@@ -65,7 +79,11 @@ namespace RateController
             SetLanguage();
 
             Prd = Core.Products.Item(Props.CurrentProduct);
+            Initializing = true;
+            tbTankSize.Text = Prd.TankSize.ToString("N0");
+            tbTankSize.Enabled = Prd.ControlType != ControlTypeEnum.MotorWeights;      // as the Rate page had it
             tbQuantity.Text = Prd.CurrentTankAmount.ToString("N1");
+            Initializing = false;
             SetButtons(false);
         }
 
@@ -90,6 +108,16 @@ namespace RateController
         private void SetLanguage()
         {
             ckReset.Text = Lang.lgResetApplied;
+            lbTankSize.Text = Lang.lgTankSize;
+        }
+
+        private void tbTankSize_Enter(object sender, EventArgs e)
+        {
+            double.TryParse(tbTankSize.Text, out double tempD);
+            using (var form = new FormNumeric(0, 100000, tempD))
+            {
+                if (form.ShowDialog() == DialogResult.OK) tbTankSize.Text = form.ReturnValue.ToString("N0");
+            }
         }
 
         private void tbQuantity_Enter(object sender, EventArgs e)

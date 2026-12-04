@@ -395,6 +395,12 @@ namespace RateController.RateMap
         }
 
         /// <summary>True when the product's last target (GetRateWithLookAhead) came from a map zone, not the base rate.</summary>
+        /// <summary>Where the product's last map target came from (diagnostic).</summary>
+        public static string RateSource(int RateID)
+        {
+            return ZnOverlays != null ? ZnOverlays.RateSource(RateID) : "no map";
+        }
+
         public static bool InZone(int RateID)
         {
             return ZnOverlays != null && ZnOverlays.InZone(RateID);
@@ -482,7 +488,8 @@ namespace RateController.RateMap
                 string rxPath = JobManager.MapPath(JobManager.CurrentJob?.ID ?? -1);
                 // ISOBUS mode: VR is per product (design § 12a 4c), so any product with it on
                 bool VR = Props.IsobusMode ? Core.Products.Items.Any(P => P.VrOn) : Props.VariableRateEnabled;
-                bool applySidecar = ApplySidecar && VR && !string.IsNullOrEmpty(rxPath);
+                // ISOBUS mode: product units follow the VT, so the sidecar never sets them; the map is converted instead
+                bool applySidecar = ApplySidecar && VR && !string.IsNullOrEmpty(rxPath) && !Props.IsobusMode;
 
                 if (applySidecar && Core.Products.ProductsAreOn())
                 {
@@ -500,6 +507,8 @@ namespace RateController.RateMap
 
                 if (applySidecar)
                     Core.Products.LoadSidecar(rxPath);
+                else if (Props.IsobusMode && !string.IsNullOrEmpty(rxPath))
+                    Core.Products.ConvertMapFromSidecar(rxPath);
 
                 // kml
                 ReloadJobKML();
@@ -937,7 +946,7 @@ namespace RateController.RateMap
                 SetTractorPosition(Position);
                 if (Core.Products.ProductsAreOn() && (cState == MapState.Tracking || cState == MapState.Preview))
                 {
-                    cRateCollector.RecordReading(Position.Lat, Position.Lng, Core.Products.ProductAppliedRates(), 0.0, Core.Products.ProductRxModes(), Core.Products.ProductWidths());
+                    cRateCollector.RecordReading(Position.Lat, Position.Lng, Core.Products.ProductAppliedRates(), 0.0, Core.Products.ProductRxModes(), Core.Products.ProductWidths(), Core.Products.ProductRateUnits());
                     ZnOverlays.UpdateAppliedOverlay(Core.Products.ProductAppliedRates());
                 }
 
@@ -999,6 +1008,41 @@ namespace RateController.RateMap
             catch (Exception ex)
             {
                 Props.WriteErrorLog("MapController/UpdateVariableRates: " + ex.Message);
+            }
+        }
+
+        /// <summary>ISOBUS mode: a product's units changed (they follow the VT): its zone rates (target and applied) are
+        /// multiplied by Factor so they mean the same rate in the new unit, and the map is saved.</summary>
+        public static void ScaleProductRates(int ProductID, double Factor)
+        {
+            try
+            {
+                if (ZnOverlays != null && ProductID >= 0 && ProductID < ZoneFields.Products.Length && Factor > 0)
+                {
+                    string Key = ZoneFields.Products[ProductID];
+                    int Count = 0;
+                    foreach (MapZone Zone in ZnOverlays.TargetZoneslist.Concat(ZnOverlays.AppliedZonesList))
+                    {
+                        if (Zone.Rates != null && Zone.Rates.TryGetValue(Key, out double Rate))
+                        {
+                            Zone.Rates[Key] = Rate * Factor;
+                            Count++;
+                        }
+                    }
+
+                    if (Count > 0 && !string.IsNullOrEmpty(JobManager.CurrentMapPath))
+                    {
+                        SaveMap();
+                        ZnOverlays.ShowTargetOverlay();
+                        UpdateVariableRates();
+                        gmap?.Refresh();
+                        MapChanged?.Invoke(null, EventArgs.Empty);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("MapController/ScaleProductRates: " + ex.Message);
             }
         }
 

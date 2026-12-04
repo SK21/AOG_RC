@@ -590,6 +590,19 @@ namespace RateController.Classes
             set { if (value == 0 || value == 1 || value == 6 || value == 11) cQuantityDDI = value; }
         }
 
+        /// <summary>Litres, kg or seeds in one unit: the table's for a standard unit, OtherFactor for Other.</summary>
+        public static double UnitFactor(QuantityUnits Unit, double OtherFactor)
+        {
+            return Unit == QuantityUnits.Other ? OtherFactor
+                : ((int)Unit >= 0 && (int)Unit < UnitTable.Length ? UnitTable[(int)Unit].Factor : 0);
+        }
+
+        /// <summary>The ISO rate DDI (1, 6 or 11) of a standard unit, 0 for Other.</summary>
+        public static ushort UnitDDI(QuantityUnits Unit)
+        {
+            return Unit != QuantityUnits.Other && (int)Unit >= 0 && (int)Unit < UnitTable.Length ? UnitTable[(int)Unit].DDI : (ushort)0;
+        }
+
         /// <summary>Other only: litres, kg or seeds in one unit. Standard units return their own.</summary>
         public double QuantityFactor
         {
@@ -1548,6 +1561,53 @@ namespace RateController.Classes
         {
             double Result = cUnitsApplied2;
             if (cEnableProdDensity && cProdDensity > 0) Result *= cProdDensity;
+            return Result;
+        }
+
+        /// <summary>The quantity unit changed (ISOBUS units follow the implement, Units_Plan.md § 11): the tank size, the
+        /// tank left and the quantities applied are multiplied by Factor (old unit's factor / new unit's), so the amounts
+        /// stay the same. The size first: the tank left is held to it.</summary>
+        public void ScaleQuantities(double Factor)
+        {
+            if (Factor > 0 && !double.IsInfinity(Factor))
+            {
+                double Left = cCurrentTankAmount * Factor;
+                cTankSize *= Factor;
+                CurrentTankAmount = Left;
+                cUnitsApplied *= Factor;
+                cUnitsApplied2 *= Factor;
+            }
+        }
+
+        // unit names that tell the gallons apart (the VT's), in QuantityUnits order; for the job CSV and logs
+        private static readonly string[] UnitNames = { "Imp Gal", "US Gal", "L", "lb", "kg", "t", "seeds", "ks" };
+
+        /// <summary>The rate unit with the gallons told apart, e.g. "US Gal/ac", "kg/ha"; an Other unit by its name.</summary>
+        public string RateUnitText()
+        {
+            string Quantity = (int)cQuantityUnit < UnitNames.Length ? UnitNames[(int)cQuantityUnit] : cQuantityDescription;
+            return Quantity + "/" + Props.CoverageAbbr[Math.Min(CoverageUnits, (byte)3)];
+        }
+
+        /// <summary>A rate unit text as RateUnitText writes it: litres, kg or seeds per hectare in one of its units, and its
+        /// ISO rate DDI (1, 6, 11). False for an Other unit or text it doesn't know.</summary>
+        public static bool RateUnitPerHa(string Text, out double PerHa, out ushort DDI)
+        {
+            bool Result = false;
+            PerHa = 0;
+            DDI = 0;
+            int Slash = (Text ?? "").LastIndexOf('/');
+            if (Slash > 0)
+            {
+                int q = Array.IndexOf(UnitNames, Text.Substring(0, Slash));
+                int c = Array.IndexOf(Props.CoverageAbbr, Text.Substring(Slash + 1));
+                if (q >= 0 && (c == 0 || c == 1))
+                {
+                    PerHa = UnitTable[q].Factor * (c == 0 ? 2.47105 : 1);
+                    DDI = UnitTable[q].DDI;
+                    Result = true;
+                }
+            }
             return Result;
         }
 

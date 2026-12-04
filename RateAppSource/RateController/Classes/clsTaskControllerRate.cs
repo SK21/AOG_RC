@@ -92,6 +92,8 @@ namespace RateController.Classes
             public int WidthMm;         // data bytes 16-19: working width of the channel's implements, mm
             public bool WidthValid;     // flags bit 6
             public int DefaultRaw = -1; // data bytes 24-27 of a 28-byte frame: the implement's default rate (VT base rate), -1 = not known
+            public float DvpScale;      // data bytes 29-32 of a 34+ byte frame: the rate DVP's scale (shown = raw x scale), 0 = none
+            public string DvpText = ""; // data byte 33 = length, then the DVP's unit text ("US Gal/ac"); "" = none
         }
 
         public clsTaskControllerRate()
@@ -202,6 +204,19 @@ namespace RateController.Classes
             return Result;
         }
 
+        private volatile int cVtUnits = -1;
+
+        /// <summary>The VT's units from its Language Command (0xF5 byte 28, via AOG-TaskController), each field 0-2 or 3
+        /// = no action: area 0 ha, 1 ac; volume 0 L, 1 imperial gal, 2 US gal; mass 0 kg, 1-2 lb. False until known.</summary>
+        public bool VtUnits(out int Area, out int Volume, out int Mass)
+        {
+            int U = cVtUnits;
+            Area = (U >> 4) & 3;
+            Volume = (U >> 2) & 3;
+            Mass = U & 3;
+            return U >= 0;
+        }
+
         /// <summary>The implement's default rate on the product's channel (0xF5, 28 bytes): what it applies when RC's rate
         /// isn't used (on our board the VT base rate), raw in the setpoint DDI's unit. False when not known or not fresh.</summary>
         public bool ImplementDefaultRate(int ProductID, out int Raw)
@@ -216,6 +231,29 @@ namespace RateController.Classes
                     if (A.Elements > 0 && A.DefaultRaw >= 0 && (DateTime.Now - A.Received).TotalMilliseconds < ActualsFreshMs)
                     {
                         Raw = A.DefaultRaw;
+                        Result = true;
+                    }
+                }
+            }
+            return Result;
+        }
+
+        /// <summary>The rate DVP on the product's channel (0xF5, 34 + n bytes): how the implement presents its rate, shown =
+        /// raw x Scale, in Text ("US Gal/ac"). False when the implement declares none or the actuals aren't fresh.</summary>
+        public bool ImplementDvp(int ProductID, out float Scale, out string Text)
+        {
+            bool Result = false;
+            Scale = 0;
+            Text = "";
+            if (ProductID >= 0 && ProductID < RateProducts)
+            {
+                lock (ActualsLock)
+                {
+                    TCActuals A = Actuals[ProductID];
+                    if (A.Elements > 0 && A.DvpScale > 0 && (DateTime.Now - A.Received).TotalMilliseconds < ActualsFreshMs)
+                    {
+                        Scale = A.DvpScale;
+                        Text = A.DvpText;
                         Result = true;
                     }
                 }
@@ -441,6 +479,20 @@ namespace RateController.Classes
                         A.AreaM2 = WidthArea ? BitConverter.ToInt32(Data, 25) : 0;
                         // 28-byte frame: the implement's default rate (the VT base rate), raw in the setpoint DDI's unit
                         A.DefaultRaw = (Data[4] >= 28 && Data.Length >= 34) ? BitConverter.ToInt32(Data, 29) : -1;
+                        // 29-byte frame: the VT's units (Language Command byte 4), 0xFF = not known; kept once known
+                        if (Data[4] >= 29 && Data.Length >= 35 && Data[33] != 0xFF) cVtUnits = Data[33];
+                        // 34 + n byte frame: the rate DVP (Units_Plan.md § 11), scale then the text
+                        A.DvpScale = 0;
+                        A.DvpText = "";
+                        if (Data[4] >= 34 && Data.Length >= 40)
+                        {
+                            int TextLength = Math.Min(Data[38], (byte)32);
+                            if (Data[4] >= 34 + TextLength && Data.Length >= 40 + TextLength)
+                            {
+                                A.DvpScale = BitConverter.ToSingle(Data, 34);
+                                A.DvpText = System.Text.Encoding.ASCII.GetString(Data, 39, TextLength).Trim();
+                            }
+                        }
                         A.Received = DateTime.Now;
                     }
                 }
@@ -684,6 +736,13 @@ namespace RateController.Classes
                         {
                             if (Value != LastValue[i] || DDI != LastDDI[i] || (Now - LastSent[i]).TotalMilliseconds >= ResendMs)
                             {
+                                if (Value != LastValue[i])
+                                {
+                                    // diagnostic (Units_Plan.md § 11): where a new setpoint came from
+                                    Core.PgnLog.Note(PgnLink.TC, "product " + Channel.ToString() + " setpoint " + Value.ToString()
+                                        + " (" + Prd.RateUnitText() + "): " + RateMap.MapController.RateSource(i)
+                                        + "; base rate " + Prd.RateSet.ToString("G6"));
+                                }
                                 Send(DDI, Value, Channel);
                                 LastValue[i] = Value;
                                 LastDDI[i] = DDI;

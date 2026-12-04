@@ -131,7 +131,6 @@ namespace RateController.Menu
                     }
                 }
                 if (double.TryParse(tbAltRate.Text, out double ar)) MainMenu.CurrentProduct.RateAlt = ar;
-                if (double.TryParse(TankSize.Text, out double tk)) MainMenu.CurrentProduct.TankSize = tk;
 
                 MainMenu.CurrentProduct.Save();
                 SetButtons(false);
@@ -418,7 +417,6 @@ namespace RateController.Menu
             LabProdDensity.Text = Lang.lgDensity;
             lbBaseRateDes.Text = Lang.lgBaseRate;
             lbAltRate.Text = Lang.lgAltRate;
-            lb6.Text = Lang.lgTankSize;
             lbCantSend.Text = Lang.lgTCcantSend;
 
             ValveType.Items[0] = Lang.lgStandard;
@@ -497,34 +495,6 @@ namespace RateController.Menu
             else
             {
                 QuantityIndex = tbVolumeUnits.SelectedIndex;
-            }
-        }
-
-        private void TankSize_Enter(object sender, EventArgs e)
-        {
-            if (!FromClosedList())
-            {
-                double tempD;
-                double.TryParse(TankSize.Text, out tempD);
-                using (var form = new FormNumeric(0, 100000, tempD))
-                {
-                    var result = form.ShowDialog();
-                    if (result == DialogResult.OK)
-                    {
-                        TankSize.Text = form.ReturnValue.ToString();
-                    }
-                }
-            }
-        }
-
-        private void TankSize_Validating(object sender, CancelEventArgs e)
-        {
-            double tempD;
-            double.TryParse(TankSize.Text, out tempD);
-            if (tempD < 0 || tempD > 100000)
-            {
-                System.Media.SystemSounds.Exclamation.Play();
-                e.Cancel = true;
             }
         }
 
@@ -680,7 +650,6 @@ namespace RateController.Menu
                 if (!CbUseProdDensity.Checked) CbUseProdDensity_CheckedChanged(CbUseProdDensity, EventArgs.Empty);
                 ProdDensity.Text = MainMenu.CurrentProduct.ProdDensity.ToString("N1");
                 tbAltRate.Text = MainMenu.CurrentProduct.RateAlt.ToString("N0");
-                TankSize.Text = MainMenu.CurrentProduct.TankSize.ToString("N0");
                 ValveType.SelectedIndex = ConvertControlType(MainMenu.CurrentProduct.ControlType);
                 SetCantSend();
 
@@ -698,8 +667,6 @@ namespace RateController.Menu
                     lbProduct.Text = (MainMenu.CurrentProduct.ID + 1).ToString() + ". " + MainMenu.CurrentProduct.ProductName;
                 }
 
-                TankSize.Enabled = MainMenu.CurrentProduct.ControlType != ControlTypeEnum.MotorWeights;
-
                 SetEnabled();
             }
             catch (Exception ex)
@@ -713,7 +680,6 @@ namespace RateController.Menu
         {
             SetButtons(true);
             SetCalDescription();
-            TankSize.Enabled = MainMenu.CurrentProduct.ControlType != ControlTypeEnum.MotorWeights;
         }
     }
 }

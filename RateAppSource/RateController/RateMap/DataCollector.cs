@@ -16,8 +16,10 @@ namespace RateController.RateMap
             "AppliedRate1,AppliedRate2,AppliedRate3,AppliedRate4,AppliedRate5," +
             "WidthMeters,Elevation," +
             "RxMode1,RxMode2,RxMode3,RxMode4,RxMode5," +    // ISOBUS: DDI 288 per product, blank otherwise (written only)
-            "Width1,Width2,Width3,Width4,Width5";            // ISOBUS: each product's implement width, m, blank otherwise (§ 12b)
+            "Width1,Width2,Width3,Width4,Width5," +          // ISOBUS: each product's implement width, m, blank otherwise (§ 12b)
+            "Unit1,Unit2,Unit3,Unit4,Unit5";                 // each product's rate unit ("US Gal/ac"), blank when not recorded
         private const int CSVwidthColumn = 15;              // Width1
+        private const int CSVunitColumn = 20;               // Unit1 (Units_Plan.md § 11)
 
         private readonly object _lock = new object();
         private readonly List<RateReading> Readings = new List<RateReading>();
@@ -221,9 +223,29 @@ namespace RateController.RateMap
                                 }
                             }
 
+                            // the unit each rate was recorded in (Unit1-5), when the file has them: a row in another unit than
+                            // the product's now is converted to it, so a job whose units changed draws on one scale
+                            string[] rateUnits = null;
+                            if (parts.Length >= CSVunitColumn + 5)
+                            {
+                                rateUnits = new string[5];
+                                for (int j = 0; j < 5; j++)
+                                {
+                                    rateUnits[j] = parts[CSVunitColumn + j].Trim();
+                                    if (Core.Products != null && j < appliedRates.Count && appliedRates[j] != 0 && j < Props.MaxProducts - 2
+                                        && clsProduct.RateUnitPerHa(rateUnits[j], out double RowPerHa, out ushort RowDDI)
+                                        && clsProduct.RateUnitPerHa(Core.Products.Item(j).RateUnitText(), out double NowPerHa, out ushort NowDDI)
+                                        && RowDDI == NowDDI && Math.Abs(RowPerHa / NowPerHa - 1) > 1e-9)     // same type only
+                                    {
+                                        appliedRates[j] *= RowPerHa / NowPerHa;
+                                        rateUnits[j] = Core.Products.Item(j).RateUnitText();
+                                    }
+                                }
+                            }
+
                             if (appliedRates.Count > 0)
                             {
-                                var reading = new RateReading(timestamp, latitude, longitude, appliedRates.ToArray(), width, elevation, null, productWidths);
+                                var reading = new RateReading(timestamp, latitude, longitude, appliedRates.ToArray(), width, elevation, null, productWidths, rateUnits);
                                 lock (_lock)
                                 {
                                     Readings.Add(reading);
@@ -246,7 +268,7 @@ namespace RateController.RateMap
         }
 
         // Update RecordReading method signature
-        public void RecordReading(double latitude, double longitude, double[] appliedRates, double elevation = 0.0, byte?[] rxModes = null, double[] productWidths = null)
+        public void RecordReading(double latitude, double longitude, double[] appliedRates, double elevation = 0.0, byte?[] rxModes = null, double[] productWidths = null, string[] rateUnits = null)
         {
             if (cEnabled)
             {
@@ -265,7 +287,7 @@ namespace RateController.RateMap
 
                 if (IsValid && HasMoved(latitude, longitude))
                 {
-                    var reading = new RateReading(DateTime.Now, latitude, longitude, appliedRates, ImplementWidthMeters, elevation, rxModes, productWidths);
+                    var reading = new RateReading(DateTime.Now, latitude, longitude, appliedRates, ImplementWidthMeters, elevation, rxModes, productWidths, rateUnits);
                     lock (_lock)
                     {
                         Readings.Add(reading);
@@ -275,6 +297,27 @@ namespace RateController.RateMap
                     {
                         SaveData(JobManager.CurrentRateDataPath);
                         LastSaveTime = DateTime.Now;
+                    }
+                }
+            }
+        }
+
+        /// <summary>A product's units changed (Units_Plan.md § 11): its rates in the readings held now are multiplied by
+        /// Factor and marked with the new unit, so the coverage map stays on one scale. Rows already saved keep the unit
+        /// they were written in; LoadData converts them.</summary>
+        public void ScaleProduct(int ProductID, double Factor, string NewUnit)
+        {
+            if (ProductID >= 0 && Factor > 0 && !double.IsInfinity(Factor))
+            {
+                lock (_lock)
+                {
+                    foreach (RateReading R in Readings)
+                    {
+                        if (ProductID < R.AppliedRates.Length && R.AppliedRates[ProductID] != 0)
+                        {
+                            R.AppliedRates[ProductID] *= Factor;
+                            if (R.RateUnits != null && ProductID < R.RateUnits.Length) R.RateUnits[ProductID] = NewUnit;
+                        }
                     }
                 }
             }
@@ -341,7 +384,15 @@ namespace RateController.RateMap
                                 }
                                 string widthData = string.Join(",", widthColumns);
 
-                                string csvLine = string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5}", basicValues, appliedData, implementWidthMeters, elevation, rxData, widthData);
+                                string[] unitColumns = new string[5];
+                                for (int i = 0; i < 5; i++)
+                                {
+                                    bool Has = reading.RateUnits != null && i < reading.RateUnits.Length && reading.RateUnits[i] != null;
+                                    unitColumns[i] = Has ? reading.RateUnits[i].Replace(",", " ") : string.Empty;
+                                }
+                                string unitData = string.Join(",", unitColumns);
+
+                                string csvLine = string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6}", basicValues, appliedData, implementWidthMeters, elevation, rxData, widthData, unitData);
                                 writer.WriteLine(csvLine);
                             }
                         }

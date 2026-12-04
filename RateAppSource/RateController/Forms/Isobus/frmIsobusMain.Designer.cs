@@ -175,7 +175,7 @@
             this.btAlarm.Name = "btAlarm";
             this.btAlarm.Size = new System.Drawing.Size(169, 32);
             this.btAlarm.TabIndex = 9;
-            this.btAlarm.Text = "Implement Rate";
+            this.btAlarm.Text = "Module Rate";
             this.btAlarm.TextAlign = System.Drawing.ContentAlignment.TopCenter;
             this.btAlarm.UseVisualStyleBackColor = false;
             this.btAlarm.Visible = false;

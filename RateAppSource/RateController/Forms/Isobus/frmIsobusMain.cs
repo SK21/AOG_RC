@@ -207,7 +207,7 @@ namespace RateController.Forms
 
         private void btnUnits_Click(object sender, EventArgs e)
         {
-            Props.CurrentMenuName = "frmMenuRate";
+            Props.CurrentMenuName = "frmMenuSettings";     // no Rate page in ISOBUS mode
             btnMenu_Click(sender, e);
         }
 
@@ -279,7 +279,7 @@ namespace RateController.Forms
             }
             else
             {
-                Props.ShowMessage(Core.Products.Item(ID).ProductName + ": no implement.", "Products", 5000);
+                Props.ShowMessage(Core.Products.Item(ID).ProductName + ": no module assigned.", "Products", 5000);
             }
         }
 
@@ -349,7 +349,7 @@ namespace RateController.Forms
                             UpdateForm();
                         }
 
-                        string family = (kind == AlarmKind.Rx) ? "Implement Rate" : "Rate Alarm";
+                        string family = (kind == AlarmKind.Rx) ? "Module Rate" : "Rate Alarm";
                         string specific = Core.Tls.ClipText((idx + 1).ToString() + ". " + Core.Products.Item(idx).ProductName, 20);
                         int count = Core.RCalarm.ActiveCount;
                         if (count > 1) family += " (" + count.ToString() + ")";
@@ -389,7 +389,9 @@ namespace RateController.Forms
             try
             {
                 clsProduct Prd = Core.Products.Item(Props.CurrentProduct);
-                lbProductName.Text = Core.Tls.ClipText((Prd.ID + 1).ToString() + ". " + Prd.ProductName, 20);
+                bool Changed = Core.TCrate?.IsobusProducts != null && Core.TCrate.IsobusProducts.Reconfigured(Prd.ID);
+                lbProductName.Text = Changed ? (Prd.ID + 1).ToString() + ". Module changed"     // § 10 e: until Checked on the Assign page
+                    : Core.Tls.ClipText((Prd.ID + 1).ToString() + ". " + Prd.ProductName, 20);
 
                 // current rate: the implement's (0xF5); none while it isn't reporting (design § 6: never a working
                 // product at 0)
@@ -481,6 +483,7 @@ namespace RateController.Forms
             for (int i = 0; i < Products; i++)
             {
                 ProductState CurrentState = Usable(i) ? Core.Products.ProductsState(i) : ProductState.Off;
+                if (Core.TCrate?.IsobusProducts != null && Core.TCrate.IsobusProducts.Reconfigured(i)) CurrentState = ProductState.Error;  // module changed (§ 10 e)
                 if (CurrentState != LastState[i] || ThemeChanged)
                 {
                     Image img;
