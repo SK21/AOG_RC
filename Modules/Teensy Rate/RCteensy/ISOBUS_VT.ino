@@ -571,6 +571,9 @@ uint32_t VT_SentAlarmShown;				// the red alarm bar over it (§ 28 V2)
 uint32_t VT_SentActualColour[VT_ROWS];	// run page actual: red in alarm (§ 28 V5)
 bool VT_SoundOn = false;				// § 28 V4: the alarm tone was started and not stopped
 uint32_t VT_SoundSentAt = 0;
+bool VT_AlarmFlash = false;				// the alarm bar's text: true "Rate low (N)", false "<n>. <name>"
+uint32_t VT_AlarmFlipAt = 0;			// when the text swaps next
+const uint32_t VT_ALARM_FLASH_MS = 450;	// RC's FlashTimer is 500: a little less, so every 500 ms scan swaps it
 uint8_t VT_SoundCount = 0;				// unsilenced alarms when last sent: more = a new alarm, start it again
 int8_t VT_HeldDir = 0;					// + / - held: 1 / -1, 0 = none
 uint32_t VT_HeldSince = 0;
@@ -2715,20 +2718,39 @@ void VT_Scan()
 	const VT_StringSlot& bar = VT_Str[VT_SLOT_MESSAGE];
 	bool textThere = bar.SentValid && (strcmp(bar.Want, bar.Sent) == 0);
 	bool barShown = (VT_SentMessageShown == 1);
-	// § 28 V3: a rate alarm is top priority: the red button over the bar, "Rate low: <name>" (+N more), kept while
+	// § 28 V3: a rate alarm is top priority: the red button over the bar, kept while
 	// silenced (as RC's alarm button: silencing stops only the sound). The bar's own text below goes on as before
 	// and shows again once every alarm has cleared.
+	// The text flashes as RC's alarm button: every 0.5 s it swaps between "Rate low (N)" and "<n>. <name>", silenced
+	// or not (user 2026-12-04). Own timer: a key forces an early scan, which mustn't flip it.
 	uint8_t alarmCount = TC_AlarmCount(true);
 	if (alarmCount > 0)
 	{
+		if (static_cast<int32_t>(millis() - VT_AlarmFlipAt) >= 0)
+		{
+			VT_AlarmFlash = !VT_AlarmFlash;
+			VT_AlarmFlipAt = millis() + VT_ALARM_FLASH_MS;
+		}
 		uint8_t a = TC_AlarmFirst();
-		char name[TC_NameLength + 12];
-		VT_NameText(a, name, sizeof(name));
 		char alarmText[VT_MESSAGE_LENGTH + 1];
-		const char* kind = (TC_AlarmKind[a] == TC_ALARM_HIGH) ? "Rate high" : "Rate low";
-		if (alarmCount > 1) snprintf(alarmText, sizeof(alarmText), "%s: %s +%u more", kind, name, alarmCount - 1);
-		else snprintf(alarmText, sizeof(alarmText), "%s: %s", kind, name);
+		if (VT_AlarmFlash)
+		{
+			const char* kind = (TC_AlarmKind[a] == TC_ALARM_HIGH) ? "Rate high" : "Rate low";
+			if (alarmCount > 1) snprintf(alarmText, sizeof(alarmText), "%s (%u)", kind, alarmCount);
+			else snprintf(alarmText, sizeof(alarmText), "%s", kind);
+		}
+		else
+		{
+			char name[TC_NameLength + 12];
+			VT_NameText(a, name, sizeof(name));
+			snprintf(alarmText, sizeof(alarmText), "%u. %s", a + 1, name);
+		}
 		VT_Want(VT_SLOT_ALARM, alarmText);
+	}
+	else
+	{
+		VT_AlarmFlash = false;		// the next alarm starts on "Rate low" / "Rate high"
+		VT_AlarmFlipAt = millis();
 	}
 	const VT_StringSlot& alarmSlot = VT_Str[VT_SLOT_ALARM];
 	bool alarmTextThere = alarmSlot.SentValid && (strcmp(alarmSlot.Want, alarmSlot.Sent) == 0);
