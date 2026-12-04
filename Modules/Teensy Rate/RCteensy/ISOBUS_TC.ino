@@ -69,6 +69,7 @@ const uint16_t TC_OBJ_DPD_TOTAL_BASE = 1030;
 const uint16_t TC_OBJ_DPD_AREA_BASE = 1070;			// DDI 116 per bin, VT build (§ 12b)
 const uint16_t TC_OBJ_DVP_WIDTH = 3000;
 const uint16_t TC_OBJ_DPT_MAX_WIDTH = 3010;			// DDI 70 on the boom: every section's width
+const uint16_t TC_OBJ_DVP_RATE_BASE = 3020;			// per bin, VT build: the rate as the VT shows it (§ 12c), for RC
 const uint16_t TC_OBJ_DPT_WIDTH_BASE = 3100;
 const uint16_t TC_DDI_ACTUAL_WIDTH = 67;			// Actual Working Width, mm
 const uint16_t TC_DDI_MAX_WIDTH = 70;				// Maximum Working Width, mm
@@ -103,8 +104,19 @@ const uint8_t TC_QTY_KSEED = 7;				// 1000 seeds
 const uint8_t TC_QTY_COUNT = 8;
 const uint16_t TC_QtyDDI[TC_QTY_COUNT] = { 1, 1, 1, 6, 6, 6, 11, 11 };
 const float TC_QtyFactor[TC_QTY_COUNT] = { 4.54609f, 3.785411784f, 1.0f, 0.45359237f, 1.0f, 1000.0f, 1.0f, 1000.0f };
+// the product's unit setting (TCset.QuantityUnit, VT build, Units_Plan.md § 9): a unit above, or Auto of a type, which
+// follows the Units setting (TC_ShownUnit). Amounts are stored in litres, kg or seeds whatever is shown.
+const uint8_t TC_QTY_AUTO_VOLUME = 8;
+const uint8_t TC_QTY_AUTO_MASS = 9;
+const uint8_t TC_QTY_AUTO_COUNT = 10;
+const uint8_t TC_QTY_SETTINGS = 11;
+#if ISOBUS_VT
+const float TC_MaxMeterCal = 1000000.0f;	// pulses per litre, kg or seed (stored metric: per kg can pass RC's 16700)
+#else
+const float TC_MaxMeterCal = 16701.0f;		// RC's range (RC owns the units, 32509)
+#endif
 const uint8_t TC_MIN_OFF = 0;
-const uint8_t TC_MIN_FIXED = 1;				// MinValue = UPM (RC's unit), scaled by active / full width
+const uint8_t TC_MIN_FIXED = 1;				// MinValue = per minute in litres, kg or seeds (VT build), scaled by active / full width
 const uint8_t TC_MIN_SPEED = 2;				// MinValue = km/h: the flow at that speed and the active width
 const uint8_t TC_MIN_MODES = 3;
 const float TC_MaxMinValue = 100000.0f;
@@ -129,6 +141,7 @@ bool TC_RateIgnoredLogged[TCmaxRates];
 bool TC_DefaultOn = true;					// serial d (bench tool): the default rate property in the DDOP
 bool TC_DefaultChanged = false;				// operator rate changed: DDOP re-upload once master is off
 bool TC_NameChanged = false;				// product name changed (the bin's designator): DDOP re-upload once master is off
+bool TC_UnitsChanged = false;				// a product's shown rate unit changed (its DVP, § 12c): DDOP re-upload once master is off
 
 // ---- bench tools (Group 2 step 3 tests), serial r / x / n / d ----
 bool TC_RefuseNext[TCmaxRates];				// serial r<bin>: answer the next 158 = 1 with 0
@@ -160,9 +173,9 @@ struct TCsettings
 	float CalSpeedKmh = 8.0f;						// calibration test speed (step 1's target), km/h
 	// product settings set on the VT (Group3_Step2 design § 21; the VT build ignores RC's 32509 / 32502)
 	char Name[TCmaxRates][TC_NameLength + 1] = {};	// empty = "Product N"
-	uint8_t QuantityUnit[TCmaxRates] = { TC_QTY_LITRE, TC_QTY_LITRE, TC_QTY_LITRE,
-		TC_QTY_LITRE, TC_QTY_LITRE, TC_QTY_LITRE };	// RC's quantity unit: the rate type and, density off, what the meter counts
-	uint8_t DensityOn[TCmaxRates] = { 0 };			// RC's density: the meter counts another unit, Density quantity units each
+	uint8_t QuantityUnit[TCmaxRates] = { TC_QTY_AUTO_VOLUME, TC_QTY_AUTO_VOLUME, TC_QTY_AUTO_VOLUME,
+		TC_QTY_AUTO_VOLUME, TC_QTY_AUTO_VOLUME, TC_QTY_AUTO_VOLUME };	// the unit setting: a unit (0-7) or Auto of a type (8-10), Units_Plan.md § 9
+	uint8_t DensityOn[TCmaxRates] = { 0 };			// RC's density: the meter counts another unit, Density kg per litre (VT build, stored metric)
 	float Density[TCmaxRates] = { 0.0f };			// quantity units per meter unit; 0 = not set
 	uint8_t MinMode[TCmaxRates] = { TC_MIN_SPEED, TC_MIN_SPEED, TC_MIN_SPEED,
 		TC_MIN_SPEED, TC_MIN_SPEED, TC_MIN_SPEED };	// minimum flow: off, fixed UPM or by speed (RC's default for a new product)
@@ -283,7 +296,7 @@ void TC_LoadSettings()
 	{
 		if (!TC_IsRateDDI(TCset.RateDDI[r])) TCset.RateDDI[r] = 1;
 		if (!(TCset.UnitsPerISO[r] > 0.0f && TCset.UnitsPerISO[r] < 1.0e7f)) TCset.UnitsPerISO[r] = 0.0f;	// also catches NaN
-		if (!(TCset.MeterCal[r] > 0.0f && TCset.MeterCal[r] < 16701.0f)) TCset.MeterCal[r] = 0.0f;			// RC's range
+		if (!(TCset.MeterCal[r] > 0.0f && TCset.MeterCal[r] < TC_MaxMeterCal)) TCset.MeterCal[r] = 0.0f;
 		if (TCset.MeterCal[r] > 0.0f) Sensor[r].MeterCal = TCset.MeterCal[r];	// no 32500 comes for an ISOBUS product
 		if (TCset.ControlType[r] > TimedCombo_ct) TCset.ControlType[r] = TCnoControlType;
 		if (TCset.ControlType[r] != TCnoControlType) Sensor[r].ControlType = TCset.ControlType[r];
@@ -291,14 +304,14 @@ void TC_LoadSettings()
 		if (TCset.VrOff[r] > 1) TCset.VrOff[r] = 0;
 		if (TCset.CalLocked[r] > 1) TCset.CalLocked[r] = 0;
 		TCset.Name[r][TC_NameLength] = 0;
-		if (TCset.QuantityUnit[r] >= TC_QTY_COUNT) TCset.QuantityUnit[r] = TC_QTY_LITRE;
+		if (TCset.QuantityUnit[r] >= TC_QTY_SETTINGS) TCset.QuantityUnit[r] = TC_QTY_LITRE;
 		if (TCset.DensityOn[r] > 1) TCset.DensityOn[r] = 0;
 		if (!(TCset.Density[r] > 0.0f && TCset.Density[r] <= TC_MaxDensity)) TCset.Density[r] = 0.0f;	// also NaN
 		if (TCset.MinMode[r] >= TC_MIN_MODES) TCset.MinMode[r] = TC_MIN_SPEED;
 		if (!(TCset.MinValue[r] >= 0.0f && TCset.MinValue[r] <= TC_MaxMinValue)) TCset.MinValue[r] = 0.0f;
 #if ISOBUS_VT
-		TCset.RateDDI[r] = TC_QtyDDI[TCset.QuantityUnit[r]];	// the VT build works them out from the VT's settings (§ 21 P3)
-		if (!TC_QtyIsMass(TCset.QuantityUnit[r])) TCset.DensityOn[r] = 0;	// density: mass units only (§ 21.10)
+		TCset.RateDDI[r] = TC_SettingDDI(TCset.QuantityUnit[r]);	// the VT build works them out from the VT's settings (§ 21 P3)
+		if (TCset.RateDDI[r] != 6) TCset.DensityOn[r] = 0;	// density: mass units only (§ 21.10)
 		TCset.UnitsPerISO[r] = TC_UnitsPerISO(r);
 		if (Sensor[r].ControlType == Fan_ct)	// no fan on the VT yet (§ 21.14): a stored fan becomes a standard valve
 		{
@@ -479,7 +492,7 @@ void TC_SetUnits(uint8_t SensorID, uint16_t DDI, float UnitsPerISO)
 // no 32500 for an ISOBUS product, so this is the only place the measured rate and total get it from.
 void TC_SetMeterCal(uint8_t SensorID, float Cal)
 {
-	if (SensorID < TCmaxRates && Cal > 0.0f && Cal < 16701.0f)
+	if (SensorID < TCmaxRates && Cal > 0.0f && Cal < TC_MaxMeterCal)
 	{
 		uint8_t r = SensorID;
 		Sensor[r].MeterCal = Cal;
@@ -524,10 +537,10 @@ void TC_SaveSettings()
 #if ISOBUS_VT
 // ---- tank (Group3_Step2 design § 23, batch 2b) ----
 // A record of its own after TCsettings (1024, ~315 bytes), so TCsettings keeps its shape and nothing is erased.
-// Amounts in the product's quantity unit (TCset.QuantityUnit), area in ha.
+// Amounts in litres, kg or seeds (stored metric from the units record 0x5456, Units_Plan.md § 9), area in ha.
 const int TC_TankAddr = 1536;
 const uint16_t TC_TankID = 0x5441;
-const float TC_MaxTank = 1000000.0f;
+const float TC_MaxTank = 1.0e9f;			// litres, kg or seeds (a seed tank holds tens of millions)
 const uint32_t TC_TankSaveMs = 60000;		// at most once a minute while counting (EEPROM wear)
 struct TCtank
 {
@@ -585,7 +598,7 @@ void TC_SaveTank()
 // Setup page, for a terminal that can't set units. Display only: everything stored and sent to the TC stays metric /
 // ISO. A record of its own after the tank record, so TCsettings and the tank keep their shape.
 const int TC_UnitsAddr = 1664;
-const uint16_t TC_UnitsID = 0x5455;
+const uint16_t TC_UnitsID = 0x5456;			// 0x5456: amounts stored metric (Units_Plan.md § 9); 0x5455 before
 const uint8_t TC_UNITS_TERMINAL = 0;
 const uint8_t TC_UNITS_METRIC = 1;
 const uint8_t TC_UNITS_IMPERIAL = 2;
@@ -603,8 +616,16 @@ void TC_LoadUnits()
 {
 	TCunits Stored;
 	EEPROM.get(TC_UnitsAddr, Stored);
-	if (Stored.Identifier == TC_UnitsID && Stored.Mode < TC_UNITS_MODES) TCun = Stored;
+	bool Migrate = (Stored.Identifier != TC_UnitsID);
+	if ((Stored.Identifier == TC_UnitsID || Stored.Identifier == 0x5455) && Stored.Mode < TC_UNITS_MODES) TCun = Stored;
 	else TCun = TCunits();		// Terminal
+	if (Migrate)
+	{
+		// first boot with metric storage (or a blank record): settings and tank to litres, kg or seeds, once
+		TC_MigrateToMetric();
+		TCun.Identifier = TC_UnitsID;
+		EEPROM.put(TC_UnitsAddr, TCun);
+	}
 }
 
 void TC_SetUnitsMode(uint8_t Mode)
@@ -619,7 +640,7 @@ void TC_SetUnitsMode(uint8_t Mode)
 	}
 }
 
-// the product's metered amount for a pulse count, in its quantity unit (density on: meter units x density)
+// the product's metered amount for a pulse count, in litres, kg or seeds (density on: litres x kg per litre)
 float TC_PulsesToQuantity(uint8_t r, uint32_t pulses)
 {
 	float Result = 0.0f;
@@ -748,7 +769,7 @@ float TC_AreaLeftHa(uint8_t r)
 {
 	float Result = 0.0f;
 	float rate = TC_EffectiveRate(r);		// litres, kg or seeds per ha
-	if (r < TCmaxRates && rate > 0.0f) Result = TCtk.Left[r] * TC_QtyFactor[TCset.QuantityUnit[r]] / rate;
+	if (r < TCmaxRates && rate > 0.0f) Result = TCtk.Left[r] / rate;
 	return Result;
 }
 
@@ -800,8 +821,8 @@ void TC_RCCalIgnored() { TC_RCSettingsIgnored(2); }		// CAN 0xFF0A
 float TC_UnitsPerISO(uint8_t r)
 {
 	float Result = 0.0f;
-	float perMetered = TC_QtyFactor[TCset.QuantityUnit[r]];	// litres, kg or seeds in one quantity unit
-	if (TCset.DensityOn[r]) perMetered *= TCset.Density[r];
+	// stored metric (Units_Plan.md § 9): the meter counts litres, kg or seeds; with density on, litres, Density kg each
+	float perMetered = TCset.DensityOn[r] ? TCset.Density[r] : 1.0f;
 	if (perMetered > 0.0f) Result = 1.0f / perMetered;
 	return Result;
 }
@@ -849,27 +870,189 @@ bool TC_QtyIsMass(uint8_t Unit)
 	return Unit < TC_QTY_COUNT && TC_QtyDDI[Unit] == 6;
 }
 
-// RC's quantity unit; its ISO type is the rate type (a change of type re-uploads the DDOP). A unit that isn't
-// mass turns density off.
-const char* TC_SetQuantityUnit(uint8_t r, uint8_t Unit)
+// ---- units (Units_Plan.md § 9, user 2026-12-03): stored metric, shown in the product's unit setting ----
+// The setting is a unit (0-7) or Auto of a type (8-10). Auto follows the Units setting: Terminal = the terminal's
+// volume / mass units (Language Command, held 2 s by VT_UnitsFollow; not known = metric), Metric = L / kg,
+// Imperial = US gal / lb. Seeds are seeds. Changing the shown unit changes nothing stored.
+uint8_t TC_TermVolume = 3;		// the terminal's volume units (0 L, 1 imp gal, 2 US gal), held 2 s; 3 = not known
+uint8_t TC_TermMass = 3;		// mass units (0 kg, 1-2 lb); 3 = not known
+
+// the ISO rate DDI of a unit setting: 1 volume, 6 mass, 11 count
+uint16_t TC_SettingDDI(uint8_t Setting)
 {
-	const char* Result = TC_SettingsLockError();
-	if (Result == nullptr && r < TCmaxRates && Unit < TC_QTY_COUNT && Unit != TCset.QuantityUnit[r])
+	uint16_t Result = 1;
+	if (Setting < TC_QTY_COUNT) Result = TC_QtyDDI[Setting];
+	else if (Setting == TC_QTY_AUTO_MASS) Result = 6;
+	else if (Setting == TC_QTY_AUTO_COUNT) Result = 11;
+	return Result;
+}
+
+// the unit an Auto setting gives now
+uint8_t TC_AutoUnit(uint16_t DDI)
+{
+	uint8_t Result = TC_QTY_LITRE;
+	bool Imperial = (TCun.Mode == TC_UNITS_IMPERIAL);
+	if (DDI == 11)
 	{
-		TCset.QuantityUnit[r] = Unit;
-		if (!TC_QtyIsMass(Unit)) TCset.DensityOn[r] = 0;
-		uint16_t DDI = TC_QtyDDI[Unit];
-		bool NewType = (DDI != TCset.RateDDI[r]);
-		TCset.RateDDI[r] = DDI;
-		TC_ApplyUnits(r, NewType);
+		Result = TC_QTY_SEED;
+	}
+	else if (DDI == 6)
+	{
+		if (TCun.Mode == TC_UNITS_TERMINAL) Imperial = (TC_TermMass == 1 || TC_TermMass == 2);
+		Result = Imperial ? TC_QTY_LB : TC_QTY_KG;
+	}
+	else
+	{
+		Result = Imperial ? TC_QTY_US_GAL : TC_QTY_LITRE;
+		if (TCun.Mode == TC_UNITS_TERMINAL)
+		{
+			if (TC_TermVolume == 1) Result = TC_QTY_IMP_GAL;
+			else if (TC_TermVolume == 2) Result = TC_QTY_US_GAL;
+			else Result = TC_QTY_LITRE;
+		}
 	}
 	return Result;
+}
+
+// the unit the product is shown in (0-7)
+uint8_t TC_ShownUnit(uint8_t r)
+{
+	uint8_t Result = TC_QTY_LITRE;
+	if (r < TCmaxRates)
+	{
+		uint8_t Setting = TCset.QuantityUnit[r];
+		if (Setting < TC_QTY_COUNT) Result = Setting;
+		else Result = TC_AutoUnit(TC_SettingDDI(Setting));
+	}
+	return Result;
+}
+
+// litres in one of the meter's units with density on, by the unit shown: lb per ft³, t per m³, kg per litre
+// (the density inputs, § 21.18 D1); 1 for any other unit
+float TC_MeterLitres(uint8_t Unit)
+{
+	float Result = 1.0f;
+	if (Unit == TC_QTY_LB) Result = 28.316846592f;
+	else if (Unit == TC_QTY_TONNE) Result = 1000.0f;
+	return Result;
+}
+
+// the product's unit setting (the product page list). A change of type (volume / mass / count) re-uploads the DDOP
+// and is locked while master is on or a calibration runs; another unit of the same type only changes what is shown
+// (and the rate DVP, re-uploaded once master is off). A type that isn't mass turns density off.
+const char* TC_SetQuantityUnit(uint8_t r, uint8_t Setting)
+{
+	const char* Result = nullptr;
+	if (r < TCmaxRates && Setting < TC_QTY_SETTINGS && Setting != TCset.QuantityUnit[r])
+	{
+		uint16_t DDI = TC_SettingDDI(Setting);
+		bool NewType = (DDI != TCset.RateDDI[r]);
+		if (NewType) Result = TC_SettingsLockError();
+		if (Result == nullptr)
+		{
+			TCset.QuantityUnit[r] = Setting;
+			if (DDI != 6) TCset.DensityOn[r] = 0;
+			TCset.RateDDI[r] = DDI;
+			TC_ApplyUnits(r, NewType);		// saves
+			TC_UnitsChanged = true;
+		}
+	}
+	return Result;
+}
+
+// once, the first boot with metric storage (units record 0x5455 or none -> 0x5456): each product's meter cal,
+// density, fixed minimum and tank from its stored unit to litres, kg or seeds, exact factors. The setting becomes
+// Auto of its type when Auto shows the same unit (always in Terminal mode: Auto then follows the terminal, as the
+// 2026-12-03 build did); tonnes and kseeds stay fixed.
+void TC_MigrateToMetric()
+{
+	for (uint8_t r = 0; r < TCmaxRates; r++)
+	{
+		uint8_t Unit = TCset.QuantityUnit[r];
+		if (Unit < TC_QTY_COUNT)
+		{
+			float f = TC_QtyFactor[Unit];				// litres, kg or seeds in one old unit
+			float m = TC_MeterLitres(Unit);				// litres in one old meter unit (density on)
+			bool DensityOn = (TCset.DensityOn[r] == 1);
+			float IsoPerMetered = f * (DensityOn ? TCset.Density[r] : 1.0f);	// litres, kg or seeds in one old metered unit
+			if (TCset.MinMode[r] == TC_MIN_FIXED) TCset.MinValue[r] *= IsoPerMetered;	// metered UPM -> per minute
+			if (TCset.MinValue[r] > TC_MaxMinValue) TCset.MinValue[r] = TC_MaxMinValue;
+
+			if (DensityOn)
+			{
+				TCset.MeterCal[r] /= m;					// pulses per meter unit -> per litre
+				TCset.Density[r] = TCset.Density[r] * f / m;	// units per meter unit -> kg per litre
+			}
+			else
+			{
+				TCset.MeterCal[r] /= f;					// pulses per unit -> per litre, kg or seed
+			}
+			if (!(TCset.MeterCal[r] > 0.0f && TCset.MeterCal[r] < TC_MaxMeterCal)) TCset.MeterCal[r] = 0.0f;
+			TCtk.Size[r] *= f;
+			TCtk.Left[r] *= f;
+			TCtk.Applied[r] *= f;
+
+			uint16_t DDI = TC_QtyDDI[Unit];
+			bool Auto = (TCun.Mode == TC_UNITS_TERMINAL) ? (Unit != TC_QTY_TONNE && Unit != TC_QTY_KSEED) : (TC_AutoUnit(DDI) == Unit);
+			if (Auto) TCset.QuantityUnit[r] = (DDI == 6) ? TC_QTY_AUTO_MASS : ((DDI == 11) ? TC_QTY_AUTO_COUNT : TC_QTY_AUTO_VOLUME);
+
+			TCset.UnitsPerISO[r] = TC_UnitsPerISO(r);
+			if (TCset.MeterCal[r] > 0.0f) Sensor[r].MeterCal = TCset.MeterCal[r];
+
+			Serial.print(F("TC: product "));
+			Serial.print(r + 1);
+			Serial.print(F(" stored metric, unit "));
+			Serial.print(Unit);
+			Serial.print(F(" -> setting "));
+			Serial.print(TCset.QuantityUnit[r]);
+			Serial.print(F(", meter cal "));
+			Serial.print(TCset.MeterCal[r], 3);
+			Serial.print(F(", tank "));
+			Serial.print(TCtk.Left[r], 1);
+			Serial.print(F(" / "));
+			Serial.println(TCtk.Size[r], 1);
+		}
+	}
+	TC_SaveSettings();
+	TC_SaveTank();
+}
+
+// the rate's Device Value Presentation (§ 12c): shown = raw x scale, raw as TC_PerHaToValue (litres, kg or seeds
+// per ha x 10000 / 100 / 0.1), shown in the product's unit per ha or ac as the VT shows it
+bool VT_AreaImperial();
+const char* VT_PerAreaUnit(uint8_t r);
+uint32_t TC_DvpHashBuilt = 0;		// TC_DvpHash() when the DDOP was last built
+
+float TC_DvpScale(uint8_t r)
+{
+	float RawPerIso = (TCset.RateDDI[r] == 6) ? 100.0f : ((TCset.RateDDI[r] == 11) ? 0.1f : 10000.0f);
+	float Result = 1.0f / (RawPerIso * TC_QtyFactor[TC_ShownUnit(r)]);
+	if (VT_AreaImperial()) Result /= 2.47105f;
+	return Result;
+}
+
+// FNV-1a of every bin's DVP text: a change (unit or ha / ac) re-uploads the DDOP once master is off
+uint32_t TC_DvpHash()
+{
+	uint32_t Hash = 2166136261UL;
+	for (uint8_t r = 0; r < TC_RateCount(); r++)
+	{
+		const char* Text = VT_PerAreaUnit(r);
+		for (uint8_t i = 0; Text[i] != 0 && i < 16; i++)
+		{
+			Hash ^= static_cast<uint8_t>(Text[i]);
+			Hash *= 16777619UL;
+		}
+		Hash ^= 0x7C;		// separator
+		Hash *= 16777619UL;
+	}
+	return Hash;
 }
 
 const char* TC_SetDensityOn(uint8_t r, bool On)
 {
 	const char* Result = TC_SettingsLockError();
-	if (Result == nullptr && On && r < TCmaxRates && !TC_QtyIsMass(TCset.QuantityUnit[r])) Result = "Density: mass units only";
+	if (Result == nullptr && On && r < TCmaxRates && TC_SettingDDI(TCset.QuantityUnit[r]) != 6) Result = "Density: mass units only";
 	if (Result == nullptr && r < TCmaxRates && On != (TCset.DensityOn[r] == 1))
 	{
 		TCset.DensityOn[r] = On ? 1 : 0;
@@ -904,7 +1087,7 @@ const char* TC_SetMeterCalVT(uint8_t r, float Cal)
 {
 	const char* Result = nullptr;
 	if (TC_CalRunning) Result = "Stop calibration first";
-	else if (!(Cal > 0.0f && Cal < 16701.0f)) Result = "Out of range";
+	else if (!(Cal > 0.0f && Cal < TC_MaxMeterCal)) Result = "Out of range";
 	else if (r < TC_RateCount()) TC_SetMeterCal(r, Cal);
 	return Result;
 }
@@ -974,7 +1157,7 @@ float TC_MinUPM(uint8_t r, float Rate, float ActiveWidthM)
 		else if (TCset.MinMode[r] == TC_MIN_FIXED)
 		{
 			float full = TC_FullWidthM();
-			if (full > 0.01f) Result = TCset.MinValue[r] * ActiveWidthM / full;
+			if (full > 0.01f) Result = TCset.MinValue[r] * TCset.UnitsPerISO[r] * ActiveWidthM / full;	// stored per minute in litres, kg or seeds
 		}
 	}
 	return Result;
@@ -2346,6 +2529,11 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 			if (TCset.Name[r][i] == 0) break;
 		}
 	}
+#if ISOBUS_VT
+	Hash ^= TC_DvpHash();		// § 12c: the bins' rate presentations
+	Hash *= 16777619UL;
+	TC_DvpHashBuilt = TC_DvpHash();
+#endif
 	uint32_t Checksum = Hash % RateChecksums;
 	uint32_t Code = 0;
 	for (uint8_t r = 0; r < TCmaxRates; r++)
@@ -2366,8 +2554,8 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	const char Base36[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 	// layout letter: change by hand when the DDOP's layout changes (the code above has no room left), so a TC
 	// that keeps pools by label asks for the new one. C = Group 3 step 2a, D = with DDI 141 on the boom (15a),
-	// E = DDI 67 / 70 on the boom, DDI 116 per bin (VT build), bin names from the VT (§ 12b)
-	const char LayoutLetter = 'E';
+	// E = DDI 67 / 70 on the boom, DDI 116 per bin (VT build), bin names from the VT (§ 12b), F = rate DVPs (§ 12c)
+	const char LayoutLetter = 'F';
 	char structureLabel[8] = { 'R',LayoutLetter,0,0,0,0,0,0 };
 	for (int8_t i = 6; i >= 2; i--)
 	{
@@ -2417,8 +2605,15 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 		if (TCset.Name[r][0] != 0) strcpy(binName, TCset.Name[r]);
 		else snprintf(binName, sizeof(binName), "Rate %u", r + 1);
 		ddop->add_device_element(binName, TC_ELEMENT_BIN_BASE + r, TC_OBJ_BOOM, DeviceElementType::Bin, TC_OBJ_BIN_BASE + r);
-		ddop->add_device_process_data("Target Rate", TCset.RateDDI[r], isobus::NULL_OBJECT_ID, settable, onChange, TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
-		ddop->add_device_process_data("Actual Rate", TC_ActualRateDDI(r), isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
+#if ISOBUS_VT
+		// § 12c: the rate's presentation = the unit the VT shows (product unit per ha / ac), so RC shows the same
+		const uint16_t RateDVP = TC_OBJ_DVP_RATE_BASE + r;
+		ddop->add_device_value_presentation(VT_PerAreaUnit(r), 0, TC_DvpScale(r), 2, RateDVP);
+#else
+		const uint16_t RateDVP = isobus::NULL_OBJECT_ID;
+#endif
+		ddop->add_device_process_data("Target Rate", TCset.RateDDI[r], RateDVP, settable, onChange, TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
+		ddop->add_device_process_data("Actual Rate", TC_ActualRateDDI(r), RateDVP, measurement, reported, TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
 		ddop->add_device_process_data("Total", TC_TotalDDI(r), isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_TOTAL_BASE + r);
 #if ISOBUS_VT
 		// § 12b: the area the bin applied on (the VT's area count; reset on the VT)
@@ -2895,6 +3090,12 @@ void TC_Update()
 	if (TC_NameChanged && !MasterOn)
 	{
 		TC_NameChanged = false;
+		TC_DDOPNeedsReupload = true;
+	}
+	// and a change of the unit the VT shows (§ 12c: the rate DVP, so RC follows)
+	if (TC_UnitsChanged && !MasterOn)
+	{
+		TC_UnitsChanged = false;
 		TC_DDOPNeedsReupload = true;
 	}
 

@@ -379,18 +379,18 @@ const uint16_t VT_ID_SET_DENSITY_UNIT = 3430;
 const uint16_t VT_ID_SET_MINMODE = 3431;
 const uint16_t VT_ID_SET_MINMODE_VAR = 3432;
 const uint16_t VT_ID_SET_MINVALUE_CONTAINER = 3433;	// hidden with the minimum off
-const uint16_t VT_ID_SET_MINVALUE = 3434;		// input number, tenths of UPM or km/h
+const uint16_t VT_ID_SET_MINVALUE = 3434;		// input number, tenths of the product unit per minute or of km/h, mph
 const uint16_t VT_ID_SET_MINVALUE_VAR = 3435;
 const uint16_t VT_ID_SET_MINVALUE_UNIT = 3436;
 const uint16_t VT_ID_SET_STATUS = 3437;			// "Units incomplete ..." when the factor can't be worked out
 const uint16_t VT_ID_SET_METERCAL = 3438;		// input number, thousandths of pulses per unit (§ 21.14)
 const uint16_t VT_ID_SET_METERCAL_VAR = 3439;
-const uint16_t VT_ID_SET_METERCAL_UNIT = 3440;	// "/Unit"
+const uint16_t VT_ID_SET_METERCAL_UNIT = 3440;	// "/US Gal", "/ft3": the meter unit shown
 const uint16_t VT_ID_SET_DENSITY_KGM3 = 3441;	// kg only: the same variable in kg/m3, whole numbers (§ 21.18 D1)
 const uint16_t VT_ID_SET_DENSITY_GEN_C = 3442;	// container: the general density input (lb/ft3, t/m3)
 const uint16_t VT_ID_SET_DENSITY_KGM3_C = 3443;	// container: the kg/m3 input
 const uint16_t VT_ID_SET_TYPE_ITEM_BASE = 3450;		// list items (output strings)
-const uint16_t VT_ID_SET_QTY_ITEM_BASE = 3460;		// 8 items
+const uint16_t VT_ID_SET_QTY_ITEM_BASE = 3800;		// 11 items (TC_QTY_SETTINGS; 3460-3467 before Units_Plan.md § 9)
 const uint16_t VT_ID_SET_DENSITYON_ITEM_BASE = 3470;
 const uint16_t VT_ID_SET_MINMODE_ITEM_BASE = 3480;
 // PID pages: field f (ISOBUS_TC.ino TC_PID_*) label 3510 + f, input 3530 + f, variable 3550 + f, unit 3570 + f
@@ -615,6 +615,7 @@ enum VT_Slot : uint8_t
 	VT_SLOT_T_UNIT_BASE,						// + 0-2: In tank, Tank size, Applied
 	VT_SLOT_SET_TANKSIZE_UNIT = VT_SLOT_T_UNIT_BASE + 3,
 	VT_SLOT_SET_BASERATE_UNIT,
+	VT_SLOT_SET_METERCAL_UNIT,					// "/US Gal", "/ft3"
 	VT_SLOT_M_TITLE,
 	VT_SLOT_Q_LINE1,
 	VT_SLOT_Q_LINE2,
@@ -989,7 +990,7 @@ FLASHMEM void VT_BuildProductSettings()
 	w.InputNumber(VT_ID_SET_TANKSIZE, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_TANKSIZE_VAR, 0, 10000000UL, 0.1f, 1);	// 0 - 1,000,000 (TC_MaxTank)
 	w.NumberVariable(VT_ID_SET_TANKSIZE_VAR);
 	w.OutputString(VT_ID_SET_TANKSIZE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
-	w.OutputString(VT_ID_SET_BASERATE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
+	w.OutputString(VT_ID_SET_BASERATE_UNIT, 120, 20, VT_ID_FONT_NORMAL, 10, "");
 
 	// § 23 V7: the More page, density and minimum (same objects as before), a line every 44 from y 56
 	VT_Child more[1 + 2 + 6 + 2];
@@ -1020,16 +1021,18 @@ FLASHMEM void VT_BuildProductSettings()
 
 	// RC's, as TC_ControlTypeName, without Fan (§ 21.14: no fan on the VT until a fan batch); VT_TypeIndex maps
 	const char* TypeItems[VT_TYPE_ITEMS] = { "Standard valve", "Combo Close", "Motor", "Motor/Weight", "Combo Timed" };
-	const char* QtyItems[TC_QTY_COUNT] = { "Imp. gallons", "US gallons", "Litres", "Lbs", "kg", "Tonnes", "Seeds", "kSeeds" };	// RC's, UnitTable order
+	// RC's units in UnitTable order (the index is the setting), then Auto of each type (Units_Plan.md § 9)
+	const char* QtyItems[TC_QTY_SETTINGS] = { "Imp. gallons", "US gallons", "Litres", "Lbs", "kg", "Tonnes", "Seeds", "kSeeds",
+		"Auto (volume)", "Auto (mass)", "Auto (seeds)" };
 	const char* DensityItems[2] = { "Off", "On" };
-	const char* MinItems[TC_MIN_MODES] = { "Off", "Fixed UPM", "By speed" };
+	const char* MinItems[TC_MIN_MODES] = { "Off", "Fixed flow", "By speed" };
 	w.InputList(VT_ID_SET_TYPE, 200, 28, VT_ID_SET_TYPE_VAR, VT_ID_SET_TYPE_ITEM_BASE, VT_TYPE_ITEMS);
 	w.NumberVariable(VT_ID_SET_TYPE_VAR);
 	// list items as fields in the input colour: the list shows as an input box (§ 21.11, 21.12)
 	for (uint8_t i = 0; i < VT_TYPE_ITEMS; i++) w.OutputString(VT_ID_SET_TYPE_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(TypeItems[i]), TypeItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
-	w.InputList(VT_ID_SET_QTY, 200, 28, VT_ID_SET_QTY_VAR, VT_ID_SET_QTY_ITEM_BASE, TC_QTY_COUNT);
+	w.InputList(VT_ID_SET_QTY, 200, 28, VT_ID_SET_QTY_VAR, VT_ID_SET_QTY_ITEM_BASE, TC_QTY_SETTINGS);
 	w.NumberVariable(VT_ID_SET_QTY_VAR);
-	for (uint8_t i = 0; i < TC_QTY_COUNT; i++) w.OutputString(VT_ID_SET_QTY_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(QtyItems[i]), QtyItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	for (uint8_t i = 0; i < TC_QTY_SETTINGS; i++) w.OutputString(VT_ID_SET_QTY_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(QtyItems[i]), QtyItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
 	w.InputList(VT_ID_SET_DENSITYON, 200, 28, VT_ID_SET_DENSITYON_VAR, VT_ID_SET_DENSITYON_ITEM_BASE, 2);
 	w.NumberVariable(VT_ID_SET_DENSITYON_VAR);
 	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_SET_DENSITYON_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(DensityItems[i]), DensityItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
@@ -1040,7 +1043,7 @@ FLASHMEM void VT_BuildProductSettings()
 	// meter cal, pulses per unit, RC's range (TC_SetMeterCalVT)
 	w.InputNumber(VT_ID_SET_METERCAL, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_METERCAL_VAR, 1, 16700000UL, 0.001f, 3);
 	w.NumberVariable(VT_ID_SET_METERCAL_VAR);
-	w.OutputString(VT_ID_SET_METERCAL_UNIT, 60, 20, VT_ID_FONT_NORMAL, 5, "/Unit");
+	w.OutputString(VT_ID_SET_METERCAL_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");		// "/US Gal", "/ft3": per the meter unit shown
 
 	// containers 2 px higher than the line, so the input's frame fits inside them
 	const VT_Child density[] = {
@@ -1069,7 +1072,7 @@ FLASHMEM void VT_BuildProductSettings()
 	w.Container(VT_ID_SET_MINVALUE_CONTAINER, VT_MASK_SIZE, 28 + 2 * VT_FRAME, minValue, 4);
 	w.InputNumber(VT_ID_SET_MINVALUE, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_MINVALUE_VAR, 0, 1000000UL, 0.1f, 1);	// 0 - 100,000 (TC_MaxMinValue)
 	w.NumberVariable(VT_ID_SET_MINVALUE_VAR);
-	w.OutputString(VT_ID_SET_MINVALUE_UNIT, 60, 20, VT_ID_FONT_NORMAL, 4, "");
+	w.OutputString(VT_ID_SET_MINVALUE_UNIT, 132, 20, VT_ID_FONT_NORMAL, 11, "");		// "Imp Gal/min" or km/h
 	w.OutputString(VT_ID_SET_STATUS, 470, 16, VT_ID_FONT_SMALL, 40, "");
 
 	// PID fields (ISOBUS_TC.ino TC_PID_*): label, input in RC's 32502 units, unit
@@ -1302,7 +1305,7 @@ FLASHMEM void VT_BuildPool()
 		w.NumberVariable(VT_RowID(r, VT_ROW_TARGET_VAR));
 		w.OutputNumber(VT_RowID(r, VT_ROW_ACTUAL), 80, 20, VT_ID_FONT_NORMAL, VT_RowID(r, VT_ROW_ACTUAL_VAR));
 		w.NumberVariable(VT_RowID(r, VT_ROW_ACTUAL_VAR));
-		w.OutputString(VT_RowID(r, VT_ROW_UNIT), 96, 20, VT_ID_FONT_NORMAL, 8, "");
+		w.OutputString(VT_RowID(r, VT_ROW_UNIT), 94, 20, VT_ID_FONT_SMALL, 11, "");	// small, as its head: "Imp Gal/ac" fits before State
 		w.OutputString(VT_RowID(r, VT_ROW_STATE), 96, 20, VT_ID_FONT_NORMAL, 8, "");
 	}
 
@@ -1397,21 +1400,22 @@ FLASHMEM void VT_BuildPool()
 	// the last line's - / + end at y 274 with the bar. Buttons sit 7 above their value line, the PWM line's container 8.
 	page[n++] = { VT_ID_P_LABEL_BASE + 0, 5, 60 };
 	page[n++] = { VT_ID_P_LABEL_BASE + 1, 5, 107 };
-	// read-only values: a 1 px frame just before each (§ 21.17)
-	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 60 - VT_FRAME };
-	page[n++] = { VT_ID_P_ACTUAL, 200, 60 };
-	page[n++] = { VT_ID_P_ACTUAL_UNIT, 320, 60 };
-	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 107 - VT_FRAME };
-	page[n++] = { VT_ID_P_TARGET, 200, 107 };
-	page[n++] = { VT_ID_P_TARGET_UNIT, 320, 107 };
+	// read-only values: a 1 px frame just before each (§ 21.17); 16 px left of the other pages (x 184 / 304) so
+	// "Imp Gal/ac" ends at 424, clear of the tank bar (436)
+	page[n++] = { VT_ID_FFRAME_110, 184 - VT_FRAME, 60 - VT_FRAME };
+	page[n++] = { VT_ID_P_ACTUAL, 184, 60 };
+	page[n++] = { VT_ID_P_ACTUAL_UNIT, 304, 60 };
+	page[n++] = { VT_ID_FFRAME_110, 184 - VT_FRAME, 107 - VT_FRAME };
+	page[n++] = { VT_ID_P_TARGET, 184, 107 };
+	page[n++] = { VT_ID_P_TARGET_UNIT, 304, 107 };
 	page[n++] = { VT_ID_P_TANK_BTN, 5, 147 };
-	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 154 - VT_FRAME };
-	page[n++] = { VT_ID_P_TANK, 200, 154 };
-	page[n++] = { VT_ID_P_TANK_UNIT, 320, 154 };
+	page[n++] = { VT_ID_FFRAME_110, 184 - VT_FRAME, 154 - VT_FRAME };
+	page[n++] = { VT_ID_P_TANK, 184, 154 };
+	page[n++] = { VT_ID_P_TANK_UNIT, 304, 154 };
 	page[n++] = { VT_ID_P_AREA_BTN, 5, 194 };
-	page[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 201 - VT_FRAME };
-	page[n++] = { VT_ID_P_AREA, 200, 201 };
-	page[n++] = { VT_ID_P_AREA_UNIT, 320, 201 };
+	page[n++] = { VT_ID_FFRAME_110, 184 - VT_FRAME, 201 - VT_FRAME };
+	page[n++] = { VT_ID_P_AREA, 184, 201 };
+	page[n++] = { VT_ID_P_AREA_UNIT, 304, 201 };
 	// tank bar, vertical down the right edge beside the value lines (user 2026-11-30): frame y 54-274, the % centred above it
 	page[n++] = { VT_ID_BFRAME_BAR, 436, 54 };		// to the mask's right edge (480): room for - / + beside it
 	page[n++] = { VT_ID_P_BAR, 438, 56 };
@@ -1424,14 +1428,14 @@ FLASHMEM void VT_BuildPool()
 	for (uint8_t k = 0; k < VT_P_LINES; k++)
 	{
 		uint16_t font = (k == 2) ? VT_ID_FONT_PWM : VT_ID_FONT_NORMAL;	// PWM line: its own font, always black
-		w.OutputString(VT_ID_P_LABEL_BASE + k, 180, 20, font, strlen(PLabel[k]), PLabel[k]);
+		w.OutputString(VT_ID_P_LABEL_BASE + k, 176, 20, font, strlen(PLabel[k]), PLabel[k]);
 	}
 	w.OutputNumber(VT_ID_P_TARGET, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_TARGET_VAR, 0, 0.1f, 1);	// values framed, transparent (§ 21.17)
 	w.NumberVariable(VT_ID_P_TARGET_VAR);
-	w.OutputString(VT_ID_P_TARGET_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
+	w.OutputString(VT_ID_P_TARGET_UNIT, 120, 20, VT_ID_FONT_NORMAL, 10, "");
 	w.OutputNumber(VT_ID_P_ACTUAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_P_ACTUAL_VAR, 0, 0.1f, 1);
 	w.NumberVariable(VT_ID_P_ACTUAL_VAR);
-	w.OutputString(VT_ID_P_ACTUAL_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
+	w.OutputString(VT_ID_P_ACTUAL_UNIT, 120, 20, VT_ID_FONT_NORMAL, 10, "");
 	// Tank and Area: teal buttons (as the name buttons), touch switches what they show (RC's main screen)
 	w.Button(VT_ID_P_TANK_BTN, 170, 34, VT_KEYCODE_P_TANK, VT_ID_P_TANK_LABEL, 6, 7, VT_ID_BFRAME_WIDE, VT_TEAL);
 	w.OutputString(VT_ID_P_TANK_LABEL, 156, 20, VT_ID_FONT_BUTTON, 12, "");
@@ -1603,13 +1607,13 @@ FLASHMEM void VT_BuildPool()
 	w.InputNumber(VT_ID_C_CALPWM, 110, 24, VT_ID_FONT_NORMAL, VT_ID_C_CALPWM_VAR, 0, 255, 1.0f, 0);
 	w.NumberVariable(VT_ID_C_CALPWM_VAR);
 	w.InputNumber(VT_ID_C_RATE, 110, 24, VT_ID_FONT_NORMAL, VT_ID_P_OPRATE_VAR, 0, 100000000UL, 0.1f, 1);	// the product page's base rate
-	w.OutputString(VT_ID_C_RATE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
+	w.OutputString(VT_ID_C_RATE_UNIT, 120, 20, VT_ID_FONT_NORMAL, 10, "");
 	w.OutputNumber(VT_ID_C_TARGET, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_TARGET_VAR, 0, 0.01f, 2);
 	w.NumberVariable(VT_ID_C_TARGET_VAR);
-	w.OutputString(VT_ID_C_TARGET_UNIT, 132, 20, VT_ID_FONT_NORMAL, 9, "");
+	w.OutputString(VT_ID_C_TARGET_UNIT, 132, 20, VT_ID_FONT_NORMAL, 11, "");
 	w.OutputNumber(VT_ID_C_ACTUAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_ACTUAL_VAR, 0, 0.01f, 2);
 	w.NumberVariable(VT_ID_C_ACTUAL_VAR);
-	w.OutputString(VT_ID_C_ACTUAL_UNIT, 132, 20, VT_ID_FONT_NORMAL, 9, "");
+	w.OutputString(VT_ID_C_ACTUAL_UNIT, 132, 20, VT_ID_FONT_NORMAL, 11, "");
 	w.OutputNumber(VT_ID_C_PWM, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_PWM_VAR, -100, 1.0f, 0);
 	w.NumberVariable(VT_ID_C_PWM_VAR);
 	w.OutputString(VT_ID_C_PWM_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
@@ -1617,10 +1621,10 @@ FLASHMEM void VT_BuildPool()
 	w.NumberVariable(VT_ID_C_PULSES_VAR);
 	w.OutputNumber(VT_ID_C_EXPECTED, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_EXPECTED_VAR, 0, 0.01f, 2);
 	w.NumberVariable(VT_ID_C_EXPECTED_VAR);
-	w.OutputString(VT_ID_C_EXPECTED_UNIT, 96, 20, VT_ID_FONT_NORMAL, 5, "");
+	w.OutputString(VT_ID_C_EXPECTED_UNIT, 96, 20, VT_ID_FONT_NORMAL, 7, "");
 	w.InputNumber(VT_ID_C_MEASURED, 110, 24, VT_ID_FONT_NORMAL, VT_ID_C_MEASURED_VAR, 0, 10000000UL, 0.01f, 2);	// TC_CalMaxMeasured
 	w.NumberVariable(VT_ID_C_MEASURED_VAR);
-	w.OutputString(VT_ID_C_MEASURED_UNIT, 96, 20, VT_ID_FONT_NORMAL, 5, "");
+	w.OutputString(VT_ID_C_MEASURED_UNIT, 96, 20, VT_ID_FONT_NORMAL, 7, "");
 	w.OutputNumber(VT_ID_C_CAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_CAL_VAR, 0, 0.01f, 2);
 	w.NumberVariable(VT_ID_C_CAL_VAR);
 	w.OutputNumber(VT_ID_C_NEWCAL, 110, 20, VT_ID_FONT_NORMAL, VT_ID_C_NEWCAL_VAR, 0, 0.01f, 2);
@@ -1706,15 +1710,15 @@ FLASHMEM void VT_InitSlots()
 	VT_Str[VT_SLOT_DESIGNATOR].Centred = true;
 	for (uint8_t r = 0; r < VT_ROWS; r++)
 	{
-		VT_SetSlot(VT_SLOT_UNIT_BASE + r, VT_RowID(r, VT_ROW_UNIT), 8);
+		VT_SetSlot(VT_SLOT_UNIT_BASE + r, VT_RowID(r, VT_ROW_UNIT), 11);
 		VT_SetSlot(VT_SLOT_STATE_BASE + r, VT_RowID(r, VT_ROW_STATE), 8);
 	}
 	VT_SetSlot(VT_SLOT_SPEED_SOURCE, VT_ID_SPEED_SOURCE, 14);
 	VT_SetSlot(VT_SLOT_MESSAGE, VT_ID_MESSAGE, VT_MESSAGE_LENGTH);
 	VT_SetSlot(VT_SLOT_P_TITLE, VT_ID_P_TITLE, TC_NameLength);
 	VT_Str[VT_SLOT_P_TITLE].Centred = true;
-	VT_SetSlot(VT_SLOT_P_TARGET_UNIT, VT_ID_P_TARGET_UNIT, 8);
-	VT_SetSlot(VT_SLOT_P_ACTUAL_UNIT, VT_ID_P_ACTUAL_UNIT, 8);
+	VT_SetSlot(VT_SLOT_P_TARGET_UNIT, VT_ID_P_TARGET_UNIT, 10);
+	VT_SetSlot(VT_SLOT_P_ACTUAL_UNIT, VT_ID_P_ACTUAL_UNIT, 10);
 	// § 23: Tank / Area buttons, tank page, settings units, More and confirm pages
 	VT_SetSlot(VT_SLOT_P_TANK_LABEL, VT_ID_P_TANK_LABEL, 12);
 	VT_SetSlot(VT_SLOT_P_TANK_UNIT, VT_ID_P_TANK_UNIT, 8);
@@ -1723,7 +1727,8 @@ FLASHMEM void VT_InitSlots()
 	VT_Str[VT_SLOT_T_TITLE].Centred = true;
 	for (uint8_t i = 0; i < 3; i++) VT_SetSlot(VT_SLOT_T_UNIT_BASE + i, VT_ID_T_UNIT_BASE + i, 8);
 	VT_SetSlot(VT_SLOT_SET_TANKSIZE_UNIT, VT_ID_SET_TANKSIZE_UNIT, 8);
-	VT_SetSlot(VT_SLOT_SET_BASERATE_UNIT, VT_ID_SET_BASERATE_UNIT, 8);
+	VT_SetSlot(VT_SLOT_SET_BASERATE_UNIT, VT_ID_SET_BASERATE_UNIT, 10);
+	VT_SetSlot(VT_SLOT_SET_METERCAL_UNIT, VT_ID_SET_METERCAL_UNIT, 8);
 	VT_SetSlot(VT_SLOT_M_TITLE, VT_ID_M_TITLE, TC_NameLength + 13);
 	VT_Str[VT_SLOT_M_TITLE].Centred = true;
 	VT_SetSlot(VT_SLOT_Q_LINE1, VT_ID_Q_TITLE, 24);
@@ -1736,11 +1741,11 @@ FLASHMEM void VT_InitSlots()
 	VT_Str[VT_SLOT_C_TITLE].Centred = true;
 	VT_SetSlot(VT_SLOT_C_TYPE, VT_ID_C_TYPE, 14);
 	VT_SetSlot(VT_SLOT_C_STEP, VT_ID_C_STEP, 23);
-	VT_SetSlot(VT_SLOT_C_RATE_UNIT, VT_ID_C_RATE_UNIT, 8);
-	VT_SetSlot(VT_SLOT_C_TARGET_UNIT, VT_ID_C_TARGET_UNIT, 9);
-	VT_SetSlot(VT_SLOT_C_ACTUAL_UNIT, VT_ID_C_ACTUAL_UNIT, 9);
-	VT_SetSlot(VT_SLOT_C_EXPECTED_UNIT, VT_ID_C_EXPECTED_UNIT, 5);
-	VT_SetSlot(VT_SLOT_C_MEASURED_UNIT, VT_ID_C_MEASURED_UNIT, 5);
+	VT_SetSlot(VT_SLOT_C_RATE_UNIT, VT_ID_C_RATE_UNIT, 10);
+	VT_SetSlot(VT_SLOT_C_TARGET_UNIT, VT_ID_C_TARGET_UNIT, 11);
+	VT_SetSlot(VT_SLOT_C_ACTUAL_UNIT, VT_ID_C_ACTUAL_UNIT, 11);
+	VT_SetSlot(VT_SLOT_C_EXPECTED_UNIT, VT_ID_C_EXPECTED_UNIT, 7);
+	VT_SetSlot(VT_SLOT_C_MEASURED_UNIT, VT_ID_C_MEASURED_UNIT, 7);
 	VT_SetSlot(VT_SLOT_KEY_CAL_RUN, VT_ID_KEY_LABEL_BASE + VT_KEY_CAL_RUN, 5);
 	VT_Str[VT_SLOT_KEY_CAL_RUN].Centred = true;
 	VT_SetSlot(VT_SLOT_KEY_CAL_RUN_BLACK, VT_ID_KEY_LABEL_BLACK_BASE + VT_KEY_CAL_RUN, 5);	// K3: both labels say Start / Stop
@@ -1755,7 +1760,7 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_SET_TITLE, VT_ID_SET_TITLE, TC_NameLength);
 	VT_Str[VT_SLOT_SET_TITLE].Centred = true;
 	VT_SetSlot(VT_SLOT_SET_NAME, VT_ID_SET_NAME, TC_NameLength);
-	VT_SetSlot(VT_SLOT_SET_MINVALUE_UNIT, VT_ID_SET_MINVALUE_UNIT, 4);
+	VT_SetSlot(VT_SLOT_SET_MINVALUE_UNIT, VT_ID_SET_MINVALUE_UNIT, 11);
 	VT_SetSlot(VT_SLOT_SET_DENSITY_UNIT, VT_ID_SET_DENSITY_UNIT, 8);
 	VT_SetSlot(VT_SLOT_SET_STATUS, VT_ID_SET_STATUS, 40);
 	VT_SetSlot(VT_SLOT_PID_TITLE, VT_ID_PID_TITLE, 5 + TC_NameLength);
@@ -1921,11 +1926,11 @@ bool VT_DistanceImperial()
 	return Result;
 }
 
-// litres, kg or seeds in one of the product's quantity units (Q2 a: quantities in the product's own unit)
+// litres, kg or seeds in one of the product's shown units (stored metric, Units_Plan.md § 9)
 float VT_QtyFactor(uint8_t r)
 {
 	float Result = 1.0f;
-	if (r < TCmaxRates && TCset.QuantityUnit[r] < TC_QTY_COUNT) Result = TC_QtyFactor[TCset.QuantityUnit[r]];
+	if (r < TCmaxRates) Result = TC_QtyFactor[TC_ShownUnit(r)];
 	return Result;
 }
 
@@ -1947,7 +1952,7 @@ float VT_RateIn(uint8_t r, float Shown)
 // calibration amounts (§ 27 V4): a tonne product's in kg (0.01 t = 10 kg was too coarse for a catch), else its own unit
 bool VT_CalInKg(uint8_t r)
 {
-	return (r < TCmaxRates && TCset.QuantityUnit[r] == TC_QTY_TONNE);
+	return (r < TCmaxRates && TC_ShownUnit(r) == TC_QTY_TONNE);
 }
 
 float VT_CalFactor(uint8_t r)
@@ -1964,6 +1969,38 @@ float VT_AmountOut(uint8_t r, float Iso)
 float VT_AmountIn(uint8_t r, float Shown)
 {
 	return Shown * VT_CalFactor(r);
+}
+
+// meter cal shown = stored x this (Units_Plan.md § 9): stored per litre, kg or seed; shown per the product's unit,
+// or with density on per the meter's unit (ft³ for lb, m³ for t, litre for kg; the density inputs, § 21.18 D1)
+float VT_MeterFactor(uint8_t r)
+{
+	float Result = 1.0f;
+	if (r < TCmaxRates)
+	{
+		if (TCset.DensityOn[r] == 1) Result = TC_MeterLitres(TC_ShownUnit(r));
+		else Result = VT_QtyFactor(r);
+	}
+	return Result;
+}
+
+// density shown = stored kg per litre x this: product units per meter unit (lb/ft³, t/m³; kg/L, shown as kg/m³)
+float VT_DensityFactor(uint8_t r)
+{
+	float Result = 1.0f;
+	if (r < TCmaxRates) Result = TC_MeterLitres(TC_ShownUnit(r)) / VT_QtyFactor(r);
+	return Result;
+}
+
+uint32_t VT_Thousandths(float value)
+{
+	uint32_t Result = 0;
+	if (value > 0.0f)	// also false for NaN
+	{
+		if (value > 4000000.0f) value = 4000000.0f;
+		Result = static_cast<uint32_t>(value * 1000.0f + 0.5f);
+	}
+	return Result;
 }
 
 float VT_AreaOut(float Ha)
@@ -2276,7 +2313,7 @@ void VT_ScanProduct(uint8_t& budget)
 	VT_SendNumber(VT_ID_P_ACTUAL_VAR, actual, VT_SentPActual, budget);
 
 	// Tank: left or applied (RC's main screen); the bin alarm shows 0 (display only, as RC)
-	float tank = TCtk.ShowLeft ? TCtk.Left[r] : TCtk.Applied[r];
+	float tank = (TCtk.ShowLeft ? TCtk.Left[r] : TCtk.Applied[r]) / VT_QtyFactor(r);	// stored metric, shown in the product's unit
 	if (BinEmpty[r]) tank = 0.0f;
 	VT_SendNumber(VT_ID_P_TANK_VAR, VT_Tenths(tank), VT_SentPTank, budget);
 	float area = TCtk.ShowAreaLeft ? TC_AreaLeftHa(r) : TCtk.AreaHa[r];
@@ -2318,9 +2355,9 @@ void VT_ScanProduct(uint8_t& budget)
 void VT_ScanTank(uint8_t& budget)
 {
 	uint8_t r = VT_Selected;
-	VT_SendNumber(VT_ID_T_LEFT_VAR, VT_Tenths(TCtk.Left[r]), VT_SentTLeft, budget);
-	VT_SendNumber(VT_ID_T_SIZE_VAR, VT_Tenths(TCtk.Size[r]), VT_SentTSize, budget);
-	VT_SendNumber(VT_ID_T_APPLIED_VAR, VT_Tenths(TCtk.Applied[r]), VT_SentTApplied, budget);
+	VT_SendNumber(VT_ID_T_LEFT_VAR, VT_Tenths(TCtk.Left[r] / VT_QtyFactor(r)), VT_SentTLeft, budget);	// stored metric
+	VT_SendNumber(VT_ID_T_SIZE_VAR, VT_Tenths(TCtk.Size[r] / VT_QtyFactor(r)), VT_SentTSize, budget);
+	VT_SendNumber(VT_ID_T_APPLIED_VAR, VT_Tenths(TCtk.Applied[r] / VT_QtyFactor(r)), VT_SentTApplied, budget);
 	VT_SendNumber(VT_ID_T_AREA_VAR, VT_Hundredths(VT_AreaOut(TCtk.AreaHa[r])), VT_SentTArea, budget);	// ha or ac (§ 26)
 }
 
@@ -2364,10 +2401,10 @@ void VT_StatusText(uint8_t r, char* out, size_t size)
 // the quantity unit's short name (RC's abbreviations), for the tank amounts
 const char* VT_QtyAbbr(uint8_t r)
 {
-	// short, one set everywhere (§ 26 Q-A; both gallons "gal": the product settings page says which)
-	static const char* const Abbr[TC_QTY_COUNT] = { "gal", "gal", "L", "lb", "kg", "t", "sd", "ksd" };
+	// one set everywhere (§ 26 Q-A); the gallons named apart (user 2026-12-03): "Imp Gal/min" is the longest text
+	static const char* const Abbr[TC_QTY_COUNT] = { "Imp Gal", "US Gal", "L", "lb", "kg", "t", "sd", "ksd" };
 	const char* Result = "L";
-	if (r < TCmaxRates && TCset.QuantityUnit[r] < TC_QTY_COUNT) Result = Abbr[TCset.QuantityUnit[r]];
+	if (r < TCmaxRates) Result = Abbr[TC_ShownUnit(r)];
 	return Result;
 }
 
@@ -2398,8 +2435,8 @@ void VT_ScanCal(uint8_t& budget)
 		VT_SendNumber(VT_ID_C_PULSES_VAR, TC_CalPulseCount(r), VT_SentCPulses, budget);
 		VT_SendNumber(VT_ID_C_EXPECTED_VAR, VT_Hundredths(VT_AmountOut(r, TC_CalExpected(r))), VT_SentCExpected, budget);
 		VT_SendNumber(VT_ID_C_MEASURED_VAR, VT_Hundredths(VT_AmountOut(r, TC_CalMeasuredP[r])), VT_SentCMeasured, budget);
-		VT_SendNumber(VT_ID_C_CAL_VAR, VT_Hundredths(Sensor[r].MeterCal), VT_SentCCal, budget);
-		VT_SendNumber(VT_ID_C_NEWCAL_VAR, VT_Hundredths(TC_CalNewCal(r)), VT_SentCNewCal, budget);
+		VT_SendNumber(VT_ID_C_CAL_VAR, VT_Hundredths(Sensor[r].MeterCal * VT_MeterFactor(r)), VT_SentCCal, budget);	// per shown unit
+		VT_SendNumber(VT_ID_C_NEWCAL_VAR, VT_Hundredths(TC_CalNewCal(r) * VT_MeterFactor(r)), VT_SentCNewCal, budget);
 
 		// Cal PWM, motor types only (RC): the live PWM while step 1 runs, else the stored one; 0-255
 		bool motor = !TC_IsValveType(r);
@@ -2483,29 +2520,29 @@ void VT_ScanSettings(uint8_t& budget)
 	uint8_t r = VT_Selected;
 	VT_SendNumber(VT_ID_SET_TYPE_VAR, VT_IndexFromType(Sensor[r].ControlType), VT_SentSet[VT_SET_SENT_TYPE], budget);
 	VT_SendNumber(VT_ID_SET_QTY_VAR, TCset.QuantityUnit[r], VT_SentSet[VT_SET_SENT_QTY], budget);
-	VT_SendNumber(VT_ID_SET_METERCAL_VAR, static_cast<uint32_t>(Sensor[r].MeterCal * 1000.0f + 0.5f), VT_SentSet[VT_SET_SENT_METERCAL], budget);
+	VT_SendNumber(VT_ID_SET_METERCAL_VAR, VT_Thousandths(Sensor[r].MeterCal * VT_MeterFactor(r)), VT_SentSet[VT_SET_SENT_METERCAL], budget);
 	// § 23 V6: base rate (the product page's old input and variable) and tank size
 	VT_SendNumber(VT_ID_P_OPRATE_VAR, VT_Tenths(VT_RateOut(r, TCset.OperatorRate[r])), VT_SentPOpRate, budget);	// § 26
-	VT_SendNumber(VT_ID_SET_TANKSIZE_VAR, VT_Tenths(TCtk.Size[r]), VT_SentSet[VT_SET_SENT_TANKSIZE], budget);
+	VT_SendNumber(VT_ID_SET_TANKSIZE_VAR, VT_Tenths(TCtk.Size[r] / VT_QtyFactor(r)), VT_SentSet[VT_SET_SENT_TANKSIZE], budget);
 	VT_SendNumber(VT_ID_SET_DENSITYON_VAR, TCset.DensityOn[r], VT_SentSet[VT_SET_SENT_DENSITYON], budget);
 	// density: mass units only, its value only with density on; disabled (labels grey) rather than hidden (§ 21.10)
-	bool mass = TC_QtyIsMass(TCset.QuantityUnit[r]);
+	bool mass = (TC_SettingDDI(TCset.QuantityUnit[r]) == 6);
 	bool density = mass && (TCset.DensityOn[r] == 1);
 	VT_SendEnabled(VT_ID_SET_DENSITYON, mass, VT_SentSet[VT_SET_SENT_DENSITYON_ENABLED], budget);
 	VT_SendFontColour(VT_ID_FONT_DENSITY, mass ? VT_BLACK : VT_GREY, VT_SentSet[VT_SET_SENT_DENSITY_COLOUR], budget);
 	// kg: the kg/m3 input, otherwise the general one (§ 21.18 D1); both enabled with density
-	bool kg = (TCset.QuantityUnit[r] == TC_QTY_KG);
+	bool kg = (TC_ShownUnit(r) == TC_QTY_KG);
 	VT_SendShown(VT_ID_SET_DENSITY_GEN_C, !kg, VT_SentSet[VT_SET_SENT_DENSITY_GEN_SHOWN], budget);
 	VT_SendShown(VT_ID_SET_DENSITY_KGM3_C, kg, VT_SentSet[VT_SET_SENT_DENSITY_KG_SHOWN], budget);
 	VT_SendEnabled(VT_ID_SET_DENSITY, density, VT_SentSet[VT_SET_SENT_DENSITY_ENABLED], budget);
 	VT_SendEnabled(VT_ID_SET_DENSITY_KGM3, density, VT_SentSet[VT_SET_SENT_DENSITY_KG_ENABLED], budget);
 	VT_SendFontColour(VT_ID_FONT_DENSITY_VALUE, density ? VT_BLACK : VT_GREY, VT_SentSet[VT_SET_SENT_DENSITY_VALUE_COLOUR], budget);
-	VT_SendNumber(VT_ID_SET_DENSITY_VAR, static_cast<uint32_t>(TCset.Density[r] * 1000.0f + 0.5f), VT_SentSet[VT_SET_SENT_DENSITY], budget);
+	VT_SendNumber(VT_ID_SET_DENSITY_VAR, VT_Thousandths(TCset.Density[r] * VT_DensityFactor(r)), VT_SentSet[VT_SET_SENT_DENSITY], budget);
 	VT_SendNumber(VT_ID_SET_MINMODE_VAR, TCset.MinMode[r], VT_SentSet[VT_SET_SENT_MINMODE], budget);
 	bool minimum = (TCset.MinMode[r] != TC_MIN_OFF);
 	VT_SendShown(VT_ID_SET_MINVALUE_CONTAINER, minimum, VT_SentSet[VT_SET_SENT_MINVALUE_SHOWN], budget);
-	// by speed: km/h or mph (§ 26); fixed: RC's UPM, unchanged
-	float minValue = (TCset.MinMode[r] == TC_MIN_SPEED) ? VT_SpeedOut(TCset.MinValue[r]) : TCset.MinValue[r];
+	// by speed: km/h or mph (§ 26); fixed: per minute in the product's unit (stored metric, Units_Plan.md § 9)
+	float minValue = (TCset.MinMode[r] == TC_MIN_SPEED) ? VT_SpeedOut(TCset.MinValue[r]) : TCset.MinValue[r] / VT_QtyFactor(r);
 	if (minimum) VT_SendNumber(VT_ID_SET_MINVALUE_VAR, VT_Tenths(minValue), VT_SentSet[VT_SET_SENT_MINVALUE], budget);
 }
 
@@ -2609,13 +2646,17 @@ void VT_Scan()
 	VT_Want(VT_SLOT_PID_TITLE, pidTitle);
 	snprintf(pidTitle, sizeof(pidTitle), "PID 2: %s", text);
 	VT_Want(VT_SLOT_PID2_TITLE, pidTitle);
-	VT_Want(VT_SLOT_SET_MINVALUE_UNIT, (TCset.MinMode[r] == TC_MIN_SPEED) ? VT_SpeedAbbr() : "UPM");
+	// fixed minimum per minute in the product's unit (stored litres, kg or seeds per minute, shown / VT_QtyFactor)
+	char minUnit[12];
+	snprintf(minUnit, sizeof(minUnit), "%s/min", VT_QtyAbbr(r));
+	VT_Want(VT_SLOT_SET_MINVALUE_UNIT, (TCset.MinMode[r] == TC_MIN_SPEED) ? VT_SpeedAbbr() : minUnit);
 	// density = quantity units per meter unit, for mass units only (§ 21.10): the meter is volumetric, so the unit
 	// is named as farmers use it (RC: lb/min / density = ft3/min). No unit shown for the others (§ 21.12).
 	const char* DensityUnit = " ";
-	if (TCset.QuantityUnit[r] == TC_QTY_LB) DensityUnit = "lb/ft3";
-	else if (TCset.QuantityUnit[r] == TC_QTY_KG) DensityUnit = "kg/m3";	// § 21.18 D1 (stored per litre)
-	else if (TCset.QuantityUnit[r] == TC_QTY_TONNE) DensityUnit = "t/m3";
+	uint8_t shown = TC_ShownUnit(r);
+	if (shown == TC_QTY_LB) DensityUnit = "lb/ft3";
+	else if (shown == TC_QTY_KG) DensityUnit = "kg/m3";	// § 21.18 D1 (stored kg per litre)
+	else if (shown == TC_QTY_TONNE) DensityUnit = "t/m3";
 	VT_Want(VT_SLOT_SET_DENSITY_UNIT, DensityUnit);
 	VT_Want(VT_SLOT_SET_STATUS, (TCset.UnitsPerISO[r] > 0.0f) ? " " : "Set the density value: rate not applied");
 
@@ -2633,6 +2674,17 @@ void VT_Scan()
 	for (uint8_t i = 0; i < 3; i++) VT_Want(VT_SLOT_T_UNIT_BASE + i, VT_QtyAbbr(r));
 	VT_Want(VT_SLOT_SET_TANKSIZE_UNIT, VT_QtyAbbr(r));
 	VT_Want(VT_SLOT_SET_BASERATE_UNIT, VT_PerAreaUnit(r));
+	// meter cal per meter unit (VT_MeterFactor): density on = the volume the density is per, else the product's unit
+	char calUnit[10];
+	const char* meterUnit = VT_QtyAbbr(r);
+	if (TCset.DensityOn[r] == 1)
+	{
+		if (shown == TC_QTY_LB) meterUnit = "ft3";
+		else if (shown == TC_QTY_TONNE) meterUnit = "m3";
+		else meterUnit = "L";
+	}
+	snprintf(calUnit, sizeof(calUnit), "/%s", meterUnit);
+	VT_Want(VT_SLOT_SET_METERCAL_UNIT, calUnit);
 	snprintf(tankTitle, sizeof(tankTitle), "%s: Density/Min", text);
 	VT_Want(VT_SLOT_M_TITLE, tankTitle);
 	snprintf(tankTitle, sizeof(tankTitle), "for %s?", text);
@@ -3084,7 +3136,7 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	else if (event.objectID == VT_ID_T_LEFT || event.objectID == VT_ID_T_LEFT_VAR)
 	{
 		// § 23 V5: In tank, tenths of the quantity unit
-		const char* error = TC_SetTankLeft(VT_Selected, event.value * 0.1f);
+		const char* error = TC_SetTankLeft(VT_Selected, event.value * 0.1f * VT_QtyFactor(VT_Selected));	// stored metric
 		if (error != nullptr) VT_Message(error);
 		VT_SentTLeft = VT_UNSENT;		// shows the value kept
 	}
@@ -3133,16 +3185,17 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 	const char* error = nullptr;
 	bool known = true;
 	if (id == VT_ID_SET_TYPE || id == VT_ID_SET_TYPE_VAR) error = TC_SetProductType(r, VT_TypeFromIndex(value));
-	else if (id == VT_ID_SET_QTY || id == VT_ID_SET_QTY_VAR) error = TC_SetQuantityUnit(r, static_cast<uint8_t>(value));
-	else if (id == VT_ID_SET_METERCAL || id == VT_ID_SET_METERCAL_VAR) error = TC_SetMeterCalVT(r, value * 0.001f);
-	else if (id == VT_ID_SET_TANKSIZE || id == VT_ID_SET_TANKSIZE_VAR) error = TC_SetTankSize(r, value * 0.1f);	// § 23 V6
+	else if (id == VT_ID_SET_QTY || id == VT_ID_SET_QTY_VAR) error = TC_SetQuantityUnit(r, static_cast<uint8_t>(value));	// a unit or Auto (Units_Plan.md § 9)
+	else if (id == VT_ID_SET_METERCAL || id == VT_ID_SET_METERCAL_VAR) error = TC_SetMeterCalVT(r, value * 0.001f / VT_MeterFactor(r));	// per shown unit -> stored
+	else if (id == VT_ID_SET_TANKSIZE || id == VT_ID_SET_TANKSIZE_VAR) error = TC_SetTankSize(r, value * 0.1f * VT_QtyFactor(r));	// § 23 V6, stored metric
 	else if (id == VT_ID_SET_DENSITYON || id == VT_ID_SET_DENSITYON_VAR) error = TC_SetDensityOn(r, value != 0);
-	else if (id == VT_ID_SET_DENSITY || id == VT_ID_SET_DENSITY_KGM3 || id == VT_ID_SET_DENSITY_VAR) error = TC_SetDensity(r, value * 0.001f);	// kg/m3 = thousandths of kg/L
+	else if (id == VT_ID_SET_DENSITY || id == VT_ID_SET_DENSITY_KGM3 || id == VT_ID_SET_DENSITY_VAR) error = TC_SetDensity(r, value * 0.001f / VT_DensityFactor(r));	// shown (kg/m3 = thousandths of kg/L) -> kg per litre
 	else if (id == VT_ID_SET_MINMODE || id == VT_ID_SET_MINMODE_VAR) TC_SetMinMode(r, static_cast<uint8_t>(value));
 	else if (id == VT_ID_SET_MINVALUE || id == VT_ID_SET_MINVALUE_VAR)
 	{
 		float minValue = value * 0.1f;
 		if (TCset.MinMode[r] == TC_MIN_SPEED) minValue = VT_SpeedIn(minValue);	// km/h or mph (§ 26)
+		else minValue *= VT_QtyFactor(r);		// per minute in the shown unit -> stored metric
 		if (!TC_SetMinValue(r, minValue)) error = "Out of range";
 	}
 	else if (id >= VT_ID_PID_INPUT_BASE && id < VT_ID_PID_INPUT_BASE + VT_PID_FIELDS) error = TC_PidSet(r, id - VT_ID_PID_INPUT_BASE, value);
@@ -3249,6 +3302,50 @@ FLASHMEM void VT_Begin()
 	Serial.println(VT_Label);
 }
 
+// every 500 ms: the terminal's volume / mass units for Auto products (TC_ShownUnit), held 2 s so a VT reset's
+// passing defaults don't flicker, and a change of any shown rate unit (the DVP) flagged for the next master off.
+// Nothing stored changes (stored metric, Units_Plan.md § 9).
+uint32_t VT_UnitsLast = 0;
+uint32_t VT_UnitsSince = 0;
+uint8_t VT_UnitsSeenVolume = 3;
+uint8_t VT_UnitsSeenMass = 3;
+
+void VT_UnitsFollow()
+{
+	uint32_t now = millis();
+	if (now - VT_UnitsLast >= 500)
+	{
+		VT_UnitsLast = now;
+
+		uint8_t Volume = 3;
+		uint8_t Mass = 3;
+		if (ISOBUSvt->languageCommandInterface.get_language_command_timestamp() != 0)
+		{
+			Volume = static_cast<uint8_t>(ISOBUSvt->languageCommandInterface.get_commanded_volume_units());
+			Mass = static_cast<uint8_t>(ISOBUSvt->languageCommandInterface.get_commanded_mass_units());
+		}
+		if (Volume != VT_UnitsSeenVolume || Mass != VT_UnitsSeenMass)
+		{
+			VT_UnitsSeenVolume = Volume;
+			VT_UnitsSeenMass = Mass;
+			VT_UnitsSince = now;
+		}
+		else if (now - VT_UnitsSince >= 2000 && (Volume != TC_TermVolume || Mass != TC_TermMass))
+		{
+			TC_TermVolume = Volume;
+			TC_TermMass = Mass;
+			Serial.print(F("VT: terminal units volume "));
+			Serial.print(Volume);
+			Serial.print(F(", mass "));
+			Serial.println(Mass);
+		}
+
+
+		// ha / ac changes the shown rate unit too: its DVP goes to the TC (RC) at the next master off
+		if (TC_DvpHash() != TC_DvpHashBuilt) TC_UnitsChanged = true;
+	}
+}
+
 void VT_Update()
 {
 	ISOBUSvt->update();
@@ -3269,6 +3366,7 @@ void VT_Update()
 		Serial.println(F("VT: lost, calibration closed"));
 	}
 	VT_WasConnected = connected;
+	VT_UnitsFollow();
 
 	if (connected)
 	{
