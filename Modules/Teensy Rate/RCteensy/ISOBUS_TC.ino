@@ -78,12 +78,13 @@ const uint16_t TC_DDI_TOTAL_AREA = 116;				// Total Area, m2
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
 const int TCsettingsAddr = 1024;		// after the sensors (253 + 6 x 124 = 997); nothing after it
-const uint16_t TCsettingsID = 0x544D;	// change when TCsettings changes shape (0x5444: one rate; 0x5445: no meter cal;
+const uint16_t TCsettingsID = 0x544E;	// change when TCsettings changes shape (0x5444: one rate; 0x5445: no meter cal;
 										// 0x5446: no control type; 0x5447: 2 bins, no operator rate / VR / mode;
 										// 0x5448: with the control mode byte, removed in § 18; 0x5449: no calibration;
 										// 0x544A: no name / units / density / minimum, § 21; 0x544B: meter unit + rate type,
 										// replaced by RC's quantity unit + density on / off; 0x544C: section widths in cm,
-										// same shape, loaded with the widths x 10 (§ 27 M2))
+										// same shape, loaded with the widths x 10 (§ 27 M2); 0x544D: no rate alarm, loads as
+										// defaults, no migration (§ 28))
 const uint16_t TCsettingsID_CM = 0x544C;
 const uint16_t TC_MaxSectionWidthMm = 20000;
 const uint16_t TC_DefaultSectionWidthMm = 500;
@@ -180,6 +181,9 @@ struct TCsettings
 	uint8_t MinMode[TCmaxRates] = { TC_MIN_SPEED, TC_MIN_SPEED, TC_MIN_SPEED,
 		TC_MIN_SPEED, TC_MIN_SPEED, TC_MIN_SPEED };	// minimum flow: off, fixed UPM or by speed (RC's default for a new product)
 	float MinValue[TCmaxRates] = { 0.0f };			// UPM (fixed) or km/h (by speed); 0 = no minimum
+	// rate alarm (Group3_Step2 design § 28): on by default, the only rate alarm in RC ISOBUS mode
+	uint8_t AlarmOn[TCmaxRates] = { 1, 1, 1, 1, 1, 1 };
+	uint8_t AlarmBand[TCmaxRates] = { 20, 20, 20, 20, 20, 20 };	// ± % of the target, 0-60
 };
 
 TCsettings TCset;
@@ -194,6 +198,18 @@ bool TC_AutoSections = true;			// true = AOG's section control, false = manual s
 bool TC_LinkChanged = false;			// a switch or Auto Sec changed: the master message goes at once
 int16_t TC_ManualPWM[TCmaxRates];		// Terminal mode, manual: the operator's PWM (-255 to 255), driven only
 										// while master and a section are on (Group3_Step2 design § 14 G7)
+// rate alarm (Group3_Step2 design § 28), RAM only
+const uint8_t TC_ALARM_NONE = 0;
+const uint8_t TC_ALARM_LOW = 1;
+const uint8_t TC_ALARM_HIGH = 2;
+const uint8_t TC_MaxAlarmBand = 60;		// %
+const float TC_AlarmMinKmh = 1.0f;		// Q1
+const uint32_t TC_AlarmDelayMs = 5000;	// out of band this long in a row (RC's 5 s)
+uint8_t TC_AlarmOut[TCmaxRates];		// out of band now (kind), timing toward the alarm
+uint32_t TC_AlarmSince[TCmaxRates];		// millis() it went out of band (as TC_AlarmOut)
+uint8_t TC_AlarmKind[TCmaxRates];		// the alarm raised: none, low or high
+bool TC_AlarmSilenced[TCmaxRates];		// the bar pressed: silent until back in band
+uint32_t TC_AlarmLast = 0;
 
 extern uint8_t NewLo;	// Relays.ino: outputs actually driven (that file comes later in the build)
 extern uint8_t NewHi;
@@ -1140,6 +1156,152 @@ bool TC_SetMinValue(uint8_t r, float Value)
 		}
 	}
 	return Result;
+}
+
+// ---- rate alarm (Group3_Step2_Rate_Source_Design.md § 28) ----
+// RC's rule (clsAlarm.cs): actual outside target x (1 ± band) for 5 s. The settings can change any time (master on too).
+void TC_SetAlarm(uint8_t r, bool On)
+{
+	if (r < TCmaxRates && On != (TCset.AlarmOn[r] == 1))
+	{
+		TCset.AlarmOn[r] = On ? 1 : 0;
+		TC_SaveSettings();
+		Serial.print(F("TC: rate alarm product "));
+		Serial.print(r + 1);
+		Serial.println(On ? F(" on") : F(" off"));
+	}
+}
+
+const char* TC_SetAlarmBand(uint8_t r, uint32_t Percent)
+{
+	const char* Result = nullptr;
+	if (Percent > TC_MaxAlarmBand) Result = "0 to 60 %";
+	else if (r < TCmaxRates && Percent != TCset.AlarmBand[r])
+	{
+		TCset.AlarmBand[r] = static_cast<uint8_t>(Percent);
+		TC_SaveSettings();
+		Serial.print(F("TC: rate alarm band product "));
+		Serial.print(r + 1);
+		Serial.print(F(": "));
+		Serial.print(Percent);
+		Serial.println(F(" %"));
+	}
+	return Result;
+}
+
+// checked only when the board applies the TC's rate in auto, with master and a section on, moving (Q1 1 km/h) and no
+// calibration open; manual (Q2), a fan or units not set: not checked. Not checked resets the timer and the silence.
+bool TC_AlarmChecked(uint8_t r)
+{
+	return TCset.AlarmOn[r] == 1 && TC_DrivesProducts() && MasterOn && (NewLo | NewHi) != 0
+		&& SPEED_GetKmh() >= TC_AlarmMinKmh && !TC_CalActive && AutoOn[r]
+		&& Sensor[r].ControlType != Fan_ct && TCset.UnitsPerISO[r] > 0.0f;
+}
+
+// every 1 s (TC_Update)
+void TC_UpdateRateAlarm()
+{
+	if (millis() - TC_AlarmLast >= 1000)
+	{
+		TC_AlarmLast = millis();
+		for (uint8_t r = 0; r < TCmaxRates; r++)
+		{
+			uint8_t Kind = TC_ALARM_NONE;
+			if (r < TC_RateCount() && TC_AlarmChecked(r))
+			{
+				float Target = TC_TargetUPM(r);
+				float Actual = Sensor[r].UPM;
+				float Band = TCset.AlarmBand[r] / 100.0f;
+				if (Target > 0.0f)
+				{
+					if (Actual < Target * (1.0f - Band)) Kind = TC_ALARM_LOW;
+					else if (Actual > Target * (1.0f + Band)) Kind = TC_ALARM_HIGH;
+				}
+				else if (Actual > 0.0f)
+				{
+					Kind = TC_ALARM_HIGH;	// target 0: no band, any flow is high
+				}
+			}
+
+			if (Kind == TC_ALARM_NONE)
+			{
+				TC_AlarmOut[r] = TC_ALARM_NONE;
+				TC_AlarmKind[r] = TC_ALARM_NONE;
+				TC_AlarmSilenced[r] = false;	// re-arms
+			}
+			else
+			{
+				if (Kind != TC_AlarmOut[r])
+				{
+					TC_AlarmOut[r] = Kind;		// a fresh 5 s (also low <-> high)
+					TC_AlarmSince[r] = millis();
+				}
+				if (millis() - TC_AlarmSince[r] >= TC_AlarmDelayMs) TC_AlarmKind[r] = Kind;
+			}
+		}
+	}
+}
+
+// products in alarm: All = silenced or not (the VT's bar, as RC's alarm button stays until cleared), else
+// unsilenced only (the sound)
+uint8_t TC_AlarmCount(bool All)
+{
+	uint8_t Result = 0;
+	for (uint8_t r = 0; r < TCmaxRates; r++)
+	{
+		if (TC_AlarmKind[r] != TC_ALARM_NONE && (All || !TC_AlarmSilenced[r])) Result++;
+	}
+	return Result;
+}
+
+// the first product in alarm, silenced or not (TC_AlarmCount(true) > 0)
+uint8_t TC_AlarmFirst()
+{
+	uint8_t Result = 0;
+	for (uint8_t r = TCmaxRates; r > 0; r--)
+	{
+		if (TC_AlarmKind[r - 1] != TC_ALARM_NONE) Result = r - 1;
+	}
+	return Result;
+}
+
+// in alarm, silenced or not (the run page's red actual, Q5)
+bool TC_AlarmShown(uint8_t r)
+{
+	return r < TCmaxRates && TC_AlarmKind[r] != TC_ALARM_NONE;
+}
+
+// the bar pressed (Q6): the sound stops for every product now in alarm, until it is back in band; the bar stays (RC)
+void TC_SilenceAlarms()
+{
+	for (uint8_t r = 0; r < TCmaxRates; r++)
+	{
+		if (TC_AlarmKind[r] != TC_ALARM_NONE) TC_AlarmSilenced[r] = true;
+	}
+}
+
+// serial L (bench)
+void TC_PrintAlarms()
+{
+	for (uint8_t r = 0; r < TC_RateCount(); r++)
+	{
+		Serial.print(F("TC alarm "));
+		Serial.print(r + 1);
+		Serial.print(TCset.AlarmOn[r] ? F(": on ") : F(": off "));
+		Serial.print(TCset.AlarmBand[r]);
+		Serial.print(F("%, checked "));
+		Serial.print(TC_AlarmChecked(r) ? F("yes") : F("no"));
+		Serial.print(F(", target "));
+		Serial.print(TC_TargetUPM(r), 3);
+		Serial.print(F(", actual "));
+		Serial.print(Sensor[r].UPM, 3);
+		Serial.print(F(", state "));
+		if (TC_AlarmKind[r] == TC_ALARM_LOW) Serial.print(F("LOW"));
+		else if (TC_AlarmKind[r] == TC_ALARM_HIGH) Serial.print(F("HIGH"));
+		else if (TC_AlarmOut[r] != TC_ALARM_NONE) Serial.print(F("out of band"));
+		else Serial.print(F("ok"));
+		Serial.println(TC_AlarmSilenced[r] ? F(", silenced") : F(""));
+	}
 }
 
 // the floor under the target, ported from RC (clsProduct.MinUPMinUse, PGN32500.cs): by speed = the flow at the
@@ -2914,6 +3076,10 @@ void TC_SerialCommands()
 				{
 					TC_PrintStatus();
 				}
+				else if (Cmd == 'L')
+				{
+					TC_PrintAlarms();
+				}
 				else if (Cmd == 'a' && BinOk)
 				{
 					TC_SetAuto(Bin, !AutoOn[Bin]);
@@ -3018,9 +3184,9 @@ void TC_SerialCommands()
 				else
 				{
 #if TC_RX_DDIS
-					Serial.println(F("TC: M, o<bin> <rate>, v<bin>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, ?; bench r<bin>, x<bin> [n], n<bin>, d"));
+					Serial.println(F("TC: M, o<bin> <rate>, v<bin>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, L, ?; bench r<bin>, x<bin> [n], n<bin>, d"));
 #else
-					Serial.println(F("TC: M, o<bin> <rate>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, ?"));
+					Serial.println(F("TC: M, o<bin> <rate>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, L, ?"));
 #endif
 				}
 			}
@@ -3076,6 +3242,7 @@ void TC_Update()
 	TC_CalUpdate();		// a calibration run overrides the outputs (§ 20)
 #if ISOBUS_VT
 	TC_TankUpdate();	// tank, applied and area (§ 23)
+	TC_UpdateRateAlarm();	// § 28
 #endif
 
 #if TC_RX_DDIS

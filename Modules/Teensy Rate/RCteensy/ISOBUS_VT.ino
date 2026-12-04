@@ -152,6 +152,15 @@ const uint16_t VT_ID_TITLE = 2000;
 const uint16_t VT_ID_MESSAGE = 2004;		// the message bar's text (a refused key, or the No TC warning)
 const uint16_t VT_ID_MESSAGE_BAR = 2005;	// container at the bottom of every mask, hidden with nothing to show (§ 21.15)
 const uint16_t VT_ID_MESSAGE_RECT = 2006;	// its light orange box, 1 px black frame
+// rate alarm (§ 28 V2): a red button over the whole bar, inside the bar's container, shown only while an unsilenced
+// alarm shows; pressing it silences every product in alarm
+const uint16_t VT_ID_ALARM_C = 2007;		// container, hidden at start
+const uint16_t VT_ID_ALARM_BUTTON = 2008;
+const uint16_t VT_ID_ALARM_RECT = 2009;		// red box, 1 px black frame
+const uint16_t VT_ID_ALARM_TEXT = 2010;		// "Rate low: <name>" in white
+const uint16_t VT_ID_FILL_ALARM = 116;		// red
+const uint8_t VT_KEYCODE_ALARM = 84;
+const uint32_t VT_ALARM_SOUND_REPEAT_MS = 60000;	// 255 x 0.5 s lasts ~127 s: sent again well before it runs out
 const int16_t VT_MESSAGE_BAR_Y = 450;
 const uint16_t VT_MESSAGE_BAR_HEIGHT = 30;
 const uint8_t VT_MESSAGE_LENGTH = 39;		// 12 x 16 font in 468 px
@@ -167,6 +176,7 @@ const uint8_t VT_ROW_ACTUAL = 4;
 const uint8_t VT_ROW_ACTUAL_VAR = 5;
 const uint8_t VT_ROW_UNIT = 6;
 const uint8_t VT_ROW_STATE = 7;
+const uint8_t VT_ROW_ACTUAL_FONT = 8;		// the actual's own font: red while the product is in alarm (§ 28 V5)
 const uint16_t VT_ID_SECTION_CONTAINER_BASE = 2300;	// + s
 const uint16_t VT_ID_SECTION_RECT_BASE = 2320;		// + s
 const uint16_t VT_ID_SECTION_FILL_BASE = 2340;		// + s
@@ -248,7 +258,7 @@ const uint16_t VT_ID_T_AREA_VAR = 3617;
 const uint16_t VT_ID_T_UNIT_BASE = 3620;	// 3620-3622 the quantity unit, 3623 "ha"
 const uint16_t VT_ID_Q_TITLE = 3630;		// the confirm page's question, two lines
 const uint16_t VT_ID_Q_LINE2 = 3631;
-const uint16_t VT_ID_M_TITLE = 3640;		// More page: "<name>: density, minimum"
+const uint16_t VT_ID_M_TITLE = 3640;		// More page: "<name>: More" (density, minimum, rate alarm)
 
 // Sections page (§ 24 U2, Setup's Sections key): the count, and each section's width in cm in two columns of 8.
 // Section s: its number, input frame and input in container 3710 + s (hidden past the count)
@@ -364,6 +374,16 @@ const uint16_t VT_ID_SET_TANKSIZE = 3444;		// input, tenths of the quantity unit
 const uint16_t VT_ID_SET_TANKSIZE_VAR = 3445;
 const uint16_t VT_ID_SET_TANKSIZE_UNIT = 3446;
 const uint16_t VT_ID_SET_BASERATE_UNIT = 3447;	// the base rate input is the product page's old one (VT_ID_P_OPRATE)
+// More page rate alarm (§ 28 V1); own label IDs: 3420 (after the 10 labels) is the name input
+const uint16_t VT_ID_SET_ALARM_LABEL = 3448;	// "Rate alarm"
+const uint16_t VT_ID_SET_BAND_LABEL = 3449;		// "Band ±"
+const uint16_t VT_ID_SET_ALARM = 3490;			// input list Off / On
+const uint16_t VT_ID_SET_ALARM_VAR = 3491;
+const uint16_t VT_ID_SET_ALARM_ITEM_BASE = 3492;	// 3492-3493
+const uint16_t VT_ID_SET_BAND_CONTAINER = 3494;	// hidden with the alarm off
+const uint16_t VT_ID_SET_BAND = 3495;			// input number, whole %, 0-60
+const uint16_t VT_ID_SET_BAND_VAR = 3496;
+const uint16_t VT_ID_SET_BAND_UNIT = 3497;		// "%"
 const uint8_t VT_TYPE_ITEMS = 5;				// RC's control types without Fan (§ 21.14)
 const uint16_t VT_ID_SET_NAME = 3420;			// input string
 const uint16_t VT_ID_SET_TYPE = 3421;			// input lists and their variables
@@ -526,7 +546,10 @@ const uint8_t VT_SET_SENT_DENSITY_KG_SHOWN = 12;		// the kg/m3 input shown (§ 2
 const uint8_t VT_SET_SENT_DENSITY_GEN_SHOWN = 13;
 const uint8_t VT_SET_SENT_DENSITY_KG_ENABLED = 14;
 const uint8_t VT_SET_SENT_TANKSIZE = 15;		// § 23 V6
-const uint8_t VT_SET_SENT_COUNT = 16;
+const uint8_t VT_SET_SENT_ALARM = 16;			// § 28 V1
+const uint8_t VT_SET_SENT_BAND = 17;
+const uint8_t VT_SET_SENT_BAND_SHOWN = 18;
+const uint8_t VT_SET_SENT_COUNT = 19;
 uint32_t VT_SentSet[VT_SET_SENT_COUNT];
 uint32_t VT_SentPid[VT_PID_FIELDS];
 uint32_t VT_SentPidTimedShown;
@@ -544,6 +567,11 @@ uint8_t VT_Selected = 0;				// selected product (row)
 uint32_t VT_MessageUntil = 0;			// message shown until (millis), 0 = none
 char VT_MessageText[VT_MESSAGE_LENGTH + 1] = "";
 uint32_t VT_SentMessageShown;			// the message bar shown / hidden
+uint32_t VT_SentAlarmShown;				// the red alarm bar over it (§ 28 V2)
+uint32_t VT_SentActualColour[VT_ROWS];	// run page actual: red in alarm (§ 28 V5)
+bool VT_SoundOn = false;				// § 28 V4: the alarm tone was started and not stopped
+uint32_t VT_SoundSentAt = 0;
+uint8_t VT_SoundCount = 0;				// unsilenced alarms when last sent: more = a new alarm, start it again
 int8_t VT_HeldDir = 0;					// + / - held: 1 / -1, 0 = none
 uint32_t VT_HeldSince = 0;
 uint32_t VT_HeldLastEvent = 0;			// last pressed / still-held event: a lost release times out
@@ -617,6 +645,7 @@ enum VT_Slot : uint8_t
 	VT_SLOT_SET_BASERATE_UNIT,
 	VT_SLOT_SET_METERCAL_UNIT,					// "/US Gal", "/ft3"
 	VT_SLOT_M_TITLE,
+	VT_SLOT_ALARM,				// § 28 V2: the alarm bar's text
 	VT_SLOT_Q_LINE1,
 	VT_SLOT_Q_LINE2,
 	// unit texts that follow the units (§ 26 V5)
@@ -993,7 +1022,7 @@ FLASHMEM void VT_BuildProductSettings()
 	w.OutputString(VT_ID_SET_BASERATE_UNIT, 120, 20, VT_ID_FONT_NORMAL, 10, "");
 
 	// § 23 V7: the More page, density and minimum (same objects as before), a line every 44 from y 56
-	VT_Child more[1 + 2 + 6 + 2];
+	VT_Child more[1 + 2 + 6 + 4 + 2];
 	n = 0;
 	more[n++] = { VT_ID_M_TITLE, 0, 8 };
 	more[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_DENSITY - 1), 5, 60 };
@@ -1004,10 +1033,15 @@ FLASHMEM void VT_BuildProductSettings()
 	more[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 142 - VT_FRAME };
 	more[n++] = { VT_ID_SET_MINMODE, 200, 142 };
 	more[n++] = { VT_ID_SET_MINVALUE_CONTAINER, 0, 186 - VT_FRAME };
+	// § 28 V1: rate alarm Off / On, its band hidden while Off (as the min value)
+	more[n++] = { VT_ID_SET_ALARM_LABEL, 5, 236 };
+	more[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 230 - VT_FRAME };
+	more[n++] = { VT_ID_SET_ALARM, 200, 230 };
+	more[n++] = { VT_ID_SET_BAND_CONTAINER, 0, 274 - VT_FRAME };
 	more[n++] = { VT_ID_SET_STATUS, 5, 410 };
 	more[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_MORE, VT_ID_SKM_MORE, more, n);
-	w.OutputString(VT_ID_M_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength + 13, "", VT_CENTRE_MIDDLE);	// "<name>: Density/Min" (30 characters fit)
+	w.OutputString(VT_ID_M_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength + 13, "", VT_CENTRE_MIDDLE);	// "<name>: More" (30 characters fit)
 	w.OutputString(VT_ID_SET_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
 	for (uint8_t k = 0; k < VT_SET_LINES; k++)
 	{
@@ -1073,6 +1107,23 @@ FLASHMEM void VT_BuildProductSettings()
 	w.InputNumber(VT_ID_SET_MINVALUE, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_MINVALUE_VAR, 0, 1000000UL, 0.1f, 1);	// 0 - 100,000 (TC_MaxMinValue)
 	w.NumberVariable(VT_ID_SET_MINVALUE_VAR);
 	w.OutputString(VT_ID_SET_MINVALUE_UNIT, 132, 20, VT_ID_FONT_NORMAL, 11, "");		// "Imp Gal/min" or km/h
+
+	// § 28 V1: rate alarm. "±" is 0xB1 in the VT's ISO 8859-1 font
+	w.OutputString(VT_ID_SET_ALARM_LABEL, 180, 20, VT_ID_FONT_NORMAL, 10, "Rate alarm");
+	w.OutputString(VT_ID_SET_BAND_LABEL, 180, 20, VT_ID_FONT_NORMAL, 6, "Band \xB1");
+	const char* AlarmItems[2] = { "Off", "On" };
+	w.InputList(VT_ID_SET_ALARM, 200, 28, VT_ID_SET_ALARM_VAR, VT_ID_SET_ALARM_ITEM_BASE, 2);
+	w.NumberVariable(VT_ID_SET_ALARM_VAR);
+	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_SET_ALARM_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(AlarmItems[i]), AlarmItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	const VT_Child band[] = {
+		{ VT_ID_SET_BAND_LABEL, 5, 6 + VT_FRAME },
+		{ VT_ID_FRAME_28, 200 - VT_FRAME, 0 },
+		{ VT_ID_SET_BAND, 200, VT_FRAME },
+		{ VT_ID_SET_BAND_UNIT, 320, 6 + VT_FRAME } };
+	w.Container(VT_ID_SET_BAND_CONTAINER, VT_MASK_SIZE, 28 + 2 * VT_FRAME, band, 4);
+	w.InputNumber(VT_ID_SET_BAND, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_BAND_VAR, 0, TC_MaxAlarmBand, 1.0f, 0);	// 0-60 %
+	w.NumberVariable(VT_ID_SET_BAND_VAR);
+	w.OutputString(VT_ID_SET_BAND_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
 	w.OutputString(VT_ID_SET_STATUS, 470, 16, VT_ID_FONT_SMALL, 40, "");
 
 	// PID fields (ISOBUS_TC.ino TC_PID_*): label, input in RC's 32502 units, unit
@@ -1252,9 +1303,16 @@ FLASHMEM void VT_BuildPool()
 	// the message bar (§ 21.15): a light orange box with a 1 px black frame, the text inside, at the bottom of every mask
 	w.FillAttributes(VT_ID_FILL_MESSAGE, VT_MESSAGE_FILL);
 	w.Rectangle(VT_ID_MESSAGE_RECT, VT_MASK_SIZE, VT_MESSAGE_BAR_HEIGHT, VT_ID_LINE_BLACK, VT_ID_FILL_MESSAGE);
-	const VT_Child bar[] = { { VT_ID_MESSAGE_RECT, 0, 0 }, { VT_ID_MESSAGE, 6, 7 } };
-	w.Container(VT_ID_MESSAGE_BAR, VT_MASK_SIZE, VT_MESSAGE_BAR_HEIGHT, bar, 2);
+	// § 28 V2: the rate alarm, a red button over the whole bar (last child: drawn on top), hidden until an alarm
+	const VT_Child bar[] = { { VT_ID_MESSAGE_RECT, 0, 0 }, { VT_ID_MESSAGE, 6, 7 }, { VT_ID_ALARM_C, 0, 0 } };
+	w.Container(VT_ID_MESSAGE_BAR, VT_MASK_SIZE, VT_MESSAGE_BAR_HEIGHT, bar, 3);
 	w.OutputString(VT_ID_MESSAGE, VT_MASK_SIZE - 12, 16, VT_ID_FONT_NORMAL, VT_MESSAGE_LENGTH, "");
+	w.FillAttributes(VT_ID_FILL_ALARM, VT_RED);
+	w.Rectangle(VT_ID_ALARM_RECT, VT_MASK_SIZE, VT_MESSAGE_BAR_HEIGHT, VT_ID_LINE_BLACK, VT_ID_FILL_ALARM);
+	const VT_Child alarm[] = { { VT_ID_ALARM_BUTTON, 0, 0 } };
+	w.Container(VT_ID_ALARM_C, VT_MASK_SIZE, VT_MESSAGE_BAR_HEIGHT, alarm, 1, true);
+	w.Button(VT_ID_ALARM_BUTTON, VT_MASK_SIZE, VT_MESSAGE_BAR_HEIGHT, VT_KEYCODE_ALARM, VT_ID_ALARM_TEXT, 6, 7, VT_ID_ALARM_RECT, VT_RED);
+	w.OutputString(VT_ID_ALARM_TEXT, VT_MASK_SIZE - 12, 16, VT_ID_FONT_BUTTON, VT_MESSAGE_LENGTH, "");	// white on red
 
 	// data mask children
 	const uint8_t MaskCount = 1 + 5 + VT_ROWS + VT_SECTIONS + 8;	// title, heads, rows, sections, speed / width line + message bar (number variables are not children)
@@ -1303,7 +1361,8 @@ FLASHMEM void VT_BuildPool()
 		w.OutputString(VT_RowID(r, VT_ROW_NAME), 110, 20, VT_ID_FONT_BUTTON, 9, name);
 		w.OutputNumber(VT_RowID(r, VT_ROW_TARGET), 80, 20, VT_ID_FONT_NORMAL, VT_RowID(r, VT_ROW_TARGET_VAR));
 		w.NumberVariable(VT_RowID(r, VT_ROW_TARGET_VAR));
-		w.OutputNumber(VT_RowID(r, VT_ROW_ACTUAL), 80, 20, VT_ID_FONT_NORMAL, VT_RowID(r, VT_ROW_ACTUAL_VAR));
+		w.FontAttributes(VT_RowID(r, VT_ROW_ACTUAL_FONT), VT_FONT_12X16);	// own font: red in alarm (§ 28 V5)
+		w.OutputNumber(VT_RowID(r, VT_ROW_ACTUAL), 80, 20, VT_RowID(r, VT_ROW_ACTUAL_FONT), VT_RowID(r, VT_ROW_ACTUAL_VAR));
 		w.NumberVariable(VT_RowID(r, VT_ROW_ACTUAL_VAR));
 		w.OutputString(VT_RowID(r, VT_ROW_UNIT), 94, 20, VT_ID_FONT_SMALL, 11, "");	// small, as its head: "Imp Gal/ac" fits before State
 		w.OutputString(VT_RowID(r, VT_ROW_STATE), 96, 20, VT_ID_FONT_NORMAL, 8, "");
@@ -1729,6 +1788,7 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_SET_TANKSIZE_UNIT, VT_ID_SET_TANKSIZE_UNIT, 8);
 	VT_SetSlot(VT_SLOT_SET_BASERATE_UNIT, VT_ID_SET_BASERATE_UNIT, 10);
 	VT_SetSlot(VT_SLOT_SET_METERCAL_UNIT, VT_ID_SET_METERCAL_UNIT, 8);
+	VT_SetSlot(VT_SLOT_ALARM, VT_ID_ALARM_TEXT, VT_MESSAGE_LENGTH);
 	VT_SetSlot(VT_SLOT_M_TITLE, VT_ID_M_TITLE, TC_NameLength + 13);
 	VT_Str[VT_SLOT_M_TITLE].Centred = true;
 	VT_SetSlot(VT_SLOT_Q_LINE1, VT_ID_Q_TITLE, 24);
@@ -1827,6 +1887,10 @@ void VT_ForgetSent()
 		VT_SentRowShown[r] = VT_UNSENT;
 	}
 	VT_SentMessageShown = VT_UNSENT;
+	VT_SentAlarmShown = VT_UNSENT;
+	for (uint8_t r = 0; r < VT_ROWS; r++) VT_SentActualColour[r] = VT_UNSENT;
+	VT_SoundOn = false;		// a new VT connection: the tone starts again if an alarm is up
+	VT_SoundCount = 0;
 	VT_SentPTarget = VT_UNSENT;
 	VT_SentPActual = VT_UNSENT;
 	VT_SentPOpRate = VT_UNSENT;
@@ -2280,6 +2344,7 @@ void VT_ScanRun(uint8_t& budget)
 			VT_RowValues(r, target, actual);
 			VT_SendNumber(VT_RowID(r, VT_ROW_TARGET_VAR), target, VT_SentTarget[r], budget);
 			VT_SendNumber(VT_RowID(r, VT_ROW_ACTUAL_VAR), actual, VT_SentActual[r], budget);
+			VT_SendFontColour(VT_RowID(r, VT_ROW_ACTUAL_FONT), TC_AlarmShown(r) ? VT_RED : VT_BLACK, VT_SentActualColour[r], budget);	// § 28 V5
 		}
 	}
 
@@ -2544,6 +2609,11 @@ void VT_ScanSettings(uint8_t& budget)
 	// by speed: km/h or mph (§ 26); fixed: per minute in the product's unit (stored metric, Units_Plan.md § 9)
 	float minValue = (TCset.MinMode[r] == TC_MIN_SPEED) ? VT_SpeedOut(TCset.MinValue[r]) : TCset.MinValue[r] / VT_QtyFactor(r);
 	if (minimum) VT_SendNumber(VT_ID_SET_MINVALUE_VAR, VT_Tenths(minValue), VT_SentSet[VT_SET_SENT_MINVALUE], budget);
+	// § 28 V1: rate alarm, its band only while on
+	bool alarm = (TCset.AlarmOn[r] == 1);
+	VT_SendNumber(VT_ID_SET_ALARM_VAR, alarm ? 1 : 0, VT_SentSet[VT_SET_SENT_ALARM], budget);
+	VT_SendShown(VT_ID_SET_BAND_CONTAINER, alarm, VT_SentSet[VT_SET_SENT_BAND_SHOWN], budget);
+	if (alarm) VT_SendNumber(VT_ID_SET_BAND_VAR, TCset.AlarmBand[r], VT_SentSet[VT_SET_SENT_BAND], budget);
 }
 
 // the selected product's PID fields: First - Last (the PID page or the advanced page)
@@ -2552,6 +2622,30 @@ void VT_ScanPid(uint8_t first, uint8_t last, uint8_t& budget)
 	uint8_t r = VT_Selected;
 	if (first == 0) VT_SendShown(VT_ID_PID_TIMED_CONTAINER, Sensor[r].ControlType == TimedCombo_ct, VT_SentPidTimedShown, budget);
 	for (uint8_t f = first; f <= last; f++) VT_SendNumber(VT_ID_PID_VAR_BASE + f, TC_PidGet(r, f), VT_SentPid[f], budget);
+}
+
+// § 28 V4, RC's pattern (clsAlarm.UpdateSound: its buzzer loops until silenced or cleared): Control Audio Signal,
+// 255 activations of 300 ms on / 200 ms off at 3000 Hz (a single-tone terminal ignores the frequency), sent again
+// every 60 s so it never runs out, and at once for a new alarm; stopped (0 activations) once no unsilenced alarm is
+// left. A terminal without audio ignores it.
+void VT_UpdateAlarmSound(uint8_t AlarmCount)
+{
+	if (AlarmCount > 0)
+	{
+		if (!VT_SoundOn || AlarmCount > VT_SoundCount || millis() - VT_SoundSentAt >= VT_ALARM_SOUND_REPEAT_MS)
+		{
+			if (ISOBUSvt->send_control_audio_signal(255, 3000, 300, 200))
+			{
+				VT_SoundOn = true;
+				VT_SoundSentAt = millis();
+			}
+		}
+	}
+	else if (VT_SoundOn)
+	{
+		if (ISOBUSvt->send_control_audio_signal(0, 0, 0, 0)) VT_SoundOn = false;
+	}
+	VT_SoundCount = AlarmCount;
 }
 
 // strings of every page (sent only when they change); numbers only for the page shown (budget)
@@ -2621,8 +2715,28 @@ void VT_Scan()
 	const VT_StringSlot& bar = VT_Str[VT_SLOT_MESSAGE];
 	bool textThere = bar.SentValid && (strcmp(bar.Want, bar.Sent) == 0);
 	bool barShown = (VT_SentMessageShown == 1);
-	uint8_t barBudget = 1;		// its own: the pages' number budget is spent below
-	VT_SendShown(VT_ID_MESSAGE_BAR, barWanted && (textThere || barShown), VT_SentMessageShown, barBudget);
+	// § 28 V3: a rate alarm is top priority: the red button over the bar, "Rate low: <name>" (+N more), kept while
+	// silenced (as RC's alarm button: silencing stops only the sound). The bar's own text below goes on as before
+	// and shows again once every alarm has cleared.
+	uint8_t alarmCount = TC_AlarmCount(true);
+	if (alarmCount > 0)
+	{
+		uint8_t a = TC_AlarmFirst();
+		char name[TC_NameLength + 12];
+		VT_NameText(a, name, sizeof(name));
+		char alarmText[VT_MESSAGE_LENGTH + 1];
+		const char* kind = (TC_AlarmKind[a] == TC_ALARM_HIGH) ? "Rate high" : "Rate low";
+		if (alarmCount > 1) snprintf(alarmText, sizeof(alarmText), "%s: %s +%u more", kind, name, alarmCount - 1);
+		else snprintf(alarmText, sizeof(alarmText), "%s: %s", kind, name);
+		VT_Want(VT_SLOT_ALARM, alarmText);
+	}
+	const VT_StringSlot& alarmSlot = VT_Str[VT_SLOT_ALARM];
+	bool alarmTextThere = alarmSlot.SentValid && (strcmp(alarmSlot.Want, alarmSlot.Sent) == 0);
+	bool alarmShown = (alarmCount > 0) && (alarmTextThere || VT_SentAlarmShown == 1);
+	uint8_t barBudget = 2;		// its own: the pages' number budget is spent below
+	VT_SendShown(VT_ID_ALARM_C, alarmShown, VT_SentAlarmShown, barBudget);
+	VT_SendShown(VT_ID_MESSAGE_BAR, (barWanted && (textThere || barShown)) || alarmShown, VT_SentMessageShown, barBudget);
+	VT_UpdateAlarmSound(TC_AlarmCount(false));	// unsilenced only
 	for (uint8_t i = 0; i < VT_ProductCount(); i++)
 	{
 		VT_Want(VT_SLOT_UNIT_BASE + i, VT_UnitText(i));
@@ -2685,7 +2799,7 @@ void VT_Scan()
 	}
 	snprintf(calUnit, sizeof(calUnit), "/%s", meterUnit);
 	VT_Want(VT_SLOT_SET_METERCAL_UNIT, calUnit);
-	snprintf(tankTitle, sizeof(tankTitle), "%s: Density/Min", text);
+	snprintf(tankTitle, sizeof(tankTitle), "%s: More", text);	// § 28 Q4
 	VT_Want(VT_SLOT_M_TITLE, tankTitle);
 	snprintf(tankTitle, sizeof(tankTitle), "for %s?", text);
 	VT_Want(VT_SLOT_Q_LINE2, tankTitle);
@@ -3053,6 +3167,11 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	using Code = isobus::VirtualTerminalClient::KeyActivationCode;
 	if (event.objectID == VT_ID_P_PLUS) VT_PlusMinus(1, event.keyEvent);
 	else if (event.objectID == VT_ID_P_MINUS) VT_PlusMinus(-1, event.keyEvent);
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_ALARM_BUTTON)
+	{
+		TC_SilenceAlarms();			// § 28 Q6: every product now in alarm, until back in band
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_P_TANK_BTN)
 	{
 		TC_ToggleTankShow();		// § 23 V9: tank left <-> applied, all products (RC)
@@ -3191,6 +3310,8 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 	else if (id == VT_ID_SET_DENSITYON || id == VT_ID_SET_DENSITYON_VAR) error = TC_SetDensityOn(r, value != 0);
 	else if (id == VT_ID_SET_DENSITY || id == VT_ID_SET_DENSITY_KGM3 || id == VT_ID_SET_DENSITY_VAR) error = TC_SetDensity(r, value * 0.001f / VT_DensityFactor(r));	// shown (kg/m3 = thousandths of kg/L) -> kg per litre
 	else if (id == VT_ID_SET_MINMODE || id == VT_ID_SET_MINMODE_VAR) TC_SetMinMode(r, static_cast<uint8_t>(value));
+	else if (id == VT_ID_SET_ALARM || id == VT_ID_SET_ALARM_VAR) TC_SetAlarm(r, value != 0);	// § 28 V1
+	else if (id == VT_ID_SET_BAND || id == VT_ID_SET_BAND_VAR) error = TC_SetAlarmBand(r, value);
 	else if (id == VT_ID_SET_MINVALUE || id == VT_ID_SET_MINVALUE_VAR)
 	{
 		float minValue = value * 0.1f;
