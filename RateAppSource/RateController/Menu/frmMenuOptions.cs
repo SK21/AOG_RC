@@ -484,8 +484,9 @@ namespace RateController.Menu
         private void tabControl1_SelectedIndexChanged(object sender, EventArgs e)
         {
             // refreshed on every visit: the hotspot may have been started since the page opened
-            tmrPhone.Enabled = (tabControl1.SelectedTab == tabPage2);
-            if (tabControl1.SelectedTab == tabPage2)
+            bool Phone = (tabControl1.SelectedTab == tabPage2) && !Props.IsobusMode;
+            tmrPhone.Enabled = Phone;
+            if (Phone)
             {
                 ShowPhone();
                 cLastHotspotState = "";     // firewall checked again on each visit
@@ -671,7 +672,12 @@ namespace RateController.Menu
             ckMetric.Checked = Props.UseMetric;
             ckMetric.Enabled = !Props.IsobusMode;      // ISOBUS mode: follows the VT's units (clsIsobusProducts.FollowUnits)
             ckCompact.Checked = Props.CompactDisplay;
+            ckCompact.Enabled = !Props.IsobusMode;     // frmIsobusMain has no compact view; the value is kept for RC boards mode
             ckIsobusMode.Checked = Props.IsobusMode;
+
+            // ISOBUS mode: speed is AOG's (Props.RealSpeed_KMH); no phone pages (no switch box, calibration on the VT)
+            tabPage1.Enabled = !Props.IsobusMode;
+            tabPage2.Enabled = !Props.IsobusMode;
 
             SetBoxes();
 

@@ -218,7 +218,9 @@ namespace RateController.Classes
                 }
 
                 WebServer = new clsWebServer();
-                WebServer.Start(Props.WebServerPort);   // phone remote switches, failure is logged only
+                // phone remote switches, failure is logged only. Not in ISOBUS mode: no switch box there and calibration
+                // is on the VT. The object stays for the tablet hotspot (a mode change restarts the app).
+                if (!Props.IsobusMode) WebServer.Start(Props.WebServerPort);
                 if (Props.TabletHotspot)
                 {
                     WebServer.HotspotAsync("start", null);     // Windows doesn't keep it across a reboot, watchdog keeps it on

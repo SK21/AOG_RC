@@ -451,7 +451,10 @@ namespace RateController.Classes
             get
             {
                 double Result = 0;
-                switch (cSpeedMode)
+                // ISOBUS mode: the board takes its speed from the TC (AOG 242 → DDI 397), so RC uses AOG's too.
+                // The stored SpeedMode is kept for RC boards mode.
+                SpeedType Mode = IsobusMode ? SpeedType.GPS : cSpeedMode;
+                switch (Mode)
                 {
                     case SpeedType.Wheel:
                         if (UseMetric)
