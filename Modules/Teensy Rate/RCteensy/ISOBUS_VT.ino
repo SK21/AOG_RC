@@ -384,6 +384,15 @@ const uint16_t VT_ID_SET_BAND_CONTAINER = 3494;	// hidden with the alarm off
 const uint16_t VT_ID_SET_BAND = 3495;			// input number, whole %, 0-60
 const uint16_t VT_ID_SET_BAND_VAR = 3496;
 const uint16_t VT_ID_SET_BAND_UNIT = 3497;		// "%"
+// More page product enable and note tone (Rx_HandBack_vs_OffMap_Design.md § 7.3 / 7.4), in the old quantity items' 3460-3467
+const uint16_t VT_ID_SET_ENABLED_LABEL = 3460;	// "Product"
+const uint16_t VT_ID_SET_ENABLED = 3461;		// input list Disabled / Enabled
+const uint16_t VT_ID_SET_ENABLED_VAR = 3462;
+const uint16_t VT_ID_SET_ENABLED_ITEM_BASE = 3463;	// 3463-3464
+const uint16_t VT_ID_SET_TONE_LABEL = 3465;		// "Message beep" (all products)
+const uint16_t VT_ID_SET_TONE = 3466;			// input list Off / On
+const uint16_t VT_ID_SET_TONE_VAR = 3467;
+const uint16_t VT_ID_SET_TONE_ITEM_BASE = 3472;	// 3472-3473
 const uint8_t VT_TYPE_ITEMS = 5;				// RC's control types without Fan (§ 21.14)
 const uint16_t VT_ID_SET_NAME = 3420;			// input string
 const uint16_t VT_ID_SET_TYPE = 3421;			// input lists and their variables
@@ -549,7 +558,9 @@ const uint8_t VT_SET_SENT_TANKSIZE = 15;		// § 23 V6
 const uint8_t VT_SET_SENT_ALARM = 16;			// § 28 V1
 const uint8_t VT_SET_SENT_BAND = 17;
 const uint8_t VT_SET_SENT_BAND_SHOWN = 18;
-const uint8_t VT_SET_SENT_COUNT = 19;
+const uint8_t VT_SET_SENT_ENABLED = 19;			// § 7.3
+const uint8_t VT_SET_SENT_TONE = 20;			// § 7.4
+const uint8_t VT_SET_SENT_COUNT = 21;
 uint32_t VT_SentSet[VT_SET_SENT_COUNT];
 uint32_t VT_SentPid[VT_PID_FIELDS];
 uint32_t VT_SentPidTimedShown;
@@ -994,28 +1005,32 @@ FLASHMEM void VT_BuildProductSettings()
 	// min value in containers (label + input + unit) hidden when they don't apply
 	const char* SetLabel[VT_SET_LINES] = { "Name", "Type", "Quantity", "Meter cal", "Density", "Density value", "Minimum", "Min value",
 		"Base rate", "Tank size" };
-	// § 23 V6: Name, Type, Quantity, Meter cal, Base rate, Tank size; density and minimum on the More page (V7)
-	VT_Child set[1 + 6 + 16 + 2];
+	// § 23 V6: Product (enabled, first: Rx_HandBack_vs_OffMap_Design.md § 7.3, user 2026-12-04), Name, Type, Quantity,
+	// Meter cal, Base rate, Tank size; density and minimum on the More page (V7)
+	VT_Child set[1 + 7 + 18 + 2];
 	n = 0;
 	set[n++] = { VT_ID_SET_TITLE, 0, 8 };
+	set[n++] = { VT_ID_SET_ENABLED_LABEL, 5, 60 };
 	const uint8_t SetLines[6] = { 0, 1, 2, 3, VT_SET_LINE_BASERATE, VT_SET_LINE_TANKSIZE };
-	for (uint8_t i = 0; i < 6; i++) set[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + SetLines[i]), 5, static_cast<int16_t>(60 + 44 * i) };
+	for (uint8_t i = 0; i < 6; i++) set[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + SetLines[i]), 5, static_cast<int16_t>(104 + 44 * i) };
 	// each input after its frame (drawn first), 2 px up and left (§ 21.12)
-	set[n++] = { VT_ID_FRAME_NAME, 200 - VT_FRAME, 54 - VT_FRAME };
-	set[n++] = { VT_ID_SET_NAME, 200, 54 };
-	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 98 - VT_FRAME };
-	set[n++] = { VT_ID_SET_TYPE, 200, 98 };
+	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 54 - VT_FRAME };
+	set[n++] = { VT_ID_SET_ENABLED, 200, 54 };
+	set[n++] = { VT_ID_FRAME_NAME, 200 - VT_FRAME, 98 - VT_FRAME };
+	set[n++] = { VT_ID_SET_NAME, 200, 98 };
 	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 142 - VT_FRAME };
-	set[n++] = { VT_ID_SET_QTY, 200, 142 };
-	set[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 186 - VT_FRAME };	// meter cal under the quantity (§ 21.14)
-	set[n++] = { VT_ID_SET_METERCAL, 200, 186 };
-	set[n++] = { VT_ID_SET_METERCAL_UNIT, 320, 192 };
-	set[n++] = { VT_ID_FRAME_24, 200 - VT_FRAME, 232 - VT_FRAME };	// base rate: the product page's old input (same variable)
-	set[n++] = { VT_ID_P_OPRATE, 200, 232 };
-	set[n++] = { VT_ID_SET_BASERATE_UNIT, 320, 236 };
-	set[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 274 - VT_FRAME };
-	set[n++] = { VT_ID_SET_TANKSIZE, 200, 274 };
-	set[n++] = { VT_ID_SET_TANKSIZE_UNIT, 320, 280 };
+	set[n++] = { VT_ID_SET_TYPE, 200, 142 };
+	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 186 - VT_FRAME };
+	set[n++] = { VT_ID_SET_QTY, 200, 186 };
+	set[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 230 - VT_FRAME };	// meter cal under the quantity (§ 21.14)
+	set[n++] = { VT_ID_SET_METERCAL, 200, 230 };
+	set[n++] = { VT_ID_SET_METERCAL_UNIT, 320, 236 };
+	set[n++] = { VT_ID_FRAME_24, 200 - VT_FRAME, 276 - VT_FRAME };	// base rate: the product page's old input (same variable)
+	set[n++] = { VT_ID_P_OPRATE, 200, 276 };
+	set[n++] = { VT_ID_SET_BASERATE_UNIT, 320, 280 };
+	set[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 318 - VT_FRAME };
+	set[n++] = { VT_ID_SET_TANKSIZE, 200, 318 };
+	set[n++] = { VT_ID_SET_TANKSIZE_UNIT, 320, 324 };
 	set[n++] = { VT_ID_SET_STATUS, 5, 410 };
 	set[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PSET, VT_ID_SKM_PSET, set, n);
@@ -1024,8 +1039,9 @@ FLASHMEM void VT_BuildProductSettings()
 	w.OutputString(VT_ID_SET_TANKSIZE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
 	w.OutputString(VT_ID_SET_BASERATE_UNIT, 120, 20, VT_ID_FONT_NORMAL, 10, "");
 
-	// § 23 V7: the More page, density and minimum (same objects as before), a line every 44 from y 56
-	VT_Child more[1 + 2 + 6 + 4 + 2];
+	// § 23 V7: the More page, density and minimum (same objects as before), a line every 44 from y 54, then the rate
+	// alarm and the message beep (Rx_HandBack_vs_OffMap_Design.md § 7.4, all products)
+	VT_Child more[1 + 2 + 6 + 4 + 3 + 2];
 	n = 0;
 	more[n++] = { VT_ID_M_TITLE, 0, 8 };
 	more[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_DENSITY - 1), 5, 60 };
@@ -1041,6 +1057,9 @@ FLASHMEM void VT_BuildProductSettings()
 	more[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 230 - VT_FRAME };
 	more[n++] = { VT_ID_SET_ALARM, 200, 230 };
 	more[n++] = { VT_ID_SET_BAND_CONTAINER, 0, 274 - VT_FRAME };
+	more[n++] = { VT_ID_SET_TONE_LABEL, 5, 324 };
+	more[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 318 - VT_FRAME };
+	more[n++] = { VT_ID_SET_TONE, 200, 318 };
 	more[n++] = { VT_ID_SET_STATUS, 5, 410 };
 	more[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_MORE, VT_ID_SKM_MORE, more, n);
@@ -1127,6 +1146,17 @@ FLASHMEM void VT_BuildProductSettings()
 	w.InputNumber(VT_ID_SET_BAND, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_BAND_VAR, 0, TC_MaxAlarmBand, 1.0f, 0);	// 0-60 %
 	w.NumberVariable(VT_ID_SET_BAND_VAR);
 	w.OutputString(VT_ID_SET_BAND_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
+	// § 7.3 / 7.4: product enable, note sound
+	w.OutputString(VT_ID_SET_ENABLED_LABEL, 180, 20, VT_ID_FONT_NORMAL, 7, "Product");
+	const char* EnabledItems[2] = { "Disabled", "Enabled" };
+	w.InputList(VT_ID_SET_ENABLED, 200, 28, VT_ID_SET_ENABLED_VAR, VT_ID_SET_ENABLED_ITEM_BASE, 2);
+	w.NumberVariable(VT_ID_SET_ENABLED_VAR);
+	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_SET_ENABLED_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(EnabledItems[i]), EnabledItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	w.OutputString(VT_ID_SET_TONE_LABEL, 180, 20, VT_ID_FONT_NORMAL, 12, "Message beep");
+	const char* ToneItems[2] = { "Off", "On" };
+	w.InputList(VT_ID_SET_TONE, 200, 28, VT_ID_SET_TONE_VAR, VT_ID_SET_TONE_ITEM_BASE, 2);
+	w.NumberVariable(VT_ID_SET_TONE_VAR);
+	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_SET_TONE_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(ToneItems[i]), ToneItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
 	w.OutputString(VT_ID_SET_STATUS, 470, 16, VT_ID_FONT_SMALL, 40, "");
 
 	// PID fields (ISOBUS_TC.ino TC_PID_*): label, input in RC's 32502 units, unit
@@ -2150,7 +2180,8 @@ const char* VT_UnitText(uint8_t r)
 const char* VT_StateText(uint8_t r)
 {
 	const char* Result = "Off";
-	if (!SensorConnected[r]) Result = "No comm";
+	if (r < TCmaxRates && !TC_ProductOn(r)) Result = "Disabled";	// first: the operator's choice explains the rest (§ 7.3)
+	else if (!SensorConnected[r]) Result = "No comm";
 	else if (TC_DrivesProducts() && r < TCmaxRates && !VT_HasUnits(r)) Result = "No units";
 	else if (Applying[r]) Result = "Applying";
 	return Result;
@@ -2249,26 +2280,30 @@ const char* VT_PerAreaUnit(uint8_t r)
 }
 
 // a product's Rx: 0 off, 1 on with the map rate, 2 on without one (no job / no map: base rate, RC's red),
-// 3 on but the TC handed the rate back (158 = 0: RC off the map or VR off there; base rate, normal, option A 2026-12-01)
+// 3 on but the TC handed the rate back (158 = 0: Rx off at the rate source; base rate, green: normal under ISO, a short
+// note when it happens, Rx_HandBack_vs_OffMap_Design.md § 7.4), 4 on with the TC's setpoint labelled default
+// (287 = 2: RC off the map; our live default rate, green)
 const uint8_t VT_RX_OFF = 0;
 const uint8_t VT_RX_MAP = 1;
 const uint8_t VT_RX_NO_MAP = 2;
 const uint8_t VT_RX_HANDBACK = 3;
+const uint8_t VT_RX_DEFAULT = 4;
 uint8_t VT_RxState(uint8_t r)
 {
 	uint8_t Result = VT_RX_NO_MAP;
-	if (TC_InCommand && TC_Rx[r] == 1) Result = VT_RX_MAP;
+	if (TC_InCommand && TC_Rx[r] == 1) Result = (TC_RxSource[r] == TC_RX_SOURCE_DEFAULT) ? VT_RX_DEFAULT : VT_RX_MAP;
 	else if (TCset.VrOff[r]) Result = VT_RX_OFF;
 	else if (TC_InCommand && TC_RxHandBack[r]) Result = VT_RX_HANDBACK;
 	return Result;
 }
 
-// Rx on here, the TC in command, but its rate not applied (red Rx key): the TC doesn't supply a rate (VR off at the
-// rate source, or a TC without rates). The bar says so (user 2026-12-01).
+// Rx on here, the TC in command, but its rate not applied (red Rx key): the TC doesn't supply a rate (a TC without
+// rates). The bar says so (user 2026-12-01).
 bool VT_NoTcRate(uint8_t r)
 {
-	return TC_InCommand && VT_RxState(r) == VT_RX_NO_MAP;
+	return TC_InCommand && TC_ProductOn(r) && VT_RxState(r) == VT_RX_NO_MAP;	// not for a disabled product (§ 7.3)
 }
+
 
 // a state key's background colour (Change Background Colour, ISO 11783-6) and its label's colour (its own font,
 // § 21.18 C2): black on green / yellow, white on teal / red. Each sent when it changes.
@@ -2293,15 +2328,18 @@ void VT_ScanKeys(uint8_t& budget)
 	uint8_t rxAll = VT_TEAL;
 #if TC_RX_DDIS
 	uint8_t on = 0;
+	uint8_t enabled = 0;
 	bool noMap = false;
 	for (uint8_t i = 0; i < VT_ProductCount(); i++)
 	{
+		if (!TC_ProductOn(i)) continue;		// a disabled product isn't in the all-products key (§ 7.3)
+		enabled++;
 		uint8_t rx = VT_RxState(i);
-		if (rx == VT_RX_MAP || rx == VT_RX_HANDBACK) on++;	// the key shows the switch: a hand-back is on (user 2026-12-03)
-		if (rx == VT_RX_NO_MAP) noMap = true;
+		if (rx == VT_RX_MAP || rx == VT_RX_DEFAULT || rx == VT_RX_HANDBACK) on++;	// a hand-back is on (normal, § 7.4)
+		if (rx == VT_RX_NO_MAP) noMap = true;	// red if any product's Rx is red
 	}
 	if (noMap) rxAll = VT_RED;
-	else if (on > 0) rxAll = (on == VT_ProductCount()) ? VT_GREEN : VT_YELLOW;
+	else if (on > 0) rxAll = (on == enabled) ? VT_GREEN : VT_YELLOW;
 #endif
 	VT_SendKeyColour(VT_KEY_RX_ALL, rxAll, budget);
 
@@ -2314,8 +2352,10 @@ void VT_ScanKeys(uint8_t& budget)
 	uint8_t rx = VT_TEAL;
 #if TC_RX_DDIS
 	uint8_t state = VT_RxState(r);
-	// green while Rx is on (map rate or handed back: the bar says which), teal off, red a fault (user 2026-12-03)
-	rx = (state == VT_RX_MAP || state == VT_RX_HANDBACK) ? VT_GREEN : ((state == VT_RX_NO_MAP) ? VT_RED : VT_TEAL);
+	// green while Rx is on (map rate, the default rate off the map, or handed back: normal under ISO, § 7.4), teal off or
+	// the product disabled (§ 7.3), red without a TC rate
+	rx = (state == VT_RX_MAP || state == VT_RX_DEFAULT || state == VT_RX_HANDBACK) ? VT_GREEN : ((state == VT_RX_NO_MAP) ? VT_RED : VT_TEAL);
+	if (!TC_ProductOn(r)) rx = VT_TEAL;
 #endif
 	VT_SendKeyColour(VT_KEY_RX, rx, budget);
 	VT_SendKeyColour(VT_KEY_AUTO, AutoOn[r] ? VT_GREEN : VT_TEAL, budget);
@@ -2450,8 +2490,11 @@ void VT_ScanSections(uint8_t& budget)
 // § 23 V4: the selected product's status for the message bar (the old State and Rx lines)
 void VT_StatusText(uint8_t r, char* out, size_t size)
 {
-	if (!SensorConnected[r]) snprintf(out, size, "No comm");
+	if (r < TCmaxRates && !TC_ProductOn(r)) snprintf(out, size, "Off: disabled");	// § 7.3, first (as the run page row)
+	else if (!SensorConnected[r]) snprintf(out, size, "No comm");
 	else if (TC_DrivesProducts() && r < TCmaxRates && !VT_HasUnits(r)) snprintf(out, size, "No units");
+	// a TC rate of 0 (e.g. a module at a 0% share): the target is 0, so it isn't applying, but say why (Q4, user 2026-12-04)
+	else if (MasterOn && AutoOn[r] && (VT_RxState(r) == VT_RX_MAP || VT_RxState(r) == VT_RX_DEFAULT) && TC_EffectiveRate(r) <= 0.0f) snprintf(out, size, "Applying: TC rate 0");
 	else if (!Applying[r]) snprintf(out, size, MasterOn ? "Off" : "Off: master off");
 	else
 	{
@@ -2459,6 +2502,7 @@ void VT_StatusText(uint8_t r, char* out, size_t size)
 		const char* source = "base rate, no map";
 		if (TC_MinActive(r)) source = "minimum rate";	// the floor sets the target (user 2026-11-29)
 		else if (rx == VT_RX_MAP) source = "map rate";
+		else if (rx == VT_RX_DEFAULT) source = "default rate";	// 287 = 2: the TC's setpoint is our default (§ 7.3)
 		else if (rx == VT_RX_OFF || rx == VT_RX_HANDBACK) source = "base rate";
 		else if (!TC_InCommand) source = "base rate, no job";
 		else source = "base rate, no Rx rate";
@@ -2617,6 +2661,8 @@ void VT_ScanSettings(uint8_t& budget)
 	VT_SendNumber(VT_ID_SET_ALARM_VAR, alarm ? 1 : 0, VT_SentSet[VT_SET_SENT_ALARM], budget);
 	VT_SendShown(VT_ID_SET_BAND_CONTAINER, alarm, VT_SentSet[VT_SET_SENT_BAND_SHOWN], budget);
 	if (alarm) VT_SendNumber(VT_ID_SET_BAND_VAR, TCset.AlarmBand[r], VT_SentSet[VT_SET_SENT_BAND], budget);
+	VT_SendNumber(VT_ID_SET_ENABLED_VAR, TC_ProductOn(r) ? 1 : 0, VT_SentSet[VT_SET_SENT_ENABLED], budget);	// § 7.3
+	VT_SendNumber(VT_ID_SET_TONE_VAR, TCset.NoteTone, VT_SentSet[VT_SET_SENT_TONE], budget);				// § 7.4
 }
 
 // the selected product's PID fields: First - Last (the PID page or the advanced page)
@@ -2649,6 +2695,77 @@ void VT_UpdateAlarmSound(uint8_t AlarmCount)
 		if (ISOBUSvt->send_control_audio_signal(0, 0, 0, 0)) VT_SoundOn = false;
 	}
 	VT_SoundCount = AlarmCount;
+}
+
+// ---- short notes (Rx_HandBack_vs_OffMap_Design.md § 7.4) ----
+// A message on the bar for 5 s, every page, then gone (alarms show over it); one short tone with it if the More page's
+// Message beep is on (one setting for all products) and no alarm sound is playing.
+const uint32_t VT_NOTE_MS = 5000;
+const uint32_t VT_RATE0_AFTER_MS = 2000;	// target 0 this long in a row before the note (zone edges, look-ahead)
+uint8_t VT_NotePrevRx[TCmaxRates];			// VT_RxState at the last scan (0 = off at boot)
+uint32_t VT_Rate0Since[TCmaxRates];			// 0 = not applying at 0
+bool VT_Rate0Noted[TCmaxRates];				// noted; again only after its rate was above 0 or master off / on
+
+void VT_Note(const char* text)
+{
+	VT_Message(text);
+	VT_MessageUntil = millis() + VT_NOTE_MS;
+	if (VT_MessageUntil == 0) VT_MessageUntil = 1;
+	if (TCset.NoteTone == 1 && !VT_SoundOn) ISOBUSvt->send_control_audio_signal(1, 3000, 200, 0);
+}
+
+// adds ", name" (or "name" first) to a note's list of products
+void VT_NoteAdd(char* list, size_t size, uint8_t r)
+{
+	char name[TC_NameLength + 12];
+	VT_NameText(r, name, sizeof(name));
+	size_t used = strlen(list);
+	if (used < size) snprintf(list + used, size - used, "%s%s", (used > 0) ? ", " : "", name);
+}
+
+// every scan: a TC hand-back while Rx is on here, and a product applying at a rate of 0
+void VT_UpdateNotes()
+{
+	char handBack[VT_MESSAGE_LENGTH + 1] = "";
+	char tcZero[VT_MESSAGE_LENGTH + 1] = "";
+	char baseZero[VT_MESSAGE_LENGTH + 1] = "";
+	for (uint8_t i = 0; i < VT_ProductCount() && i < TCmaxRates; i++)
+	{
+		uint8_t rx = VT_RxState(i);
+		bool on = TC_ProductOn(i);
+		// the TC's 158 went 1 -> 0 while Rx is on here (§ 7.8: not the board's own refusal, which the operator chose)
+		if (on && rx == VT_RX_HANDBACK && (VT_NotePrevRx[i] == VT_RX_MAP || VT_NotePrevRx[i] == VT_RX_DEFAULT)) VT_NoteAdd(handBack, sizeof(handBack), i);
+		VT_NotePrevRx[i] = rx;
+
+		// rate 0 (the rate the board runs, TC_EffectiveRate), applying in auto: on a drop and at the start of applying,
+		// once until its rate is above 0 again or master goes off
+		float rate = TC_EffectiveRate(i);
+		if (!MasterOn || rate > 0.0f) VT_Rate0Noted[i] = false;
+		bool applying = MasterOn && (RelayLo || RelayHi) && AutoOn[i] && on && SensorConnected[i] && TC_DrivesProducts()
+			&& VT_HasUnits(i) && !TC_CalActive && Sensor[i].ControlType != Fan_ct;
+		if (applying && rate <= 0.0f)
+		{
+			if (VT_Rate0Since[i] == 0) VT_Rate0Since[i] = millis() | 1;
+			else if (!VT_Rate0Noted[i] && static_cast<int32_t>(millis() - VT_Rate0Since[i]) >= static_cast<int32_t>(VT_RATE0_AFTER_MS))
+			{
+				VT_Rate0Noted[i] = true;
+				bool tcRate = (rx == VT_RX_MAP || rx == VT_RX_DEFAULT);	// the TC's setpoint, else the VT base rate
+				if (tcRate) VT_NoteAdd(tcZero, sizeof(tcZero), i);
+				else VT_NoteAdd(baseZero, sizeof(baseZero), i);
+			}
+		}
+		else
+		{
+			VT_Rate0Since[i] = 0;
+		}
+	}
+
+	char text[VT_MESSAGE_LENGTH + 1] = "";
+	size_t used = 0;
+	if (handBack[0] != 0) used += snprintf(text + used, sizeof(text) - used, "Rx off at rate source: %s", handBack);
+	if (tcZero[0] != 0 && used < sizeof(text)) used += snprintf(text + used, sizeof(text) - used, "%sTC rate 0: %s", (used > 0) ? "; " : "", tcZero);
+	if (baseZero[0] != 0 && used < sizeof(text)) snprintf(text + used, sizeof(text) - used, "%sBase rate 0: %s", (used > 0) ? "; " : "", baseZero);
+	if (text[0] != 0) VT_Note(text);
 }
 
 // strings of every page (sent only when they change); numbers only for the page shown (budget)
@@ -2694,6 +2811,7 @@ void VT_Scan()
 	else if (noRateSince == 0) noRateSince = millis() | 1;
 	// signed: a start set to millis() | 1 can be 1 ms ahead, which unsigned reads as ~49 days (flashed the line)
 	bool noRate = (noRateSince != 0) && static_cast<int32_t>(millis() - noRateSince) >= static_cast<int32_t>(VT_NO_TC_RATE_AFTER_MS);
+	VT_UpdateNotes();	// Rx_HandBack_vs_OffMap_Design.md § 7.4: short notes (a message, shown first below)
 	// § 23 V4: on the product page the bar shows the product's status when nothing else is up
 	bool status = (VT_ActiveMask == VT_ID_MASK_PRODUCT);
 	if (VT_MessageUntil != 0) VT_Want(VT_SLOT_MESSAGE, VT_MessageText);
@@ -3334,6 +3452,8 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 	else if (id == VT_ID_SET_MINMODE || id == VT_ID_SET_MINMODE_VAR) TC_SetMinMode(r, static_cast<uint8_t>(value));
 	else if (id == VT_ID_SET_ALARM || id == VT_ID_SET_ALARM_VAR) TC_SetAlarm(r, value != 0);	// § 28 V1
 	else if (id == VT_ID_SET_BAND || id == VT_ID_SET_BAND_VAR) error = TC_SetAlarmBand(r, value);
+	else if (id == VT_ID_SET_ENABLED || id == VT_ID_SET_ENABLED_VAR) TC_SetProductOn(r, value != 0);	// § 7.3
+	else if (id == VT_ID_SET_TONE || id == VT_ID_SET_TONE_VAR) TC_SetNoteTone(value != 0);				// § 7.4
 	else if (id == VT_ID_SET_MINVALUE || id == VT_ID_SET_MINVALUE_VAR)
 	{
 		float minValue = value * 0.1f;

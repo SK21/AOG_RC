@@ -78,7 +78,8 @@ const uint16_t TC_DDI_TOTAL_AREA = 116;				// Total Area, m2
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
 const int TCsettingsAddr = 1024;		// after the sensors (253 + 6 x 124 = 997); nothing after it
-const uint16_t TCsettingsID = 0x544E;	// change when TCsettings changes shape (0x5444: one rate; 0x5445: no meter cal;
+const uint16_t TCsettingsID = 0x544F;	// change when TCsettings changes shape (0x544E: no product enable / note tone,
+										// loaded, those fields as defaults); (0x5444: one rate; 0x5445: no meter cal;
 										// 0x5446: no control type; 0x5447: 2 bins, no operator rate / VR / mode;
 										// 0x5448: with the control mode byte, removed in § 18; 0x5449: no calibration;
 										// 0x544A: no name / units / density / minimum, § 21; 0x544B: meter unit + rate type,
@@ -86,6 +87,7 @@ const uint16_t TCsettingsID = 0x544E;	// change when TCsettings changes shape (0
 										// same shape, loaded with the widths x 10 (§ 27 M2); 0x544D: no rate alarm, loads as
 										// defaults, no migration (§ 28))
 const uint16_t TCsettingsID_CM = 0x544C;
+const uint16_t TCsettingsID_NoEnable = 0x544E;
 const uint16_t TC_MaxSectionWidthMm = 20000;
 const uint16_t TC_DefaultSectionWidthMm = 500;
 const uint8_t TCnoControlType = 255;	// TCsettings.ControlType not set by RC yet
@@ -136,11 +138,12 @@ const uint16_t TC_OBJ_DPD_RX_MODE_BASE = 1060;
 const uint16_t TC_OBJ_DPT_DEFAULT_BASE = 3200;
 uint8_t TC_Rx[TCmaxRates];					// 158 as reported per bin: TC asked for 1 and VR not off; 0 at boot and when the TC is lost
 bool TC_RxRequest[TCmaxRates];				// the TC's last 158 command was 1
-bool TC_RxHandBack[TCmaxRates];			// the TC's last 158 command was 0: it hands the rate back (RC off the map / VR off), normal on the VT
-int32_t TC_RxSource[TCmaxRates];			// 287 as the TC set it
+bool TC_RxHandBack[TCmaxRates];			// the TC's last 158 command was 0: it hands the rate back (Rx off at the rate source);
+											// normal under ISO, a short note on the VT (Rx_HandBack_vs_OffMap_Design.md § 7.4)
+int32_t TC_RxSource[TCmaxRates];			// 287 as the TC set it (only labels the setpoint: it is applied whatever 287 says, § 6)
+const int32_t TC_RX_SOURCE_DEFAULT = 2;		// 287 = 2: Prescription Default, the TC's setpoint is our default rate (the VT says so)
 bool TC_RateIgnoredLogged[TCmaxRates];
-bool TC_DefaultOn = true;					// serial d (bench tool): the default rate property in the DDOP
-bool TC_DefaultChanged = false;				// operator rate changed: DDOP re-upload once master is off
+bool TC_DefaultOn = true;					// serial d (bench tool): the default rate (process data, § 7.3) in the DDOP
 bool TC_NameChanged = false;				// product name changed (the bin's designator): DDOP re-upload once master is off
 bool TC_UnitsChanged = false;				// a product's shown rate unit changed (its DVP, § 12c): DDOP re-upload once master is off
 
@@ -184,9 +187,23 @@ struct TCsettings
 	// rate alarm (Group3_Step2 design § 28): on by default, the only rate alarm in RC ISOBUS mode
 	uint8_t AlarmOn[TCmaxRates] = { 1, 1, 1, 1, 1, 1 };
 	uint8_t AlarmBand[TCmaxRates] = { 20, 20, 20, 20, 20, 20 };	// ± % of the target, 0-60
+	// Rx_HandBack_vs_OffMap_Design.md § 7.3 / 7.4 (0x544F): a product disabled on the VT (stays in the DDOP, refuses 158,
+	// ignores TC setpoints, applies nothing); the short notes' tone, one setting for all products
+	uint8_t ProductOff[TCmaxRates] = { 0 };			// 0 = enabled (the default, also from 0x544E)
+	uint8_t NoteTone = 1;							// 1 = one short tone with a note, 0 = none
 };
 
 TCsettings TCset;
+
+// the product is enabled on the VT (Rx_HandBack_vs_OffMap_Design.md § 7.3): disabled reports 158 = 3 (not installed), ignores TC setpoints and
+// applies nothing. Written out (not one line) so Visual Micro makes its prototype.
+bool TC_ProductOn(uint8_t r)
+{
+	bool Result = false;
+	if (r < TCmaxRates) Result = (TCset.ProductOff[r] == 0);
+	return Result;
+}
+
 float TC_TargetRate[TCmaxRates];		// from the TC, litres, kg or seeds per ha; RAM only
 bool TC_UnitsWarned[TCmaxRates];		// "units not set" printed once
 byte TC_SectionLo = 0;					// Terminal mode: the TC's sections, driven while master is on
@@ -287,9 +304,17 @@ void TC_LoadSettings()
 	TCsettings Stored;
 	EEPROM.get(TCsettingsAddr, Stored);
 	bool fromCm = (Stored.Identifier == TCsettingsID_CM);	// § 27 M2: the cm record, same shape: kept, widths x 10
-	if ((Stored.Identifier == TCsettingsID || fromCm) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
+	bool fromNoEnable = (Stored.Identifier == TCsettingsID_NoEnable);	// the same record without the fields at its end
+	if ((Stored.Identifier == TCsettingsID || fromCm || fromNoEnable) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
 	{
 		TCset = Stored;
+		if (fromNoEnable)
+		{
+			// Rx_HandBack_vs_OffMap_Design.md § 7.3 / 7.8: every product enabled, notes as the default
+			TCsettings Defaults;
+			memcpy(TCset.ProductOff, Defaults.ProductOff, sizeof(TCset.ProductOff));
+			TCset.NoteTone = Defaults.NoteTone;
+		}
 		if (fromCm)
 		{
 			for (uint8_t s = 0; s < TCmaxSections; s++)
@@ -304,6 +329,7 @@ void TC_LoadSettings()
 		fromCm = false;
 		TCset = TCsettings();	// defaults, not written until settings are saved
 	}
+	if (TCset.NoteTone > 1) TCset.NoteTone = 1;
 	for (uint8_t s = 0; s < TCmaxSections; s++)
 	{
 		if (TCset.SectionWidthMm[s] < 1 || TCset.SectionWidthMm[s] > TC_MaxSectionWidthMm) TCset.SectionWidthMm[s] = TC_DefaultSectionWidthMm;
@@ -318,6 +344,7 @@ void TC_LoadSettings()
 		if (TCset.ControlType[r] != TCnoControlType) Sensor[r].ControlType = TCset.ControlType[r];
 		if (!(TCset.OperatorRate[r] >= 0.0f && TCset.OperatorRate[r] <= TC_MaxOperatorRate)) TCset.OperatorRate[r] = 0.0f;
 		if (TCset.VrOff[r] > 1) TCset.VrOff[r] = 0;
+		if (TCset.ProductOff[r] > 1) TCset.ProductOff[r] = 0;
 		if (TCset.CalLocked[r] > 1) TCset.CalLocked[r] = 0;
 		TCset.Name[r][TC_NameLength] = 0;
 		if (TCset.QuantityUnit[r] >= TC_QTY_SETTINGS) TCset.QuantityUnit[r] = TC_QTY_LITRE;
@@ -1172,6 +1199,34 @@ void TC_SetAlarm(uint8_t r, bool On)
 	}
 }
 
+// Rx_HandBack_vs_OffMap_Design.md § 7.3: product enable on the VT's setup page. Off: 158 goes to 3 (not installed) and stays
+// there, TC setpoints are kept but not applied, nothing is applied (auto or manual), no rate alarm, no notes
+void TC_SetProductOn(uint8_t r, bool On)
+{
+	if (r < TCmaxRates && On != TC_ProductOn(r))
+	{
+		TCset.ProductOff[r] = On ? 0 : 1;
+		TC_SaveSettings();
+		Serial.print(F("TC: product "));
+		Serial.print(r + 1);
+		Serial.println(On ? F(" enabled") : F(" disabled"));
+#if TC_RX_DDIS
+		TC_UpdateRx(r, false);
+#endif
+	}
+}
+
+// § 7.4: the short notes' tone, one setting for all products
+void TC_SetNoteTone(bool On)
+{
+	if (On != (TCset.NoteTone == 1))
+	{
+		TCset.NoteTone = On ? 1 : 0;
+		TC_SaveSettings();
+		Serial.println(On ? F("TC: note tone on") : F("TC: note tone off"));
+	}
+}
+
 const char* TC_SetAlarmBand(uint8_t r, uint32_t Percent)
 {
 	const char* Result = nullptr;
@@ -1195,7 +1250,7 @@ bool TC_AlarmChecked(uint8_t r)
 {
 	return TCset.AlarmOn[r] == 1 && TC_DrivesProducts() && MasterOn && (NewLo | NewHi) != 0
 		&& SPEED_GetKmh() >= TC_AlarmMinKmh && !TC_CalActive && AutoOn[r]
-		&& Sensor[r].ControlType != Fan_ct && TCset.UnitsPerISO[r] > 0.0f;
+		&& Sensor[r].ControlType != Fan_ct && TCset.UnitsPerISO[r] > 0.0f && TC_ProductOn(r);
 }
 
 // every 1 s (TC_Update)
@@ -1867,7 +1922,8 @@ bool TC_ToggleAutoAll()
 	return Result;
 }
 
-// the operator's rate for a product, per ha; also the DDOP default rate (re-uploaded once master is off)
+// the operator's rate for a product, per ha; also the default rate (DDI 3 / 8 / 13, process data on change, § 7.3):
+// a TC that subscribed gets the new value at once, no DDOP re-upload
 void TC_SetOperatorRate(uint8_t r, float Rate)
 {
 	if (r < TCmaxRates && Rate >= 0.0f && Rate <= TC_MaxOperatorRate)
@@ -1876,7 +1932,9 @@ void TC_SetOperatorRate(uint8_t r, float Rate)
 		{
 			TCset.OperatorRate[r] = Rate;
 			TC_SaveSettings();
-			TC_DefaultChanged = true;
+#if TC_RX_DDIS
+			if (TC_DefaultOn && r < TC_RateCount() && ISOBUStc->get_is_connected()) ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TCset.RateDDI[r] + 2);
+#endif
 		}
 		Serial.print(F("TC: operator rate "));
 		Serial.print(r + 1);
@@ -1891,11 +1949,12 @@ void TC_SetOperatorRate(uint8_t r, float Rate)
 }
 
 #if TC_RX_DDIS
-// 158 as reported: the TC asked for 1 and the operator hasn't turned VR off. A change is reported.
-// Answer = called for the TC's own 158 command.
+// 158 as reported: the TC asked for 1, the operator hasn't turned VR off and the product is enabled (§ 7.3). A change is
+// reported. Answer = called for the TC's own 158 command.
 void TC_UpdateRx(uint8_t r, bool Answer)
 {
-	uint8_t NewRx = TC_NotInstalled[r] ? 3 : ((TC_RxRequest[r] && !TCset.VrOff[r]) ? 1 : 0);
+	// disabled on the VT = 3, not installed (§ 7.3): the product isn't in use, so RC shows no refusal for it
+	uint8_t NewRx = (TC_NotInstalled[r] || !TC_ProductOn(r)) ? 3 : ((TC_RxRequest[r] && !TCset.VrOff[r]) ? 1 : 0);
 	bool Changed = NewRx != TC_Rx[r];
 	// Q-a: on the TC's own 158 = 1 the setpoint resets and the TC sends it straight after. When the operator turns
 	// VR back on the TC sends nothing (AOG-TC, bench 2026-11-27), so the TC's latest rate, kept while 158 = 0, applies.
@@ -1938,6 +1997,8 @@ float TC_EffectiveRate(uint8_t r)
 {
 	float Result = TCset.OperatorRate[r];
 #if TC_RX_DDIS
+	// the TC's setpoint whatever 287 says (287 only labels it, ISO / Rx_HandBack_vs_OffMap_Design.md § 6); at 287 = 2 it is
+	// our live default rate (§ 7.2)
 	if (TC_InCommand && TC_Rx[r] == 1) Result = TC_TargetRate[r];
 #else
 	if (TC_InCommand) Result = TC_TargetRate[r];	// legacy implement: the TC's rate always
@@ -1965,7 +2026,7 @@ float TC_TargetUPM(uint8_t r)
 	float speedKmh = SPEED_GetKmh();
 	float widthM = TC_ActiveWidthM();
 	float Rate = TC_EffectiveRate(r);
-	if (MasterOn && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
+	if (MasterOn && TC_ProductOn(r) && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
 	{
 		Result = (Rate * TCset.UnitsPerISO[r] * speedKmh * widthM) / 600.0f;
 #if ISOBUS_VT
@@ -2513,7 +2574,7 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			{
 				// bench tool: x<bin> also swallows the requests in the window after an ignored command
 				Result = !(TC_IgnoreRequestUntil[r] != 0 && static_cast<int32_t>(millis() - TC_IgnoreRequestUntil[r]) < 0);
-				value = TC_NotInstalled[r] ? 3 : TC_Rx[r];	// n<bin>: 3 also after a TC restart (TC_ClearCommands sets 0)
+				value = (TC_NotInstalled[r] || !TC_ProductOn(r)) ? 3 : TC_Rx[r];	// n<bin> or disabled: 3 also after a TC restart (TC_ClearCommands sets 0)
 			}
 			else if (DDI == DDI_RX_SOURCE)
 			{
@@ -2521,7 +2582,11 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			}
 			else if (DDI == DDI_RX_MODE)
 			{
-				value = (TC_Rx[r] == 1) ? 1 : 2;	// 1 TC rate, 2 manual entry
+				value = (TC_Rx[r] == 1) ? 1 : 2;	// 1 TC rate (incl. 287 = 2), 2 manual entry: handed back / refused (§ 7.8 B)
+			}
+			else if (TC_DefaultOn && DDI == TCset.RateDDI[r] + 2)
+			{
+				value = TC_PerHaToValue(r, TCset.OperatorRate[r]);	// default rate 3 / 8 / 13 = the VT base rate (§ 7.3)
 			}
 #endif
 			else
@@ -2572,19 +2637,18 @@ bool TC_ValueCommand(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 					Serial.print(r);
 					Serial.println(F(" refuses 158 = 1 (r)"));
 				}
+				// the board's own refusal: no note on the VT, the operator chose it there (Rx_HandBack_vs_OffMap_Design.md § 7.8)
 				if (Request && TCset.VrOff[r])
 				{
 					Serial.print(F("TC: bin "));
 					Serial.print(r);
 					Serial.println(F(" refuses 158 = 1, VR off by the operator"));
-#if ISOBUS_VT
-					// the VT says why the TC's rate isn't taken (the TC only sees 158 = 0)
-					char name[TC_NameLength + 12];
-					VT_NameText(r, name, sizeof(name));
-					char note[48];		// VT_Message cuts it to the bar's length
-					snprintf(note, sizeof(note), "%s: Rx rate refused, Rx off", name);
-					VT_Message(note);
-#endif
+				}
+				else if (Request && !TC_ProductOn(r))
+				{
+					Serial.print(F("TC: bin "));
+					Serial.print(r);
+					Serial.println(F(" refuses 158 = 1, product disabled on the VT"));
 				}
 				TC_RxHandBack[r] = (value == 0);
 				TC_RxRequest[r] = Request;
@@ -2662,25 +2726,10 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	std::array<std::uint8_t, isobus::task_controller_object::DeviceObject::MAX_STRUCTURE_AND_LOCALIZATION_LABEL_LENGTH> localization = { 'e','n',0,0,0,0,0xFF };
 	// change the structure label whenever the DDOP changes (ISO 11783-10; AgIsoStack logs an error and a TC may
 	// keep its stored copy otherwise): 'R' + the layout letter + 5 base-36 characters from the bins' types, the bin count, the
-	// default rate flag, the 158 / 287 / 288 flag and a checksum of the default rates (the operator rates, as
-	// sent, when in the DDOP) and the bin names (designators). Same content, same label. Extended label: the
+	// default rate flag, the 158 / 287 / 288 flag and a checksum of the bin names (designators) and DVPs. Same content, same label. Extended label: the
 	// same 7 characters + one type letter per bin (V volume, M mass, C count), readable in a TC's log.
 	const uint32_t RateChecksums = 2958;	// 20412 structure codes x 2958 < 36^5
-	uint32_t Hash = 2166136261UL;			// FNV-1a
-#if TC_RX_DDIS
-	if (TC_DefaultOn)
-	{
-		for (uint8_t r = 0; r < Rates; r++)
-		{
-			uint32_t Value = static_cast<uint32_t>(TC_PerHaToValue(r, TCset.OperatorRate[r]));
-			for (uint8_t b = 0; b < 4; b++)
-			{
-				Hash ^= (Value >> (b * 8)) & 0xFF;
-				Hash *= 16777619UL;
-			}
-		}
-	}
-#endif
+	uint32_t Hash = 2166136261UL;			// FNV-1a; the default rates are process data now (§ 7.3), not in the label
 	for (uint8_t r = 0; r < Rates; r++)
 	{
 		// each name with its terminator, so "AB" + "" and "A" + "B" differ
@@ -2716,8 +2765,9 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	const char Base36[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 	// layout letter: change by hand when the DDOP's layout changes (the code above has no room left), so a TC
 	// that keeps pools by label asks for the new one. C = Group 3 step 2a, D = with DDI 141 on the boom (15a),
-	// E = DDI 67 / 70 on the boom, DDI 116 per bin (VT build), bin names from the VT (§ 12b), F = rate DVPs (§ 12c)
-	const char LayoutLetter = 'F';
+	// E = DDI 67 / 70 on the boom, DDI 116 per bin (VT build), bin names from the VT (§ 12b), F = rate DVPs (§ 12c),
+	// G = the default rate as process data (on change) instead of a property (Rx_HandBack_vs_OffMap_Design.md § 7.3)
+	const char LayoutLetter = 'G';
 	char structureLabel[8] = { 'R',LayoutLetter,0,0,0,0,0,0 };
 	for (int8_t i = 6; i >= 2; i--)
 	{
@@ -2783,13 +2833,14 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 #endif
 
 #if TC_RX_DDIS
-		// prescription control and the default rate (3 / 8 / 13, the rate DDI + 2) = the operator's rate
+		// prescription control and the default rate (3 / 8 / 13, the rate DDI + 2) = the operator's rate, as process data
+		// on change so a VT base-rate edit reaches the TC at once without a re-upload (Rx_HandBack_vs_OffMap_Design.md § 7.3)
 		ddop->add_device_process_data("Rx Control State", DDI_RX_STATE, isobus::NULL_OBJECT_ID, settable, onChange, TC_OBJ_DPD_RX_STATE_BASE + r);
 		ddop->add_device_process_data("Rx Source", DDI_RX_SOURCE, isobus::NULL_OBJECT_ID, settable, onChange, TC_OBJ_DPD_RX_SOURCE_BASE + r);
 		ddop->add_device_process_data("Rx Mode", DDI_RX_MODE, isobus::NULL_OBJECT_ID, measurement, onChange, TC_OBJ_DPD_RX_MODE_BASE + r);
 		if (TC_DefaultOn)
 		{
-			ddop->add_device_property("Default Rate", TC_PerHaToValue(r, TCset.OperatorRate[r]), TCset.RateDDI[r] + 2, isobus::NULL_OBJECT_ID, TC_OBJ_DPT_DEFAULT_BASE + r);
+			ddop->add_device_process_data("Default Rate", TCset.RateDDI[r] + 2, RateDVP, measurement, onChange, TC_OBJ_DPT_DEFAULT_BASE + r);
 		}
 #endif
 
@@ -3224,7 +3275,7 @@ void TC_Update()
 		bool CanApply = MasterOn && (RelayLo || RelayHi);
 		for (uint8_t r = 0; r < TC_RateCount(); r++)
 		{
-			Sensor[r].ManualAdjust = (!AutoOn[r] && CanApply) ? TC_ManualPWM[r] : 0;
+			Sensor[r].ManualAdjust = (!AutoOn[r] && CanApply && TC_ProductOn(r)) ? TC_ManualPWM[r] : 0;	// a disabled product applies nothing (§ 7.3)
 		}
 	}
 
@@ -3245,15 +3296,8 @@ void TC_Update()
 	TC_UpdateRateAlarm();	// § 28
 #endif
 
-#if TC_RX_DDIS
-	// an operator rate change goes into the DDOP's default rate, re-uploaded only while master is off
-	if (TC_DefaultChanged && !MasterOn)
-	{
-		TC_DefaultChanged = false;
-		if (TC_DefaultOn) TC_DDOPNeedsReupload = true;
-	}
-#endif
-	// a product name change goes into the bin's designator, the same way
+	// a product name change goes into the bin's designator, re-uploaded only while master is off (an operator rate change
+	// no longer needs one: the default rate is process data, § 7.3)
 	if (TC_NameChanged && !MasterOn)
 	{
 		TC_NameChanged = false;
