@@ -1,4 +1,5 @@
 using RateController.Classes;
+using RateController.Classes.Isobus;
 using RateController.Language;
 using RateController.Menu;
 using RateController.RateMap;
@@ -18,6 +19,7 @@ namespace RateController.Forms
 
         private int AlarmButtonCountDown = 5;
         private bool FlashState;
+        private bool NoteFlash;     // the product name line alternates with a share note
         private int LastAlarm = -1;
         private AlarmKind LastAlarmKind = AlarmKind.None;
         private bool LastAogConnected;
@@ -393,9 +395,31 @@ namespace RateController.Forms
             try
             {
                 clsProduct Prd = Core.Products.Item(Props.CurrentProduct);
-                bool Changed = Core.TCrate?.IsobusProducts != null && Core.TCrate.IsobusProducts.Reconfigured(Prd.ID);
-                lbProductName.Text = Changed ? (Prd.ID + 1).ToString() + ". Module changed"     // § 10 e: until Checked on the Assign page
-                    : Core.Tls.ClipText((Prd.ID + 1).ToString() + ". " + Prd.ProductName, 20);
+                clsIsobusProducts IP = Core.TCrate?.IsobusProducts;
+                bool Changed = IP != null && IP.Reconfigured(Prd.ID);
+
+                // shares (Products_Sections_Modules_Design.md § 3, § 7 item 4): Switch tank on a same-strip product; a
+                // module not applying its share alternates with the name ("Boom R not in use", "Boom R disabled on VT"; full
+                // text on the Assign page), and so does "2. Disabled on VT" when every output of the product is (plain status,
+                // no alarm)
+                string Note = "";
+                if (IP != null) IP.ShareNote(Prd.ID, out Note);
+                if (Note == "Disabled on VT") Note = (Prd.ID + 1).ToString() + ". " + Note;     // every output of the product
+                NoteFlash = !NoteFlash;
+
+                if (Changed)
+                {
+                    lbProductName.Text = (Prd.ID + 1).ToString() + ". Module changed";     // § 10 e: until Checked on the Assign page
+                }
+                else if (Note != "" && NoteFlash)
+                {
+                    lbProductName.Text = Note;
+                }
+                else
+                {
+                    lbProductName.Text = Core.Tls.ClipText((Prd.ID + 1).ToString() + ". " + Prd.ProductName, 20);
+                }
+                lbProductName.ForeColor = Note != "" ? Color.OrangeRed : Properties.Settings.Default.DisplayForeColour;
 
                 // current rate: the implement's (0xF5); none while it isn't reporting (design § 6: never a working
                 // product at 0)
@@ -541,8 +565,7 @@ namespace RateController.Forms
                 btnMenu.Image = UseLight ? Properties.Resources.MenuLight : Properties.Resources.article;
                 btnMinimize.Image = UseLight ? Properties.Resources.MinimizeLight : Properties.Resources.arrow_circle_down_right;
                 butPowerOff.Image = UseLight ? Properties.Resources.SwitchOffLight : Properties.Resources.SwitchOff;
-                btnMap.Image = UseLight ? Properties.Resources.polygonLight : Properties.Resources.polygon;
-            }
+                btnMap.Image = UseLight ? Properties.Resources.polygonLight : Properties.Resources.polygon;            }
 
             // AOG (position and speed)
             bool AogConnected = Core.GPS.TWOLconnected() || Core.AutoSteerPGN.Connected();

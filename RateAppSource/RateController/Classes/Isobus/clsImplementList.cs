@@ -6,7 +6,7 @@ namespace RateController.Classes.Isobus
 {
     // AOG-TaskController's implement list (PGN 0xF6, one message per rate element; RC_Isobus_Mode_Design.md § 10.2):
     // 80 81 80 F6 <len> [generation u16][row][rows] then [NAME u64][element u16][DDI u16][mode][source][resolved]
-    // [Rx state][flags: bit 0 applying][implement no.][designator length n][designator, n bytes][implement name]
+    // [Rx state][flags: bit 0 applying, bit 1 disabled (158 = 3)][implement no.][share %][designator length n][designator, n bytes][implement name]
     // [checksum]. rows = 0: no rate elements (the frame ends after rows). Rows are collected by generation: any
     // different generation starts over (AOG-TC restarts at 1), a complete one replaces the list. Parse runs on the
     // socket's receive thread, readers on the UI thread: the list is swapped under a lock and read as a copy.
@@ -36,7 +36,9 @@ namespace RateController.Classes.Isobus
             public byte Resolved;           // channel driving it now, 0 = none
             public byte RxState;            // AOG-TC RxState: 0 off, 1 starting, 2 active, 3 refused, 4 fallback
             public bool Applying;           // the implement is applying: assignments locked
+            public bool Disabled;           // flags bit 1: reported 158 = 3 (on our board: disabled on its VT)
             public byte ImplementNumber;    // 1-based, for labels
+            public byte Share = 100;        // % of its product's rate (Products_Sections_Modules_Design.md § 3)
             public string Designator = "";
             public string ImplementName = "";
 
@@ -47,7 +49,9 @@ namespace RateController.Classes.Isobus
             {
                 return Other != null && Name == Other.Name && Element == Other.Element && DDI == Other.DDI && Mode == Other.Mode
                     && Source == Other.Source && Resolved == Other.Resolved && RxState == Other.RxState && Applying == Other.Applying
-                    && ImplementNumber == Other.ImplementNumber && Designator == Other.Designator && ImplementName == Other.ImplementName;
+                    && Disabled == Other.Disabled
+                    && ImplementNumber == Other.ImplementNumber && Share == Other.Share && Designator == Other.Designator
+                    && ImplementName == Other.ImplementName;
             }
 
             public override string ToString()
@@ -56,8 +60,9 @@ namespace RateController.Classes.Isobus
                 string Implement = ImplementName != "" ? ImplementName : "Implement " + ImplementNumber;
                 string[] RxText = { "off", "starting", "active", "refused", "fallback" };
                 string Rx = RxState < RxText.Length ? RxText[RxState] : RxState.ToString();
-                return Implement + " / " + Designator + " (DDI " + DDI + ") " + Assign + " -> " + (Resolved > 0 ? "ch" + Resolved : "none")
-                    + ", Rx " + Rx + (Applying ? ", applying" : "");
+                return Implement + " / " + Designator + " (DDI " + DDI + ") " + Assign + (Share < 100 ? " " + Share + "%" : "")
+                    + " -> " + (Resolved > 0 ? "ch" + Resolved : "none") + ", Rx " + Rx + (Applying ? ", applying" : "")
+                    + (Disabled ? ", disabled on VT" : "");
             }
         }
 
@@ -101,7 +106,7 @@ namespace RateController.Classes.Isobus
                     Assembling = new ImplementElement[Rows];
                 }
 
-                if (Rows > 0 && Row < Rows && Len >= 23)
+                if (Rows > 0 && Row < Rows && Len >= 24)
                 {
                     ImplementElement E = ReadRow(Data, Len);
                     if (E != null) Assembling[Row] = E;
@@ -119,8 +124,8 @@ namespace RateController.Classes.Isobus
             // payload starts at 5; row fields at payload 4
             ImplementElement Result = null;
             int P = 9;
-            int DesignatorLength = Data[P + 18];
-            int NameStart = P + 19 + DesignatorLength;
+            int DesignatorLength = Data[P + 19];
+            int NameStart = P + 20 + DesignatorLength;
             int End = 5 + Len;      // one past the last payload byte
             if (NameStart <= End)
             {
@@ -134,8 +139,10 @@ namespace RateController.Classes.Isobus
                     Resolved = Data[P + 14],
                     RxState = Data[P + 15],
                     Applying = (Data[P + 16] & 1) != 0,
+                    Disabled = (Data[P + 16] & 2) != 0,
                     ImplementNumber = Data[P + 17],
-                    Designator = Encoding.UTF8.GetString(Data, P + 19, DesignatorLength),
+                    Share = Math.Min(Data[P + 18], (byte)100),
+                    Designator = Encoding.UTF8.GetString(Data, P + 20, DesignatorLength),
                     ImplementName = Encoding.UTF8.GetString(Data, NameStart, End - NameStart)
                 };
             }

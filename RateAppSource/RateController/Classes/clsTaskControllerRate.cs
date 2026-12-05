@@ -117,7 +117,7 @@ namespace RateController.Classes
             if (Props.IsobusMode)
             {
                 IsobusProducts = new clsIsobusProducts(ImplementList,
-                    (E, Mode, Source) => SetSource(E.Name, E.Element, E.DDI, Mode, Source));
+                    (E, Mode, Source, Share) => SetSource(E.Name, E.Element, E.DDI, Mode, Source, Share));
             }
 
             // UI thread timer, like Core's MainTimer: products are read on the thread that edits them
@@ -558,16 +558,20 @@ namespace RateController.Classes
             SendFrame(BuildFrame(DDI, Value, Channel));
         }
 
+        public const byte ShareKeep = 0xFF;
+
         /// <summary>PGN 0xF7: puts an implement's rate element on a channel (Source), on none (None) or back to Auto
-        /// (RC_Isobus_Mode_Design.md § 10.2). No reply: the result shows in the next implement list (0xF6).</summary>
-        public void SetSource(ulong ImplementName, ushort Element, ushort DDI, clsImplementList.AssignMode Mode, byte Source)
+        /// (RC_Isobus_Mode_Design.md § 10.2). No reply: the result shows in the next implement list (0xF6).
+        /// Share: 0-100 % of the product's rate (Products_Sections_Modules_Design.md § 3), ShareKeep = unchanged (AOG-TC
+        /// sets 100 on a change of source).</summary>
+        public void SetSource(ulong ImplementName, ushort Element, ushort DDI, clsImplementList.AssignMode Mode, byte Source, byte Share = ShareKeep)
         {
-            byte[] Data = new byte[20];
+            byte[] Data = new byte[21];
             Data[0] = 0x80;
             Data[1] = 0x81;
             Data[2] = RcSource;
             Data[3] = 0xF7;     // set an element's rate source
-            Data[4] = 14;
+            Data[4] = 15;
             byte[] NameBytes = BitConverter.GetBytes(ImplementName);    // little-endian
             Array.Copy(NameBytes, 0, Data, 5, 8);
             Data[13] = (byte)Element;
@@ -576,6 +580,7 @@ namespace RateController.Classes
             Data[16] = (byte)(DDI >> 8);
             Data[17] = (byte)Mode;
             Data[18] = Mode == clsImplementList.AssignMode.Source ? Source : (byte)0;
+            Data[19] = Share <= 100 ? Share : ShareKeep;
 
             int Sum = 0;
             for (int i = 2; i < Data.Length - 1; i++) Sum += Data[i];

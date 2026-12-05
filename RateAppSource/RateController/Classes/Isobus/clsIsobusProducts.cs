@@ -1,3 +1,4 @@
+using RateController.Language;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,6 +15,7 @@ namespace RateController.Classes.Isobus
     {
         private const string IdentityKey = "IsobusElements_";
         private const string ReconfiguredKey = "IsobusReconfigured_";
+        private const string SeparateKey = "IsobusSeparate_";      // outputs the operator said are on separate booms (§ 6)
         private const int AskAgainMs = 3000;        // an element still Auto this long after its 0xF7: send it again
 
         /// <summary>One row of the Assign page: a module output on the list, or a stored one whose module is away.</summary>
@@ -25,32 +27,60 @@ namespace RateController.Classes.Isobus
             public string State = "";
             public bool Connected;
             public bool Locked;             // applying: assignment locked
+            public int Share = -1;          // % of the product's rate, -1 = not known (module away)
+            public string Note = "";        // assigned, share above 0, not applying it (§ 7 item 4)
         }
 
         private readonly clsImplementList List;
-        private readonly Action<clsImplementList.ImplementElement, clsImplementList.AssignMode, byte> SetSource;
+        private readonly Action<clsImplementList.ImplementElement, clsImplementList.AssignMode, byte, byte> SetSource;
+        private readonly string[] cNotes;       // per product, the note last logged
         private readonly int RateProducts = Props.MaxProducts - 2;      // the last two are fans
         private readonly List<string>[] Identities;
         private readonly Dictionary<string, (DateTime Time, int Product)> Asked = new Dictionary<string, (DateTime, int)>();
         private readonly bool[] cReconfigured;
+        private readonly HashSet<string>[] cSeparate;  // per product: outputs of one module at 100% each, said to be on separate booms
         private ushort[] cChannelDDI;
         private readonly string[] cDvpSeen;     // per product, the DVP text | scale (or "none") last followed (Units_Plan.md § 11)
         private readonly string[] cDvpUnknown;  // per product, the last DVP noted as fitting no unit
 
-        public clsIsobusProducts(clsImplementList ImplementList, Action<clsImplementList.ImplementElement, clsImplementList.AssignMode, byte> Assign)
+        public clsIsobusProducts(clsImplementList ImplementList, Action<clsImplementList.ImplementElement, clsImplementList.AssignMode, byte, byte> Assign)
         {
             List = ImplementList;
             SetSource = Assign;
             cChannelDDI = new ushort[RateProducts];
+            cNotes = Enumerable.Repeat("", RateProducts).ToArray();
             cDvpSeen = Enumerable.Repeat("", RateProducts).ToArray();
             cDvpUnknown = Enumerable.Repeat("", RateProducts).ToArray();
             Identities = new List<string>[RateProducts];
             cReconfigured = new bool[RateProducts];
+            cSeparate = new HashSet<string>[RateProducts];
             for (int i = 0; i < RateProducts; i++)
             {
                 string Stored = Props.GetProp(IdentityKey + i.ToString());
                 Identities[i] = Stored.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).ToList();
                 cReconfigured[i] = bool.TryParse(Props.GetProp(ReconfiguredKey + i.ToString()), out bool rc) && rc;
+                cSeparate[i] = new HashSet<string>(Props.GetProp(SeparateKey + i.ToString()).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries));
+            }
+        }
+
+        /// <summary>Assign page, Save: the operator said these outputs (one module, 100% each) are on separate booms;
+        /// not asked again until one of them moves or its share changes.</summary>
+        public void KeepSeparate(int ProductID, IEnumerable<string> Keys)
+        {
+            if (ProductID >= 0 && ProductID < RateProducts)
+            {
+                cSeparate[ProductID].UnionWith(Keys);
+                Props.SetProp(SeparateKey + ProductID.ToString(), string.Join(";", cSeparate[ProductID]));
+                Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (ProductID + 1).ToString() + " separate booms: " + string.Join(", ", Keys));
+            }
+        }
+
+        // an output moved or its share changed: its separate-booms answer no longer holds
+        private void ForgetSeparate(string Key)
+        {
+            for (int i = 0; i < RateProducts; i++)
+            {
+                if (cSeparate[i].Remove(Key)) Props.SetProp(SeparateKey + i.ToString(), string.Join(";", cSeparate[i]));
             }
         }
 
@@ -81,15 +111,28 @@ namespace RateController.Classes.Isobus
             List<clsImplementList.ImplementElement> Elements = List.Elements();
             bool AllInUse = Enumerable.Range(0, RateProducts).All(i => Identities[i].Count > 0 || cChannelDDI[i] != 0);
 
+            // products whose shares are wrong as they stand (e.g. two outputs of one module at 100% each, from before the
+            // same-module rule): their outputs show "Check shares" until fixed
+            var NoChange = new Dictionary<string, int>();
+            bool[] BadShares = Enumerable.Range(0, RateProducts).Select(i => CheckShares(i, NoChange, NoChange, out _, out string Q, out _) != "" || Q != "").ToArray();
+
             foreach (var E in Elements)
             {
                 AssignRow Row = new AssignRow { Key = E.Key, Label = ModuleLabel(E), Connected = true, Locked = E.Applying };
-                if (E.Mode == clsImplementList.AssignMode.Source && E.Source >= 1 && E.Source <= RateProducts) Row.Product = E.Source - 1;
+                if (E.Mode == clsImplementList.AssignMode.Source && E.Source >= 1 && E.Source <= RateProducts)
+                {
+                    Row.Product = E.Source - 1;
+                    Row.Share = E.Share;
+                    Row.Note = NoteFor(E, Elements, out _);
+                }
 
                 if (E.Applying) Row.State = "Working: assignment locked";
                 else if (Row.Product >= 0 && cReconfigured[Row.Product]) Row.State = "Changed: check settings";
                 else if (E.Mode == clsImplementList.AssignMode.Auto) Row.State = "Assigning";
                 else if (E.Mode == clsImplementList.AssignMode.None) Row.State = AllInUse ? RateProducts.ToString() + " max" : "Not assigned";
+                else if (Row.Product >= 0 && BadShares[Row.Product]) Row.State = "Check shares";
+                else if (E.Disabled) Row.State = "Disabled on VT";
+                else if (Row.Note != "") Row.State = "Not in use";
                 Result.Add(Row);
             }
 
@@ -124,14 +167,15 @@ namespace RateController.Classes.Isobus
             {
                 ushort ProductDDI = cChannelDDI[ProductID];
                 if (ProductDDI == 0) ProductDDI = Identities[ProductID].Select(KeyDDI).FirstOrDefault(D => D != 0);
-                if (ProductDDI != 0 && ProductDDI != E.DDI) Result = "Product " + (ProductID + 1).ToString() + " has another rate type.";
+                if (ProductDDI != 0 && ProductDDI != E.DDI) Result = "Product Group " + (ProductID + 1).ToString() + " has another rate type.";
             }
             return Result;
         }
 
         /// <summary>Assign page: put an output on a product (0xF7 Source). Refused while its module is applying, or when
-        /// the product holds outputs of another rate type. Returns "" or why it was refused.</summary>
-        public string Assign(string Key, int ProductID)
+        /// the product holds outputs of another rate type. Share: its % (0-100), else 100 (AOG-TC's default on a change
+        /// of source). Returns "" or why it was refused.</summary>
+        public string Assign(string Key, int ProductID, int Share = -1)
         {
             string Result = CanAssign(Key, ProductID);
             List<clsImplementList.ImplementElement> Elements = List.Elements();
@@ -139,7 +183,10 @@ namespace RateController.Classes.Isobus
             if (Result == "" && E != null)
             {
                 // the operator chose this product: keep its name and units (never set up as free)
-                SetSource(E, clsImplementList.AssignMode.Source, (byte)(ProductID + 1));
+                bool Moves = E.Mode != clsImplementList.AssignMode.Source || E.Source != ProductID + 1;
+                if (Moves || (Share >= 0 && Share != E.Share)) ForgetSeparate(Key);
+                SetSource(E, clsImplementList.AssignMode.Source, (byte)(ProductID + 1),
+                    Share >= 0 && Share <= 100 ? (byte)Share : clsTaskControllerRate.ShareKeep);
                 SetUp(ProductID, E, false, Elements.Select(El => El.Name).Distinct().Count());
                 for (int i = 0; i < RateProducts; i++)
                 {
@@ -165,9 +212,10 @@ namespace RateController.Classes.Isobus
             {
                 if (E != null)
                 {
-                    SetSource(E, clsImplementList.AssignMode.None, 0);
+                    SetSource(E, clsImplementList.AssignMode.None, 0, clsTaskControllerRate.ShareKeep);
                     Asked[Key] = (DateTime.Now, -1);
                 }
+                ForgetSeparate(Key);
                 for (int i = 0; i < RateProducts; i++)
                 {
                     if (Identities[i].Contains(Key))
@@ -188,6 +236,196 @@ namespace RateController.Classes.Isobus
             return ProductID >= 0 && ProductID < RateProducts ? cChannelDDI[ProductID] : (ushort)0;
         }
 
+        // ---- shares (Products_Sections_Modules_Design.md § 3, § 6) ----
+
+        /// <summary>Checks a product's shares as they will be after Save: the outputs on it now, less those moving off,
+        /// plus those moving on (Moves: key → product, -1 = unassign), with Shares (key → %) where given, else their
+        /// current share, 100 for one that moves. Every share 100 (side by side) or a total of exactly 100 (same strip).
+        /// Refused only while a module of the product is away and a share on it changes (its share isn't known): returns
+        /// why, else "". Anything else odd is the operator's call (§ 6): Question asks it, "" when none. Two or more outputs
+        /// of one module all at 100% are right only on separate booms (RC can't tell from the list): asked unless the
+        /// operator already said so for those outputs; SeparateKeys are those outputs, to keep with KeepSeparate on yes.
+        /// Arrangement: what the shares make of the product, to confirm to the operator ("Product Group 1: side by side,
+        /// 100% + 100%."); "" when refused or with fewer than two connected outputs.</summary>
+        public string CheckShares(int ProductID, IDictionary<string, int> Moves, IDictionary<string, int> Shares, out string Arrangement,
+            out string Question, out List<string> SeparateKeys)
+        {
+            string Result = "";
+            Arrangement = "";
+            Question = "";
+            SeparateKeys = new List<string>();
+            List<clsImplementList.ImplementElement> Elements = List.Elements();
+            List<int> Final = new List<int>();
+            List<clsImplementList.ImplementElement> On = new List<clsImplementList.ImplementElement>();
+            bool ShareChanged = false;
+            foreach (var E in Elements)
+            {
+                int Now = E.Mode == clsImplementList.AssignMode.Source && E.Source >= 1 && E.Source <= RateProducts ? E.Source - 1 : -1;
+                bool Moving = Moves.TryGetValue(E.Key, out int To) && To != Now;
+                int After = Moving ? To : Now;
+                if (After == ProductID)
+                {
+                    int Share = Moving ? 100 : E.Share;
+                    if (Shares.TryGetValue(E.Key, out int S))
+                    {
+                        Share = S;
+                        ShareChanged = true;
+                    }
+                    Final.Add(Share);
+                    On.Add(E);
+                }
+            }
+            bool Away = Identities[ProductID].Any(K => !Elements.Any(E => E.Key == K));
+
+            // two or more outputs of one module, all at 100%: separate booms (side by side) or one boom (the rate twice,
+            // as on our board: every Bin under its one Boom). Only the operator knows; asked once per set of outputs.
+            // Final is in On's order.
+            var AllAt100 = On.GroupBy(E => E.Name).FirstOrDefault(G => G.Count() > 1 && G.All(E => Final[On.IndexOf(E)] == 100)
+                && !G.All(E => cSeparate[ProductID].Contains(E.Key)));
+            string Shown = string.Join(" + ", Final.Select(S => S.ToString() + "%"));
+            string Product = "Product Group " + (ProductID + 1).ToString();     // the Assign page's term
+            int Total = Final.Sum();
+
+            if (Away && ShareChanged)
+            {
+                Result = Product + ": a module is not connected.\nIts shares can't be changed.";
+            }
+            else if (AllAt100 != null)
+            {
+                SeparateKeys = AllAt100.Select(E => E.Key).ToList();
+                Question = Product + ": " + string.Join(" + ", AllAt100.Select(E => E.Designator != "" ? E.Designator : "Output " + E.Element.ToString()))
+                    + " at 100% each.\nAre they on separate booms (their own sections)?\nOn the same boom the rate is applied twice.\n\n"
+                    + "OK: separate booms, save.\nCancel: change the shares.";
+            }
+            else if (Final.Count > 0 && !Final.All(S => S == 100) && Total != 100)
+            {
+                Question = Product + ": shares total " + Total.ToString() + "%.\nThe group would apply " + Total.ToString() + "% of its rate.\n\n"
+                    + "OK: save anyway.\nCancel: change the shares.";
+            }
+
+            if (Result == "" && Final.Count > 1)
+            {
+                // a total of 100 = one strip; every share 100 = side by side (different modules, or separate booms)
+                string Kind = Total == 100 ? "same strip" : (Final.All(S => S == 100) ? "side by side" : "total " + Total.ToString() + "%");
+                Arrangement = Product + ": " + Kind + ", " + Shown + ".";
+            }
+            return Result;
+        }
+
+        /// <summary>A share change for an output on a product (0xF7 with its source unchanged): allowed while applying,
+        /// AOG-TC sends it at once. Check the product with CheckShares first.</summary>
+        public void SetShare(string Key, int Share)
+        {
+            var E = List.Elements().FirstOrDefault(El => El.Key == Key);
+            if (E != null && E.Mode == clsImplementList.AssignMode.Source && Share >= 0 && Share <= 100 && Share != E.Share)
+            {
+                ForgetSeparate(Key);
+                SetSource(E, clsImplementList.AssignMode.Source, E.Source, (byte)Share);
+                Core.PgnLog.Note(PgnLink.TC, "ISOBUS: " + Label(E) + " share " + E.Share.ToString() + "% -> " + Share.ToString() + "%");
+            }
+        }
+
+        // the connected outputs on a product, in list order
+        private List<clsImplementList.ImplementElement> OnProductNow(int ProductID, List<clsImplementList.ImplementElement> Elements)
+        {
+            return Elements.Where(E => E.Mode == clsImplementList.AssignMode.Source && E.Source == ProductID + 1).ToList();
+        }
+
+        /// <summary>Switch tank shows: two or more modules on the product, on the same strip (a share below 100), every
+        /// module of it connected.</summary>
+        public bool CanSwitchTank(int ProductID)
+        {
+            bool Result = false;
+            if (ProductID >= 0 && ProductID < RateProducts && List.Fresh)
+            {
+                List<clsImplementList.ImplementElement> Elements = List.Elements();
+                var On = OnProductNow(ProductID, Elements);
+                Result = On.Count >= 2 && On.Any(E => E.Share < 100) && Identities[ProductID].All(K => Elements.Any(E => E.Key == K));
+            }
+            return Result;
+        }
+
+        /// <summary>Switch tank (Assign page, § 3): the shares that switch it, 100% to the output after the one with the
+        /// largest share (list order, round), 0% to the rest (key → share; empty when it can't switch). Manual only, no
+        /// chaining. The page stages them; Save sends them as share changes, decreases first, so a moment can be short
+        /// but never double. Next: the output that gets 100%.</summary>
+        public Dictionary<string, int> SwitchTankShares(int ProductID, out string Next)
+        {
+            var Result = new Dictionary<string, int>();
+            Next = "";
+            if (CanSwitchTank(ProductID))
+            {
+                var On = OnProductNow(ProductID, List.Elements());
+                int Current = 0;
+                for (int i = 1; i < On.Count; i++) if (On[i].Share > On[Current].Share) Current = i;
+                var To = On[(Current + 1) % On.Count];
+                foreach (var E in On) Result[E.Key] = E.Key == To.Key ? 100 : 0;
+                Next = To.Key;
+            }
+            return Result;
+        }
+
+        /// <summary>The product's note (§ 7 item 4): its assigned modules with a share above 0 that aren't applying it,
+        /// e.g. "Boom R disabled on VT: 40% not applied" or "Boom R not in use: 40% not applied" (refused or no reply);
+        /// with every output of the product disabled on its VT, "Disabled on VT". "" when none. Short: the run screen's
+        /// name line ("Boom R disabled on VT", "Disabled on VT"). Changes are logged to the PGN log.</summary>
+        public string ShareNote(int ProductID, out string Short)
+        {
+            string Result = "";
+            Short = "";
+            if (ProductID >= 0 && ProductID < RateProducts)
+            {
+                List<clsImplementList.ImplementElement> Elements = List.Elements();
+                var On = OnProductNow(ProductID, Elements);
+                if (On.Count > 0 && On.All(E => E.Disabled))
+                {
+                    Result = "Disabled on VT";
+                    Short = Result;
+                }
+                else
+                {
+                    List<string> Shorts = new List<string>();
+                    List<string> Notes = new List<string>();
+                    foreach (var E in On)
+                    {
+                        string Note = NoteFor(E, Elements, out string S);
+                        if (Note != "")
+                        {
+                            Notes.Add(Note);
+                            Shorts.Add(S);
+                        }
+                    }
+                    Result = string.Join("; ", Notes);
+                    Short = Shorts.Count > 0 ? Shorts[0] : "";
+                }
+                if (Result != cNotes[ProductID])
+                {
+                    cNotes[ProductID] = Result;
+                    Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (ProductID + 1).ToString() + (Result == "" ? " all modules in use" : " " + Result));
+                }
+            }
+            return Result;
+        }
+
+        // one output's note: on a product with other outputs, share above 0, disabled on its VT (158 = 3) or Rx state
+        // refused (AOG-TC RxState 3: refused, turned 158 off, or no reply). Alone on its product: ShareNote's "Disabled on
+        // VT", or the Rx cases.
+        private string NoteFor(clsImplementList.ImplementElement E, List<clsImplementList.ImplementElement> Elements, out string Short)
+        {
+            string Result = "";
+            Short = "";
+            const byte RxRefused = 3;
+            if (E.Mode == clsImplementList.AssignMode.Source && E.Share > 0 && (E.Disabled || E.RxState == RxRefused)
+                && Elements.Count(El => El.Mode == clsImplementList.AssignMode.Source && El.Source == E.Source) > 1)
+            {
+                // two outputs of one module on the product (Cart: Front + Cart: Rear): name the output too
+                bool TwoOutputs = Elements.Count(El => El.Mode == clsImplementList.AssignMode.Source && El.Source == E.Source && El.Name == E.Name) > 1;
+                string Module = TwoOutputs ? ModuleLabel(E) : (E.ImplementName != "" ? E.ImplementName : "Module " + E.ImplementNumber.ToString());
+                Short = Module + (E.Disabled ? " disabled on VT" : " not in use");
+                Result = Short + ": " + (E.Share < 100 ? E.Share.ToString() + "% not applied" : "its sections not applied");
+            }
+            return Result;
+        }
         public void Update()
         {
             if (List.Generation >= 0)
@@ -351,7 +589,7 @@ namespace RateController.Classes.Isobus
 
                     if (Target >= 0)
                     {
-                        SetSource(E, clsImplementList.AssignMode.Source, (byte)(Target + 1));
+                        SetSource(E, clsImplementList.AssignMode.Source, (byte)(Target + 1), clsTaskControllerRate.ShareKeep);
                         Asked[E.Key] = (Now, Target);
                         SetUp(Target, E, Free, Implements);
                         if (!Identities[Target].Contains(E.Key)) SetIdentities(Target, Identities[Target].Concat(new[] { E.Key }).ToList());
@@ -359,7 +597,7 @@ namespace RateController.Classes.Isobus
                     }
                     else
                     {
-                        SetSource(E, clsImplementList.AssignMode.None, 0);
+                        SetSource(E, clsImplementList.AssignMode.None, 0, clsTaskControllerRate.ShareKeep);
                         Asked[E.Key] = (Now, -1);
                         Core.PgnLog.Note(PgnLink.TC, "ISOBUS: " + Label(E) + " not placed, " + RateProducts.ToString() + " products max");
                     }
@@ -665,26 +903,36 @@ namespace RateController.Classes.Isobus
                 : Designator;
         }
 
-        // the VT owns the product name (Products_Sections_Modules_Design.md § 1): a product with elements on it takes
-        // its first element's name whenever that changes, e.g. renamed on the VT (a name typed in RC is replaced)
+        // the VT owns the product name (Products_Sections_Modules_Design.md § 1): a product takes the names of the
+        // elements on it whenever they change, e.g. renamed on the VT (a name typed in RC is replaced): one element its
+        // name, several all of them ("PD1 + PD2", so "PD2 on product 1. PD1" can't happen). A free product (no element on
+        // it and none stored for a module that is away) goes back to "Product n", not the name of the element that left.
         private void FollowNames(List<clsImplementList.ImplementElement> Elements, List<string>[] OnProduct)
         {
             int Implements = Elements.Select(E => E.Name).Distinct().Count();
             for (int i = 0; i < RateProducts; i++)
             {
+                string Name = "";
                 if (OnProduct[i].Count > 0)
                 {
-                    var E = Elements.FirstOrDefault(El => El.Key == OnProduct[i][0]);
-                    if (E != null)
+                    List<string> Names = OnProduct[i].Select(K => Elements.FirstOrDefault(El => El.Key == K))
+                        .Where(E => E != null).Select(E => NameFor(E, Implements)).Distinct().ToList();
+                    Name = string.Join(" + ", Names);
+                }
+                else if (Identities[i].Count == 0)
+                {
+                    Name = Lang.lgProduct + " " + (i + 1).ToString();
+                }
+
+                if (Name != "")
+                {
+                    Name = Core.Tls.ClipText(Name, 20);    // as the ProductName setter, so it's stable
+                    clsProduct Prd = Core.Products.Item(i);
+                    if (Prd.ProductName != Name)
                     {
-                        string Name = Core.Tls.ClipText(NameFor(E, Implements), 20);    // as the ProductName setter, so it's stable
-                        clsProduct Prd = Core.Products.Item(i);
-                        if (Prd.ProductName != Name)
-                        {
-                            Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (i + 1).ToString() + " name \"" + Prd.ProductName + "\" -> \"" + Name + "\"");
-                            Prd.ProductName = Name;
-                            Prd.Save();
-                        }
+                        Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (i + 1).ToString() + " name \"" + Prd.ProductName + "\" -> \"" + Name + "\"");
+                        Prd.ProductName = Name;
+                        Prd.Save();
                     }
                 }
             }
