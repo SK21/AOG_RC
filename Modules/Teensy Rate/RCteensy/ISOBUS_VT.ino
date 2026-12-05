@@ -232,6 +232,9 @@ const uint16_t VT_ID_P_BAR = 2552;			// fill rectangle, the whole inside of the 
 const uint16_t VT_ID_P_BAR_EMPTY = 2553;	// silver cover from the top, its height = the empty part: the level rises
 											// from the bottom (Change Size keeps the top-left corner)
 const uint16_t VT_ID_P_BAR_PCT = 2554;		// level as one text, "62%", centred over the bar (2555-2556 no longer used)
+const uint16_t VT_ID_P_RATE_C = 2558;		// Fan_Monitor_Design.md: everything after Actual, hidden for a fan
+const uint16_t VT_ID_SKM_PRODUCT_FAN = 1113;	// the product page's keys for a fan: Home, Setup
+const uint16_t VT_ID_SKM_PSET_FAN = 1114;		// the settings page's keys for a fan: Home, Back
 const uint16_t VT_ID_P_PWM_CONTAINER = 2557;	// PWM label, value, % and - / +: always shown and active; - / + disabled in auto
 const uint8_t VT_KEYCODE_P_TANK = 82;
 const uint8_t VT_KEYCODE_P_AREA = 83;
@@ -393,7 +396,21 @@ const uint16_t VT_ID_SET_TONE_LABEL = 3465;		// "Message beep" (all products)
 const uint16_t VT_ID_SET_TONE = 3466;			// input list Off / On
 const uint16_t VT_ID_SET_TONE_VAR = 3467;
 const uint16_t VT_ID_SET_TONE_ITEM_BASE = 3472;	// 3472-3473
-const uint8_t VT_TYPE_ITEMS = 5;				// RC's control types without Fan (§ 21.14)
+const uint8_t VT_TYPE_ITEMS = 6;				// RC's control types 0-5, Fan = monitor only (Fan_Monitor_Design.md)
+// setup page (Fan_Monitor_Design.md): the rate lines (Quantity, Meter cal, Base rate, Tank size) in a container hidden
+// for a fan; the fan's lines (Pulses / rev, Low RPM, High RPM) in one shown in their place
+const uint16_t VT_ID_SET_RATE_C = 3474;
+const uint16_t VT_ID_SET_FAN_C = 3475;			// fan IDs 3474-3479 and 3483-3488 (3480-3482 are the minimum list items)
+const uint16_t VT_ID_SET_FAN_PPR_LABEL = 3476;	// "Pulses / rev"
+const uint16_t VT_ID_SET_FAN_LOW_LABEL = 3477;	// "Low RPM"
+const uint16_t VT_ID_SET_FAN_HIGH_LABEL = 3478;	// "High RPM"
+const uint16_t VT_ID_SET_FAN_PPR = 3479;		// input number, hundredths of pulses per rev (the meter cal)
+const uint16_t VT_ID_SET_FAN_PPR_VAR = 3483;
+const uint16_t VT_ID_SET_FAN_LOW = 3484;		// input number, rpm, 0 = off
+const uint16_t VT_ID_SET_FAN_LOW_VAR = 3485;
+const uint16_t VT_ID_SET_FAN_HIGH = 3486;
+const uint16_t VT_ID_SET_FAN_HIGH_VAR = 3487;
+const uint16_t VT_ID_SET_FAN_RPM_UNIT = 3488;	// "rpm"
 const uint16_t VT_ID_SET_NAME = 3420;			// input string
 const uint16_t VT_ID_SET_TYPE = 3421;			// input lists and their variables
 const uint16_t VT_ID_SET_TYPE_VAR = 3422;
@@ -501,6 +518,9 @@ uint32_t VT_SentPTarget;
 uint32_t VT_SentPActual;
 uint32_t VT_SentPOpRate;
 uint32_t VT_SentPPWM;
+uint32_t VT_SentPRateShown;			// Fan_Monitor_Design.md: the product page's rate lines
+uint32_t VT_SentPSkm;					// its soft key mask (product or fan)
+uint32_t VT_SentSetSkm;					// the settings page's soft key mask (product or fan)
 uint32_t VT_SentPMinusEnabled;	// - / + enabled in manual only
 uint32_t VT_SentPPlusEnabled;
 uint32_t VT_SentPPmFace;		// - / + face colour
@@ -560,7 +580,12 @@ const uint8_t VT_SET_SENT_BAND = 17;
 const uint8_t VT_SET_SENT_BAND_SHOWN = 18;
 const uint8_t VT_SET_SENT_ENABLED = 19;			// § 7.3
 const uint8_t VT_SET_SENT_TONE = 20;			// § 7.4
-const uint8_t VT_SET_SENT_COUNT = 21;
+const uint8_t VT_SET_SENT_RATE_SHOWN = 21;		// Fan_Monitor_Design.md
+const uint8_t VT_SET_SENT_FAN_SHOWN = 22;
+const uint8_t VT_SET_SENT_FAN_PPR = 23;
+const uint8_t VT_SET_SENT_FAN_LOW = 24;
+const uint8_t VT_SET_SENT_FAN_HIGH = 25;
+const uint8_t VT_SET_SENT_COUNT = 26;
 uint32_t VT_SentSet[VT_SET_SENT_COUNT];
 uint32_t VT_SentPid[VT_PID_FIELDS];
 uint32_t VT_SentPidTimedShown;
@@ -976,20 +1001,18 @@ uint32_t VT_CRC32(const std::vector<uint8_t>& data)
 	return ~crc;
 }
 
-// the type list has no Fan (§ 21.14): list index 0-3 = control types 0-3, index 4 = Combo Timed (5)
+// the type list = RC's control types 0-5 (Fan back, monitor only: Fan_Monitor_Design.md)
 uint8_t VT_TypeFromIndex(uint32_t Index)
 {
 	uint8_t Result = StandardValve_ct;
-	if (Index < Fan_ct) Result = static_cast<uint8_t>(Index);
-	else if (Index == Fan_ct) Result = TimedCombo_ct;
+	if (Index <= TimedCombo_ct) Result = static_cast<uint8_t>(Index);
 	return Result;
 }
 
 uint8_t VT_IndexFromType(uint8_t Type)
 {
 	uint8_t Result = 0;
-	if (Type < Fan_ct) Result = Type;
-	else if (Type == TimedCombo_ct) Result = Fan_ct;
+	if (Type <= TimedCombo_ct) Result = Type;
 	return Result;
 }
 
@@ -1007,12 +1030,13 @@ FLASHMEM void VT_BuildProductSettings()
 		"Base rate", "Tank size" };
 	// § 23 V6: Product (enabled, first: Rx_HandBack_vs_OffMap_Design.md § 7.3, user 2026-12-04), Name, Type, Quantity,
 	// Meter cal, Base rate, Tank size; density and minimum on the More page (V7)
-	VT_Child set[1 + 7 + 18 + 2];
+	// From Quantity down (y 186) the rate lines are in a container hidden for a fan, the fan's lines in one in their
+	// place (Fan_Monitor_Design.md)
+	VT_Child set[1 + 3 + 6 + 2 + 2];
 	n = 0;
 	set[n++] = { VT_ID_SET_TITLE, 0, 8 };
 	set[n++] = { VT_ID_SET_ENABLED_LABEL, 5, 60 };
-	const uint8_t SetLines[6] = { 0, 1, 2, 3, VT_SET_LINE_BASERATE, VT_SET_LINE_TANKSIZE };
-	for (uint8_t i = 0; i < 6; i++) set[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + SetLines[i]), 5, static_cast<int16_t>(104 + 44 * i) };
+	for (uint8_t i = 0; i < 2; i++) set[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + i), 5, static_cast<int16_t>(104 + 44 * i) };
 	// each input after its frame (drawn first), 2 px up and left (§ 21.12)
 	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 54 - VT_FRAME };
 	set[n++] = { VT_ID_SET_ENABLED, 200, 54 };
@@ -1020,17 +1044,8 @@ FLASHMEM void VT_BuildProductSettings()
 	set[n++] = { VT_ID_SET_NAME, 200, 98 };
 	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 142 - VT_FRAME };
 	set[n++] = { VT_ID_SET_TYPE, 200, 142 };
-	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 186 - VT_FRAME };
-	set[n++] = { VT_ID_SET_QTY, 200, 186 };
-	set[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 230 - VT_FRAME };	// meter cal under the quantity (§ 21.14)
-	set[n++] = { VT_ID_SET_METERCAL, 200, 230 };
-	set[n++] = { VT_ID_SET_METERCAL_UNIT, 320, 236 };
-	set[n++] = { VT_ID_FRAME_24, 200 - VT_FRAME, 276 - VT_FRAME };	// base rate: the product page's old input (same variable)
-	set[n++] = { VT_ID_P_OPRATE, 200, 276 };
-	set[n++] = { VT_ID_SET_BASERATE_UNIT, 320, 280 };
-	set[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 318 - VT_FRAME };
-	set[n++] = { VT_ID_SET_TANKSIZE, 200, 318 };
-	set[n++] = { VT_ID_SET_TANKSIZE_UNIT, 320, 324 };
+	set[n++] = { VT_ID_SET_RATE_C, 0, 186 - VT_FRAME };
+	set[n++] = { VT_ID_SET_FAN_C, 0, 186 - VT_FRAME };
 	set[n++] = { VT_ID_SET_STATUS, 5, 410 };
 	set[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PSET, VT_ID_SKM_PSET, set, n);
@@ -1038,6 +1053,48 @@ FLASHMEM void VT_BuildProductSettings()
 	w.NumberVariable(VT_ID_SET_TANKSIZE_VAR);
 	w.OutputString(VT_ID_SET_TANKSIZE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
 	w.OutputString(VT_ID_SET_BASERATE_UNIT, 120, 20, VT_ID_FONT_NORMAL, 10, "");
+	// the rate lines, relative to y 186 - VT_FRAME: Quantity, Meter cal, Base rate, Tank size
+	const VT_Child rateLines[] = {
+		{ static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + 2), 5, 6 + VT_FRAME },
+		{ static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + 3), 5, 50 + VT_FRAME },
+		{ static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_BASERATE), 5, 94 + VT_FRAME },
+		{ static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_TANKSIZE), 5, 138 + VT_FRAME },
+		{ VT_ID_FRAME_LIST, 200 - VT_FRAME, 0 },
+		{ VT_ID_SET_QTY, 200, VT_FRAME },
+		{ VT_ID_FRAME_28, 200 - VT_FRAME, 44 },	// meter cal under the quantity (§ 21.14)
+		{ VT_ID_SET_METERCAL, 200, 44 + VT_FRAME },
+		{ VT_ID_SET_METERCAL_UNIT, 320, 50 + VT_FRAME },
+		{ VT_ID_FRAME_24, 200 - VT_FRAME, 90 },	// base rate: the product page's old input (same variable)
+		{ VT_ID_P_OPRATE, 200, 90 + VT_FRAME },
+		{ VT_ID_SET_BASERATE_UNIT, 320, 94 + VT_FRAME },
+		{ VT_ID_FRAME_28, 200 - VT_FRAME, 132 },
+		{ VT_ID_SET_TANKSIZE, 200, 132 + VT_FRAME },
+		{ VT_ID_SET_TANKSIZE_UNIT, 320, 138 + VT_FRAME } };
+	w.Container(VT_ID_SET_RATE_C, VT_MASK_SIZE, 160 + 2 * VT_FRAME, rateLines, 15);
+	// a fan's lines (Fan_Monitor_Design.md): pulses per rev (the meter cal), the alarm limits
+	const VT_Child fanLines[] = {
+		{ VT_ID_SET_FAN_PPR_LABEL, 5, 6 + VT_FRAME },
+		{ VT_ID_SET_FAN_LOW_LABEL, 5, 50 + VT_FRAME },
+		{ VT_ID_SET_FAN_HIGH_LABEL, 5, 94 + VT_FRAME },
+		{ VT_ID_FRAME_28, 200 - VT_FRAME, 0 },
+		{ VT_ID_SET_FAN_PPR, 200, VT_FRAME },
+		{ VT_ID_FRAME_28, 200 - VT_FRAME, 44 },
+		{ VT_ID_SET_FAN_LOW, 200, 44 + VT_FRAME },
+		{ VT_ID_SET_FAN_RPM_UNIT, 320, 50 + VT_FRAME },
+		{ VT_ID_FRAME_28, 200 - VT_FRAME, 88 },
+		{ VT_ID_SET_FAN_HIGH, 200, 88 + VT_FRAME },
+		{ VT_ID_SET_FAN_RPM_UNIT, 320, 94 + VT_FRAME } };
+	w.Container(VT_ID_SET_FAN_C, VT_MASK_SIZE, 116 + 2 * VT_FRAME, fanLines, 11, true);	// hidden until the scan shows it
+	w.OutputString(VT_ID_SET_FAN_PPR_LABEL, 180, 20, VT_ID_FONT_NORMAL, 12, "Pulses / rev");
+	w.OutputString(VT_ID_SET_FAN_LOW_LABEL, 180, 20, VT_ID_FONT_NORMAL, 7, "Low RPM");
+	w.OutputString(VT_ID_SET_FAN_HIGH_LABEL, 180, 20, VT_ID_FONT_NORMAL, 8, "High RPM");
+	w.InputNumber(VT_ID_SET_FAN_PPR, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_FAN_PPR_VAR, 1, 1000000UL, 0.01f, 2);	// 0.01 - 10,000
+	w.NumberVariable(VT_ID_SET_FAN_PPR_VAR);
+	w.InputNumber(VT_ID_SET_FAN_LOW, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_FAN_LOW_VAR, 0, TC_MaxFanRPM, 1.0f, 0);	// 0 = off
+	w.NumberVariable(VT_ID_SET_FAN_LOW_VAR);
+	w.InputNumber(VT_ID_SET_FAN_HIGH, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_FAN_HIGH_VAR, 0, TC_MaxFanRPM, 1.0f, 0);
+	w.NumberVariable(VT_ID_SET_FAN_HIGH_VAR);
+	w.OutputString(VT_ID_SET_FAN_RPM_UNIT, 96, 20, VT_ID_FONT_NORMAL, 3, "rpm");
 
 	// § 23 V7: the More page, density and minimum (same objects as before), a line every 44 from y 54, then the rate
 	// alarm and the message beep (Rx_HandBack_vs_OffMap_Design.md § 7.4, all products)
@@ -1075,8 +1132,8 @@ FLASHMEM void VT_BuildProductSettings()
 	}
 	w.InputString(VT_ID_SET_NAME, 160, 28, VT_ID_FONT_NORMAL, TC_NameLength);
 
-	// RC's, as TC_ControlTypeName, without Fan (§ 21.14: no fan on the VT until a fan batch); VT_TypeIndex maps
-	const char* TypeItems[VT_TYPE_ITEMS] = { "Standard valve", "Combo Close", "Motor", "Motor/Weight", "Combo Timed" };
+	// RC's, as TC_ControlTypeName; Fan = monitor only (Fan_Monitor_Design.md)
+	const char* TypeItems[VT_TYPE_ITEMS] = { "Standard valve", "Combo Close", "Motor", "Motor/Weight", "Fan", "Combo Timed" };
 	// RC's units in UnitTable order (the index is the setting), then Auto of each type (Units_Plan.md § 9)
 	const char* QtyItems[TC_QTY_SETTINGS] = { "Imp. gallons", "US gallons", "Litres", "Lbs", "kg", "Tonnes", "Seeds", "kSeeds",
 		"Auto (volume)", "Auto (mass)", "Auto (seeds)" };
@@ -1471,6 +1528,9 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t CalOKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_RUN, VT_ID_KEY_BASE + VT_KEY_BACK };
 	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 5);
+	const uint16_t FanKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// Fan_Monitor_Design.md
+	w.SoftKeyMask(VT_ID_SKM_PRODUCT_FAN, FanKeys, 2);
+	w.SoftKeyMask(VT_ID_SKM_PSET_FAN, BackKeys, 2);		// a fan's settings: no Cal, PID, PID 2 or More
 	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 6);
@@ -1491,31 +1551,36 @@ FLASHMEM void VT_BuildPool()
 	// five lines evenly spaced beside the tank bar (user 2026-11-30): values at y 60, 107, 154, 201, 248 (47 apart), so
 	// the last line's - / + end at y 274 with the bar. Buttons sit 7 above their value line, the PWM line's container 8.
 	page[n++] = { VT_ID_P_LABEL_BASE + 0, 5, 60 };
-	page[n++] = { VT_ID_P_LABEL_BASE + 1, 5, 107 };
 	// read-only values: a 1 px frame just before each (§ 21.17); 16 px left of the other pages (x 184 / 304) so
 	// "Imp Gal/ac" ends at 424, clear of the tank bar (436)
 	page[n++] = { VT_ID_FFRAME_110, 184 - VT_FRAME, 60 - VT_FRAME };
 	page[n++] = { VT_ID_P_ACTUAL, 184, 60 };
 	page[n++] = { VT_ID_P_ACTUAL_UNIT, 304, 60 };
-	page[n++] = { VT_ID_FFRAME_110, 184 - VT_FRAME, 107 - VT_FRAME };
-	page[n++] = { VT_ID_P_TARGET, 184, 107 };
-	page[n++] = { VT_ID_P_TARGET_UNIT, 304, 107 };
-	page[n++] = { VT_ID_P_TANK_BTN, 5, 147 };
-	page[n++] = { VT_ID_FFRAME_110, 184 - VT_FRAME, 154 - VT_FRAME };
-	page[n++] = { VT_ID_P_TANK, 184, 154 };
-	page[n++] = { VT_ID_P_TANK_UNIT, 304, 154 };
-	page[n++] = { VT_ID_P_AREA_BTN, 5, 194 };
-	page[n++] = { VT_ID_FFRAME_110, 184 - VT_FRAME, 201 - VT_FRAME };
-	page[n++] = { VT_ID_P_AREA, 184, 201 };
-	page[n++] = { VT_ID_P_AREA_UNIT, 304, 201 };
-	// tank bar, vertical down the right edge beside the value lines (user 2026-11-30): frame y 54-274, the % centred above it
-	page[n++] = { VT_ID_BFRAME_BAR, 436, 54 };		// to the mask's right edge (480): room for - / + beside it
-	page[n++] = { VT_ID_P_BAR, 438, 56 };
-	page[n++] = { VT_ID_P_BAR_EMPTY, 438, 56 };		// after the fill: drawn over it
-	page[n++] = { VT_ID_P_BAR_PCT, 432, 32 };		// "62%" as one centred text, 48 wide over the 44 wide bar
-	page[n++] = { VT_ID_P_PWM_CONTAINER, 0, 240 };	// value line y 248
+	// Fan_Monitor_Design.md: everything after Actual in one container from y 32 (the bar's %), hidden for a fan
+	page[n++] = { VT_ID_P_RATE_C, 0, 32 };
 	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PRODUCT, VT_ID_SKM_PRODUCT, page, n);
+	// the rate lines, at their page positions less 32
+	const VT_Child rateLines[] = {
+		{ VT_ID_P_LABEL_BASE + 1, 5, 107 - 32 },
+		{ VT_ID_FFRAME_110, 184 - VT_FRAME, 107 - VT_FRAME - 32 },
+		{ VT_ID_P_TARGET, 184, 107 - 32 },
+		{ VT_ID_P_TARGET_UNIT, 304, 107 - 32 },
+		{ VT_ID_P_TANK_BTN, 5, 147 - 32 },
+		{ VT_ID_FFRAME_110, 184 - VT_FRAME, 154 - VT_FRAME - 32 },
+		{ VT_ID_P_TANK, 184, 154 - 32 },
+		{ VT_ID_P_TANK_UNIT, 304, 154 - 32 },
+		{ VT_ID_P_AREA_BTN, 5, 194 - 32 },
+		{ VT_ID_FFRAME_110, 184 - VT_FRAME, 201 - VT_FRAME - 32 },
+		{ VT_ID_P_AREA, 184, 201 - 32 },
+		{ VT_ID_P_AREA_UNIT, 304, 201 - 32 },
+		// tank bar, vertical down the right edge beside the value lines (user 2026-11-30): frame y 54-274, the % centred above it
+		{ VT_ID_BFRAME_BAR, 436, 54 - 32 },		// to the mask's right edge (480): room for - / + beside it
+		{ VT_ID_P_BAR, 438, 56 - 32 },
+		{ VT_ID_P_BAR_EMPTY, 438, 56 - 32 },	// after the fill: drawn over it
+		{ VT_ID_P_BAR_PCT, 432, 0 },			// "62%" as one centred text, 48 wide over the 44 wide bar
+		{ VT_ID_P_PWM_CONTAINER, 0, 240 - 32 } };	// value line y 248
+	w.Container(VT_ID_P_RATE_C, VT_MASK_SIZE, 290 - 32, rateLines, 17);
 	w.OutputString(VT_ID_P_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
 	for (uint8_t k = 0; k < VT_P_LINES; k++)
 	{
@@ -1928,6 +1993,9 @@ void VT_ForgetSent()
 	VT_SentPActual = VT_UNSENT;
 	VT_SentPOpRate = VT_UNSENT;
 	VT_SentPPWM = VT_UNSENT;
+	VT_SentPRateShown = VT_UNSENT;
+	VT_SentPSkm = VT_UNSENT;
+	VT_SentSetSkm = VT_UNSENT;
 	VT_SentPMinusEnabled = VT_UNSENT;
 	VT_SentPPlusEnabled = VT_UNSENT;
 	VT_SentPPmFace = VT_UNSENT;
@@ -2173,7 +2241,8 @@ float VT_UPMtoPerHa(uint8_t r, float upm)
 const char* VT_UnitText(uint8_t r)
 {
 	const char* Result = "/min";
-	if (VT_PerHa(r)) Result = VT_PerAreaUnit(r);
+	if (TC_IsFan(r)) Result = "rpm";	// Fan_Monitor_Design.md
+	else if (VT_PerHa(r)) Result = VT_PerAreaUnit(r);
 	return Result;
 }
 
@@ -2182,6 +2251,13 @@ const char* VT_StateText(uint8_t r)
 	const char* Result = "Off";
 	if (r < TCmaxRates && !TC_ProductOn(r)) Result = "Disabled";	// first: the operator's choice explains the rest (§ 7.3)
 	else if (!SensorConnected[r]) Result = "No comm";
+	else if (TC_IsFan(r))
+	{
+		// Fan_Monitor_Design.md: its alarm, else running or off
+		if (TC_AlarmKind[r] == TC_ALARM_HIGH) Result = "High";
+		else if (TC_AlarmKind[r] == TC_ALARM_LOW) Result = "Low";
+		else if (TC_FanRPM(r) > 0.0f) Result = "Running";
+	}
 	else if (TC_DrivesProducts() && r < TCmaxRates && !VT_HasUnits(r)) Result = "No units";
 	else if (Applying[r]) Result = "Applying";
 	return Result;
@@ -2189,7 +2265,12 @@ const char* VT_StateText(uint8_t r)
 
 void VT_RowValues(uint8_t r, uint32_t& target, uint32_t& actual)
 {
-	if (TC_DrivesProducts() && r < TCmaxRates)
+	if (TC_IsFan(r))
+	{
+		target = 0;		// a fan has no target (monitor only, Fan_Monitor_Design.md)
+		actual = VT_Tenths(TC_FanRPM(r));
+	}
+	else if (TC_DrivesProducts() && r < TCmaxRates)
 	{
 		target = VT_Tenths(VT_RateOut(r, TC_EffectiveRate(r)));	// the TC's rate with 158 = 1, else the operator's
 		actual = VT_Tenths(VT_RateOut(r, TC_ActualRate(r)));
@@ -2301,7 +2382,7 @@ uint8_t VT_RxState(uint8_t r)
 // rates). The bar says so (user 2026-12-01).
 bool VT_NoTcRate(uint8_t r)
 {
-	return TC_InCommand && TC_ProductOn(r) && VT_RxState(r) == VT_RX_NO_MAP;	// not for a disabled product (§ 7.3)
+	return TC_InCommand && TC_ProductOn(r) && !TC_IsFan(r) && VT_RxState(r) == VT_RX_NO_MAP;	// not for a disabled product (§ 7.3) or a fan
 }
 
 
@@ -2332,7 +2413,7 @@ void VT_ScanKeys(uint8_t& budget)
 	bool noMap = false;
 	for (uint8_t i = 0; i < VT_ProductCount(); i++)
 	{
-		if (!TC_ProductOn(i)) continue;		// a disabled product isn't in the all-products key (§ 7.3)
+		if (!TC_ProductOn(i) || TC_IsFan(i)) continue;		// a disabled product (§ 7.3) or a fan isn't in the all-products key
 		enabled++;
 		uint8_t rx = VT_RxState(i);
 		if (rx == VT_RX_MAP || rx == VT_RX_DEFAULT || rx == VT_RX_HANDBACK) on++;	// a hand-back is on (normal, § 7.4)
@@ -2355,7 +2436,7 @@ void VT_ScanKeys(uint8_t& budget)
 	// green while Rx is on (map rate, the default rate off the map, or handed back: normal under ISO, § 7.4), teal off or
 	// the product disabled (§ 7.3), red without a TC rate
 	rx = (state == VT_RX_MAP || state == VT_RX_DEFAULT || state == VT_RX_HANDBACK) ? VT_GREEN : ((state == VT_RX_NO_MAP) ? VT_RED : VT_TEAL);
-	if (!TC_ProductOn(r)) rx = VT_TEAL;
+	if (!TC_ProductOn(r) || TC_IsFan(r)) rx = VT_TEAL;
 #endif
 	VT_SendKeyColour(VT_KEY_RX, rx, budget);
 	VT_SendKeyColour(VT_KEY_AUTO, AutoOn[r] ? VT_GREEN : VT_TEAL, budget);
@@ -2415,6 +2496,15 @@ void VT_ScanRun(uint8_t& budget)
 void VT_ScanProduct(uint8_t& budget)
 {
 	uint8_t r = VT_Selected;
+	// Fan_Monitor_Design.md: a fan shows Actual (rpm) only, with Home and Setup keys
+	bool fan = TC_IsFan(r);
+	VT_SendShown(VT_ID_P_RATE_C, !fan, VT_SentPRateShown, budget);
+	uint16_t skm = fan ? VT_ID_SKM_PRODUCT_FAN : VT_ID_SKM_PRODUCT;
+	if (skm != VT_SentPSkm && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_softkey_mask(isobus::VirtualTerminalClient::MaskType::DataMask, VT_ID_MASK_PRODUCT, skm)) VT_SentPSkm = skm;
+	}
 	uint32_t target, actual;
 	VT_RowValues(r, target, actual);
 	VT_SendNumber(VT_ID_P_TARGET_VAR, target, VT_SentPTarget, budget);
@@ -2492,6 +2582,7 @@ void VT_StatusText(uint8_t r, char* out, size_t size)
 {
 	if (r < TCmaxRates && !TC_ProductOn(r)) snprintf(out, size, "Off: disabled");	// § 7.3, first (as the run page row)
 	else if (!SensorConnected[r]) snprintf(out, size, "No comm");
+	else if (TC_IsFan(r)) snprintf(out, size, "Fan: monitor only");	// Fan_Monitor_Design.md
 	else if (TC_DrivesProducts() && r < TCmaxRates && !VT_HasUnits(r)) snprintf(out, size, "No units");
 	// a TC rate of 0 (e.g. a module at a 0% share): the target is 0, so it isn't applying, but say why (Q4, user 2026-12-04)
 	else if (MasterOn && AutoOn[r] && (VT_RxState(r) == VT_RX_MAP || VT_RxState(r) == VT_RX_DEFAULT) && TC_EffectiveRate(r) <= 0.0f) snprintf(out, size, "Applying: TC rate 0");
@@ -2663,6 +2754,22 @@ void VT_ScanSettings(uint8_t& budget)
 	if (alarm) VT_SendNumber(VT_ID_SET_BAND_VAR, TCset.AlarmBand[r], VT_SentSet[VT_SET_SENT_BAND], budget);
 	VT_SendNumber(VT_ID_SET_ENABLED_VAR, TC_ProductOn(r) ? 1 : 0, VT_SentSet[VT_SET_SENT_ENABLED], budget);	// § 7.3
 	VT_SendNumber(VT_ID_SET_TONE_VAR, TCset.NoteTone, VT_SentSet[VT_SET_SENT_TONE], budget);				// § 7.4
+	// Fan_Monitor_Design.md: a fan's lines in place of the rate lines, and its keys (Home, Back)
+	bool fan = TC_IsFan(r);
+	uint16_t skm = fan ? VT_ID_SKM_PSET_FAN : VT_ID_SKM_PSET;
+	if (skm != VT_SentSetSkm && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_softkey_mask(isobus::VirtualTerminalClient::MaskType::DataMask, VT_ID_MASK_PSET, skm)) VT_SentSetSkm = skm;
+	}
+	VT_SendShown(VT_ID_SET_RATE_C, !fan, VT_SentSet[VT_SET_SENT_RATE_SHOWN], budget);
+	VT_SendShown(VT_ID_SET_FAN_C, fan, VT_SentSet[VT_SET_SENT_FAN_SHOWN], budget);
+	if (fan)
+	{
+		VT_SendNumber(VT_ID_SET_FAN_PPR_VAR, static_cast<uint32_t>(Sensor[r].MeterCal * 100.0f + 0.5f), VT_SentSet[VT_SET_SENT_FAN_PPR], budget);
+		VT_SendNumber(VT_ID_SET_FAN_LOW_VAR, TCset.FanLowRPM[r], VT_SentSet[VT_SET_SENT_FAN_LOW], budget);
+		VT_SendNumber(VT_ID_SET_FAN_HIGH_VAR, TCset.FanHighRPM[r], VT_SentSet[VT_SET_SENT_FAN_HIGH], budget);
+	}
 }
 
 // the selected product's PID fields: First - Last (the PID page or the advanced page)
@@ -2732,7 +2839,7 @@ void VT_UpdateNotes()
 	for (uint8_t i = 0; i < VT_ProductCount() && i < TCmaxRates; i++)
 	{
 		uint8_t rx = VT_RxState(i);
-		bool on = TC_ProductOn(i);
+		bool on = TC_ProductOn(i) && !TC_IsFan(i);	// a fan has no Rx (Fan_Monitor_Design.md)
 		// the TC's 158 went 1 -> 0 while Rx is on here (§ 7.8: not the board's own refusal, which the operator chose)
 		if (on && rx == VT_RX_HANDBACK && (VT_NotePrevRx[i] == VT_RX_MAP || VT_NotePrevRx[i] == VT_RX_DEFAULT)) VT_NoteAdd(handBack, sizeof(handBack), i);
 		VT_NotePrevRx[i] = rx;
@@ -2842,10 +2949,15 @@ void VT_Scan()
 	// The text flashes as RC's alarm button: every 0.5 s it swaps between "Rate low (N)" and "<n>. <name>", silenced
 	// or not (user 2026-12-04). Own timer: a key forces an early scan, which mustn't flip it.
 	uint8_t alarmCount = TC_AlarmCount(true);
+	// the alarm text before this scan's: the bar shows once either half of the flashing pair is on the VT. Checked
+	// only against this scan's new text, it never matched (it changes every scan and goes out after the check), so the
+	// bar showed only after a key's early scan (fan bench 2026-12-04).
+	static char prevAlarmText[VT_MAX_TEXT + 1] = "";
 	if (alarmCount > 0)
 	{
 		if (static_cast<int32_t>(millis() - VT_AlarmFlipAt) >= 0)
 		{
+			strcpy(prevAlarmText, VT_Str[VT_SLOT_ALARM].Want);
 			VT_AlarmFlash = !VT_AlarmFlash;
 			VT_AlarmFlipAt = millis() + VT_ALARM_FLASH_MS;
 		}
@@ -2854,6 +2966,7 @@ void VT_Scan()
 		if (VT_AlarmFlash)
 		{
 			const char* kind = (TC_AlarmKind[a] == TC_ALARM_HIGH) ? "Rate high" : "Rate low";
+			if (TC_IsFan(a)) kind = (TC_AlarmKind[a] == TC_ALARM_HIGH) ? "Fan high" : "Fan low";	// Fan_Monitor_Design.md
 			if (alarmCount > 1) snprintf(alarmText, sizeof(alarmText), "%s (%u)", kind, alarmCount);
 			else snprintf(alarmText, sizeof(alarmText), "%s", kind);
 		}
@@ -2869,9 +2982,11 @@ void VT_Scan()
 	{
 		VT_AlarmFlash = false;		// the next alarm starts on "Rate low" / "Rate high"
 		VT_AlarmFlipAt = millis();
+		prevAlarmText[0] = 0;		// no stale text from an earlier alarm
 	}
 	const VT_StringSlot& alarmSlot = VT_Str[VT_SLOT_ALARM];
-	bool alarmTextThere = alarmSlot.SentValid && (strcmp(alarmSlot.Want, alarmSlot.Sent) == 0);
+	bool alarmTextThere = alarmSlot.SentValid && (strcmp(alarmSlot.Want, alarmSlot.Sent) == 0
+		|| (prevAlarmText[0] != 0 && strcmp(prevAlarmText, alarmSlot.Sent) == 0));
 	bool alarmShown = (alarmCount > 0) && (alarmTextThere || VT_SentAlarmShown == 1);
 	uint8_t barBudget = 2;		// its own: the pages' number budget is spent below
 	VT_SendShown(VT_ID_ALARM_C, alarmShown, VT_SentAlarmShown, barBudget);
@@ -2912,7 +3027,7 @@ void VT_Scan()
 	else if (shown == TC_QTY_KG) DensityUnit = "kg/m3";	// § 21.18 D1 (stored kg per litre)
 	else if (shown == TC_QTY_TONNE) DensityUnit = "t/m3";
 	VT_Want(VT_SLOT_SET_DENSITY_UNIT, DensityUnit);
-	VT_Want(VT_SLOT_SET_STATUS, (TCset.UnitsPerISO[r] > 0.0f) ? " " : "Set the density value: rate not applied");
+	VT_Want(VT_SLOT_SET_STATUS, (TCset.UnitsPerISO[r] > 0.0f || TC_IsFan(r)) ? " " : "Set the density value: rate not applied");
 
 	// product page
 	VT_Want(VT_SLOT_P_TITLE, text);
@@ -3120,7 +3235,8 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				break;
 			case VT_KEY_RX:
 #if TC_RX_DDIS
-				TC_SetVrOff(r, !TCset.VrOff[r]);
+				if (TC_IsFan(r)) VT_Message("A fan is monitor only");
+				else TC_SetVrOff(r, !TCset.VrOff[r]);
 #else
 				VT_Message("No Rx in this build");
 #endif
@@ -3129,8 +3245,15 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 #if TC_RX_DDIS
 			{
 				// as RC's one Rx button: all on -> all off, otherwise all on
-				bool AllOn = (VT_ProductsWithVR() == VT_ProductCount());
-				for (uint8_t i = 0; i < VT_ProductCount(); i++) TC_SetVrOff(i, AllOn);
+				bool AllOn = true;
+				for (uint8_t i = 0; i < VT_ProductCount(); i++)
+				{
+					if (!TC_IsFan(i) && TCset.VrOff[i]) AllOn = false;	// a fan has no Rx (Fan_Monitor_Design.md)
+				}
+				for (uint8_t i = 0; i < VT_ProductCount(); i++)
+				{
+					if (!TC_IsFan(i)) TC_SetVrOff(i, AllOn);
+				}
 			}
 #else
 				VT_Message("No Rx in this build");
@@ -3146,7 +3269,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else if (!TC_AogTcSeen()) VT_Message("Sections: on terminal");	// not AOG-TC: only the local off mask works
 				break;
 			case VT_KEY_AUTO:
-				if (Sensor[r].ControlType == Fan_ct && AutoOn[r]) VT_Message("A fan is always auto");
+				if (TC_IsFan(r)) VT_Message("A fan is monitor only");	// Fan_Monitor_Design.md
 				else
 				{
 					VT_StopHold();
@@ -3223,23 +3346,36 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_ShowMask(VT_ID_MASK_PSET);
 				break;
 			case VT_KEY_PID:
-				VT_ShowMask(VT_ID_MASK_PID);
+				if (TC_IsFan(r)) VT_Message("A fan is monitor only: no PID");	// Fan_Monitor_Design.md
+				else VT_ShowMask(VT_ID_MASK_PID);
 				break;
 			case VT_KEY_PID2:
-				VT_ShowMask(VT_ID_MASK_PIDA);
+				if (TC_IsFan(r)) VT_Message("A fan is monitor only: no PID");
+				else VT_ShowMask(VT_ID_MASK_PIDA);
 				break;
 			// § 23: tank page, More page, Fill, Reset with the Yes / No page
 			case VT_KEY_TANK:
 				VT_StopHold();
-				VT_SentTLeft = VT_UNSENT;		// this product's values
-				VT_SentTSize = VT_UNSENT;
-				VT_SentTApplied = VT_UNSENT;
-				VT_SentTArea = VT_UNSENT;
-				VT_ShowMask(VT_ID_MASK_TANK);
+				if (TC_IsFan(r))
+				{
+					VT_Message("A fan is monitor only");	// Fan_Monitor_Design.md
+				}
+				else
+				{
+					VT_SentTLeft = VT_UNSENT;		// this product's values
+					VT_SentTSize = VT_UNSENT;
+					VT_SentTApplied = VT_UNSENT;
+					VT_SentTArea = VT_UNSENT;
+					VT_ShowMask(VT_ID_MASK_TANK);
+				}
 				break;
 			case VT_KEY_MORE:
-				VT_ForgetSettingsSent();
-				VT_ShowMask(VT_ID_MASK_MORE);
+				if (TC_IsFan(r)) VT_Message("A fan is monitor only");	// Fan_Monitor_Design.md
+				else
+				{
+					VT_ForgetSettingsSent();
+					VT_ShowMask(VT_ID_MASK_MORE);
+				}
 				break;
 			case VT_KEY_FILL:
 			{
@@ -3454,6 +3590,9 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 	else if (id == VT_ID_SET_BAND || id == VT_ID_SET_BAND_VAR) error = TC_SetAlarmBand(r, value);
 	else if (id == VT_ID_SET_ENABLED || id == VT_ID_SET_ENABLED_VAR) TC_SetProductOn(r, value != 0);	// § 7.3
 	else if (id == VT_ID_SET_TONE || id == VT_ID_SET_TONE_VAR) TC_SetNoteTone(value != 0);				// § 7.4
+	else if (id == VT_ID_SET_FAN_PPR || id == VT_ID_SET_FAN_PPR_VAR) error = TC_SetMeterCalVT(r, value * 0.01f);	// Fan_Monitor_Design.md
+	else if (id == VT_ID_SET_FAN_LOW || id == VT_ID_SET_FAN_LOW_VAR) error = TC_SetFanLimit(r, false, value);
+	else if (id == VT_ID_SET_FAN_HIGH || id == VT_ID_SET_FAN_HIGH_VAR) error = TC_SetFanLimit(r, true, value);
 	else if (id == VT_ID_SET_MINVALUE || id == VT_ID_SET_MINVALUE_VAR)
 	{
 		float minValue = value * 0.1f;

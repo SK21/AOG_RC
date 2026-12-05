@@ -35,8 +35,16 @@ void AdjustFlow()
 				break;
 
 			case Motor_ct:
-			case Fan_ct:
 				SetPWM(i, (SensorConnected[i] && Applying[i]) ? clamped : 0.0f);
+				break;
+
+			case Fan_ct:
+#if ISOBUS_VT
+				Sensor[i].PWM = 0.0f;	// monitor only on the VT build: RPM and alarms, no output (Fan_Monitor_Design.md)
+				SetPWM(i, 0.0f);
+#else
+				SetPWM(i, (SensorConnected[i] && Applying[i]) ? clamped : 0.0f);
+#endif
 				break;
 
 			case ComboClose_ct:

@@ -78,7 +78,8 @@ const uint16_t TC_DDI_TOTAL_AREA = 116;				// Total Area, m2
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
 const int TCsettingsAddr = 1024;		// after the sensors (253 + 6 x 124 = 997); nothing after it
-const uint16_t TCsettingsID = 0x544F;	// change when TCsettings changes shape (0x544E: no product enable / note tone,
+const uint16_t TCsettingsID = 0x5450;	// change when TCsettings changes shape (0x544F: no fan limits, loaded, limits off
+										// (Fan_Monitor_Design.md); 0x544E: no product enable / note tone,
 										// loaded, those fields as defaults); (0x5444: one rate; 0x5445: no meter cal;
 										// 0x5446: no control type; 0x5447: 2 bins, no operator rate / VR / mode;
 										// 0x5448: with the control mode byte, removed in § 18; 0x5449: no calibration;
@@ -88,6 +89,8 @@ const uint16_t TCsettingsID = 0x544F;	// change when TCsettings changes shape (0
 										// defaults, no migration (§ 28))
 const uint16_t TCsettingsID_CM = 0x544C;
 const uint16_t TCsettingsID_NoEnable = 0x544E;
+const uint16_t TCsettingsID_NoFan = 0x544F;
+const uint16_t TC_MaxFanRPM = 20000;
 const uint16_t TC_MaxSectionWidthMm = 20000;
 const uint16_t TC_DefaultSectionWidthMm = 500;
 const uint8_t TCnoControlType = 255;	// TCsettings.ControlType not set by RC yet
@@ -191,6 +194,9 @@ struct TCsettings
 	// ignores TC setpoints, applies nothing); the short notes' tone, one setting for all products
 	uint8_t ProductOff[TCmaxRates] = { 0 };			// 0 = enabled (the default, also from 0x544E)
 	uint8_t NoteTone = 1;							// 1 = one short tone with a note, 0 = none
+	// Fan_Monitor_Design.md (0x5450): a fan's alarm limits, rpm; 0 = that limit off
+	uint16_t FanLowRPM[TCmaxRates] = { 0 };
+	uint16_t FanHighRPM[TCmaxRates] = { 0 };
 };
 
 TCsettings TCset;
@@ -305,7 +311,8 @@ void TC_LoadSettings()
 	EEPROM.get(TCsettingsAddr, Stored);
 	bool fromCm = (Stored.Identifier == TCsettingsID_CM);	// § 27 M2: the cm record, same shape: kept, widths x 10
 	bool fromNoEnable = (Stored.Identifier == TCsettingsID_NoEnable);	// the same record without the fields at its end
-	if ((Stored.Identifier == TCsettingsID || fromCm || fromNoEnable) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
+	bool fromNoFan = (Stored.Identifier == TCsettingsID_NoFan) || fromNoEnable;	// ...without the fan limits
+	if ((Stored.Identifier == TCsettingsID || fromCm || fromNoEnable || fromNoFan) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
 	{
 		TCset = Stored;
 		if (fromNoEnable)
@@ -314,6 +321,13 @@ void TC_LoadSettings()
 			TCsettings Defaults;
 			memcpy(TCset.ProductOff, Defaults.ProductOff, sizeof(TCset.ProductOff));
 			TCset.NoteTone = Defaults.NoteTone;
+		}
+		if (fromNoFan || fromCm)
+		{
+			// Fan_Monitor_Design.md: limits off
+			TCsettings Defaults;
+			memcpy(TCset.FanLowRPM, Defaults.FanLowRPM, sizeof(TCset.FanLowRPM));
+			memcpy(TCset.FanHighRPM, Defaults.FanHighRPM, sizeof(TCset.FanHighRPM));
 		}
 		if (fromCm)
 		{
@@ -345,6 +359,8 @@ void TC_LoadSettings()
 		if (!(TCset.OperatorRate[r] >= 0.0f && TCset.OperatorRate[r] <= TC_MaxOperatorRate)) TCset.OperatorRate[r] = 0.0f;
 		if (TCset.VrOff[r] > 1) TCset.VrOff[r] = 0;
 		if (TCset.ProductOff[r] > 1) TCset.ProductOff[r] = 0;
+		if (TCset.FanLowRPM[r] > TC_MaxFanRPM) TCset.FanLowRPM[r] = 0;
+		if (TCset.FanHighRPM[r] > TC_MaxFanRPM) TCset.FanHighRPM[r] = 0;
 		if (TCset.CalLocked[r] > 1) TCset.CalLocked[r] = 0;
 		TCset.Name[r][TC_NameLength] = 0;
 		if (TCset.QuantityUnit[r] >= TC_QTY_SETTINGS) TCset.QuantityUnit[r] = TC_QTY_LITRE;
@@ -356,11 +372,7 @@ void TC_LoadSettings()
 		TCset.RateDDI[r] = TC_SettingDDI(TCset.QuantityUnit[r]);	// the VT build works them out from the VT's settings (§ 21 P3)
 		if (TCset.RateDDI[r] != 6) TCset.DensityOn[r] = 0;	// density: mass units only (§ 21.10)
 		TCset.UnitsPerISO[r] = TC_UnitsPerISO(r);
-		if (Sensor[r].ControlType == Fan_ct)	// no fan on the VT yet (§ 21.14): a stored fan becomes a standard valve
-		{
-			Sensor[r].ControlType = StandardValve_ct;
-			TCset.ControlType[r] = StandardValve_ct;
-		}
+		// a fan stays a fan: monitor only, not a bin (Fan_Monitor_Design.md)
 #endif
 		TC_TargetRate[r] = 0.0f;
 		TC_UnitsWarned[r] = false;
@@ -416,11 +428,26 @@ uint8_t TC_RateCount()
 	return (MDL.SensorCount < TCmaxRates) ? MDL.SensorCount : TCmaxRates;
 }
 
+// a sensor is a fan: monitor only, not a bin in the DDOP (Fan_Monitor_Design.md)
+bool TC_IsFan(uint8_t r)
+{
+	bool Result = false;
+	if (r < TCmaxRates) Result = (Sensor[r].ControlType == Fan_ct);
+	return Result;
+}
+
+// a sensor has a bin in the DDOP: every sensor but a fan; a fan leaves a gap, the other bins keep their numbers
+bool TC_IsBin(uint8_t r)
+{
+	return r < TC_RateCount() && !TC_IsFan(r);
+}
+
 // the bin (sensor) of an element number, -1 when it isn't a bin
 int8_t TC_RateIndex(std::uint16_t elementNumber)
 {
 	int8_t Result = -1;
-	if (elementNumber >= TC_ELEMENT_BIN_BASE && elementNumber < TC_ELEMENT_BIN_BASE + TC_RateCount())
+	if (elementNumber >= TC_ELEMENT_BIN_BASE && elementNumber < TC_ELEMENT_BIN_BASE + TC_RateCount()
+		&& TC_IsBin(static_cast<uint8_t>(elementNumber - TC_ELEMENT_BIN_BASE)))
 	{
 		Result = static_cast<int8_t>(elementNumber - TC_ELEMENT_BIN_BASE);
 	}
@@ -559,6 +586,7 @@ void TC_SetControlType(uint8_t SensorID, uint8_t Type)
 	{
 		uint8_t r = SensorID;
 		Sensor[r].ControlType = Type;
+		if (Type == Fan_ct) AutoOn[r] = true;	// a fan is always auto (no manual PWM; monitor only on the VT build)
 		if (Type != TCset.ControlType[r])
 		{
 			TCset.ControlType[r] = Type;
@@ -1074,13 +1102,13 @@ float TC_DvpScale(uint8_t r)
 	return Result;
 }
 
-// FNV-1a of every bin's DVP text: a change (unit or ha / ac) re-uploads the DDOP once master is off
+// FNV-1a of every bin's DVP text: a change (unit or ha / ac, or a sensor to or from Fan) re-uploads the DDOP once master is off
 uint32_t TC_DvpHash()
 {
 	uint32_t Hash = 2166136261UL;
 	for (uint8_t r = 0; r < TC_RateCount(); r++)
 	{
-		const char* Text = VT_PerAreaUnit(r);
+		const char* Text = TC_IsFan(r) ? "<fan>" : VT_PerAreaUnit(r);	// a fan has no bin: a change to or from Fan re-uploads
 		for (uint8_t i = 0; Text[i] != 0 && i < 16; i++)
 		{
 			Hash ^= static_cast<uint8_t>(Text[i]);
@@ -1116,11 +1144,10 @@ const char* TC_SetDensity(uint8_t r, float Density)
 	return Result;
 }
 
-// RC's control types 0-5 without Fan: no fan on the VT until a fan batch (§ 21.14)
+// RC's control types 0-5; Fan = monitor only, no bin (Fan_Monitor_Design.md)
 const char* TC_SetProductType(uint8_t r, uint8_t Type)
 {
 	const char* Result = TC_SettingsLockError();
-	if (Result == nullptr && Type == Fan_ct) Result = "No fan on the VT yet";
 	if (Result == nullptr && r < TC_RateCount() && Type <= TimedCombo_ct) TC_SetControlType(r, Type);
 	return Result;
 }
@@ -1253,6 +1280,45 @@ bool TC_AlarmChecked(uint8_t r)
 		&& Sensor[r].ControlType != Fan_ct && TCset.UnitsPerISO[r] > 0.0f && TC_ProductOn(r);
 }
 
+// a fan's RPM: the sensor's UPM with the meter cal as pulses per rev (as RC's fan)
+float TC_FanRPM(uint8_t r)
+{
+	float Result = 0.0f;
+	if (r < TCmaxRates) Result = Sensor[r].UPM;
+	return Result;
+}
+
+// a fan out of its limits now (Fan_Monitor_Design.md): enabled; Low only with master on (D1), High master on or off (D5);
+// a limit of 0 is off. The 5 s delay is the rate alarm's (D6).
+uint8_t TC_FanAlarmNow(uint8_t r)
+{
+	uint8_t Result = TC_ALARM_NONE;
+	if (TC_ProductOn(r) && TC_DrivesProducts())
+	{
+		float Rpm = TC_FanRPM(r);
+		if (TCset.FanHighRPM[r] > 0 && Rpm > TCset.FanHighRPM[r]) Result = TC_ALARM_HIGH;
+		else if (MasterOn && TCset.FanLowRPM[r] > 0 && Rpm < TCset.FanLowRPM[r]) Result = TC_ALARM_LOW;
+	}
+	return Result;
+}
+
+// a fan's limits from the VT, rpm; 0 = off
+const char* TC_SetFanLimit(uint8_t r, bool High, uint32_t Rpm)
+{
+	const char* Result = nullptr;
+	if (Rpm > TC_MaxFanRPM) Result = "Out of range";
+	else if (r < TCmaxRates)
+	{
+		uint16_t& Limit = High ? TCset.FanHighRPM[r] : TCset.FanLowRPM[r];
+		if (Limit != Rpm)
+		{
+			Limit = static_cast<uint16_t>(Rpm);
+			TC_SaveSettings();
+		}
+	}
+	return Result;
+}
+
 // every 1 s (TC_Update)
 void TC_UpdateRateAlarm()
 {
@@ -1262,7 +1328,11 @@ void TC_UpdateRateAlarm()
 		for (uint8_t r = 0; r < TCmaxRates; r++)
 		{
 			uint8_t Kind = TC_ALARM_NONE;
-			if (r < TC_RateCount() && TC_AlarmChecked(r))
+			if (r < TC_RateCount() && TC_IsFan(r))
+			{
+				Kind = TC_FanAlarmNow(r);	// Fan_Monitor_Design.md, whatever the rate alarm setting
+			}
+			else if (r < TC_RateCount() && TC_AlarmChecked(r))
 			{
 				float Target = TC_TargetUPM(r);
 				float Actual = Sensor[r].UPM;
@@ -1342,14 +1412,26 @@ void TC_PrintAlarms()
 	{
 		Serial.print(F("TC alarm "));
 		Serial.print(r + 1);
-		Serial.print(TCset.AlarmOn[r] ? F(": on ") : F(": off "));
-		Serial.print(TCset.AlarmBand[r]);
-		Serial.print(F("%, checked "));
-		Serial.print(TC_AlarmChecked(r) ? F("yes") : F("no"));
-		Serial.print(F(", target "));
-		Serial.print(TC_TargetUPM(r), 3);
-		Serial.print(F(", actual "));
-		Serial.print(Sensor[r].UPM, 3);
+		if (TC_IsFan(r))
+		{
+			Serial.print(F(": fan, low "));
+			Serial.print(TCset.FanLowRPM[r]);
+			Serial.print(F(" high "));
+			Serial.print(TCset.FanHighRPM[r]);
+			Serial.print(F(" rpm, actual "));
+			Serial.print(TC_FanRPM(r), 0);
+		}
+		else
+		{
+			Serial.print(TCset.AlarmOn[r] ? F(": on ") : F(": off "));
+			Serial.print(TCset.AlarmBand[r]);
+			Serial.print(F("%, checked "));
+			Serial.print(TC_AlarmChecked(r) ? F("yes") : F("no"));
+			Serial.print(F(", target "));
+			Serial.print(TC_TargetUPM(r), 3);
+			Serial.print(F(", actual "));
+			Serial.print(Sensor[r].UPM, 3);
+		}
 		Serial.print(F(", state "));
 		if (TC_AlarmKind[r] == TC_ALARM_LOW) Serial.print(F("LOW"));
 		else if (TC_AlarmKind[r] == TC_ALARM_HIGH) Serial.print(F("HIGH"));
@@ -1933,7 +2015,7 @@ void TC_SetOperatorRate(uint8_t r, float Rate)
 			TCset.OperatorRate[r] = Rate;
 			TC_SaveSettings();
 #if TC_RX_DDIS
-			if (TC_DefaultOn && r < TC_RateCount() && ISOBUStc->get_is_connected()) ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TCset.RateDDI[r] + 2);
+			if (TC_DefaultOn && TC_IsBin(r) && ISOBUStc->get_is_connected()) ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TCset.RateDDI[r] + 2);
 #endif
 		}
 		Serial.print(F("TC: operator rate "));
@@ -1967,7 +2049,7 @@ void TC_UpdateRx(uint8_t r, bool Answer)
 		Serial.print(F(" 158 = "));
 		Serial.println(NewRx);
 	}
-	if ((Changed || Answer) && ISOBUStc->get_is_connected())
+	if ((Changed || Answer) && TC_IsBin(r) && ISOBUStc->get_is_connected())
 	{
 		ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, DDI_RX_STATE);	// reported even when unchanged: an answer
 		ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, DDI_RX_MODE);
@@ -2712,7 +2794,9 @@ bool TC_ValueCommand(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 // structure label character of a bin's type: V volume, M mass, C count
 char TC_TypeChar(uint8_t r)
 {
-	return (TCset.RateDDI[r] == 6) ? 'M' : ((TCset.RateDDI[r] == 11) ? 'C' : 'V');
+	char Result = (TCset.RateDDI[r] == 6) ? 'M' : ((TCset.RateDDI[r] == 11) ? 'C' : 'V');
+	if (TC_IsFan(r)) Result = 'F';		// no bin (Fan_Monitor_Design.md)
+	return Result;
 }
 
 std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
@@ -2812,53 +2896,56 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	// 1/2 volume, 6/7 mass, 11/12 count per area
 	for (uint8_t r = 0; r < Rates; r++)
 	{
-		// the bin's designator = the product name from the VT (Products_Sections_Modules_Design.md § 1), else "Rate N"
-		char binName[TC_NameLength + 1];
-		if (TCset.Name[r][0] != 0) strcpy(binName, TCset.Name[r]);
-		else snprintf(binName, sizeof(binName), "Rate %u", r + 1);
-		ddop->add_device_element(binName, TC_ELEMENT_BIN_BASE + r, TC_OBJ_BOOM, DeviceElementType::Bin, TC_OBJ_BIN_BASE + r);
+		if (TC_IsBin(r))	// a fan has no bin (Fan_Monitor_Design.md)
+		{
+			// the bin's designator = the product name from the VT (Products_Sections_Modules_Design.md § 1), else "Rate N"
+			char binName[TC_NameLength + 1];
+			if (TCset.Name[r][0] != 0) strcpy(binName, TCset.Name[r]);
+			else snprintf(binName, sizeof(binName), "Rate %u", r + 1);
+			ddop->add_device_element(binName, TC_ELEMENT_BIN_BASE + r, TC_OBJ_BOOM, DeviceElementType::Bin, TC_OBJ_BIN_BASE + r);
 #if ISOBUS_VT
-		// § 12c: the rate's presentation = the unit the VT shows (product unit per ha / ac), so RC shows the same
-		const uint16_t RateDVP = TC_OBJ_DVP_RATE_BASE + r;
-		ddop->add_device_value_presentation(VT_PerAreaUnit(r), 0, TC_DvpScale(r), 2, RateDVP);
+			// § 12c: the rate's presentation = the unit the VT shows (product unit per ha / ac), so RC shows the same
+			const uint16_t RateDVP = TC_OBJ_DVP_RATE_BASE + r;
+			ddop->add_device_value_presentation(VT_PerAreaUnit(r), 0, TC_DvpScale(r), 2, RateDVP);
 #else
-		const uint16_t RateDVP = isobus::NULL_OBJECT_ID;
+			const uint16_t RateDVP = isobus::NULL_OBJECT_ID;
 #endif
-		ddop->add_device_process_data("Target Rate", TCset.RateDDI[r], RateDVP, settable, onChange, TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
-		ddop->add_device_process_data("Actual Rate", TC_ActualRateDDI(r), RateDVP, measurement, reported, TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
-		ddop->add_device_process_data("Total", TC_TotalDDI(r), isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_TOTAL_BASE + r);
+			ddop->add_device_process_data("Target Rate", TCset.RateDDI[r], RateDVP, settable, onChange, TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
+			ddop->add_device_process_data("Actual Rate", TC_ActualRateDDI(r), RateDVP, measurement, reported, TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
+			ddop->add_device_process_data("Total", TC_TotalDDI(r), isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_TOTAL_BASE + r);
 #if ISOBUS_VT
-		// § 12b: the area the bin applied on (the VT's area count; reset on the VT)
-		ddop->add_device_process_data("Area", TC_DDI_TOTAL_AREA, isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_AREA_BASE + r);
+			// § 12b: the area the bin applied on (the VT's area count; reset on the VT)
+			ddop->add_device_process_data("Area", TC_DDI_TOTAL_AREA, isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_AREA_BASE + r);
 #endif
 
 #if TC_RX_DDIS
-		// prescription control and the default rate (3 / 8 / 13, the rate DDI + 2) = the operator's rate, as process data
-		// on change so a VT base-rate edit reaches the TC at once without a re-upload (Rx_HandBack_vs_OffMap_Design.md § 7.3)
-		ddop->add_device_process_data("Rx Control State", DDI_RX_STATE, isobus::NULL_OBJECT_ID, settable, onChange, TC_OBJ_DPD_RX_STATE_BASE + r);
-		ddop->add_device_process_data("Rx Source", DDI_RX_SOURCE, isobus::NULL_OBJECT_ID, settable, onChange, TC_OBJ_DPD_RX_SOURCE_BASE + r);
-		ddop->add_device_process_data("Rx Mode", DDI_RX_MODE, isobus::NULL_OBJECT_ID, measurement, onChange, TC_OBJ_DPD_RX_MODE_BASE + r);
-		if (TC_DefaultOn)
-		{
-			ddop->add_device_process_data("Default Rate", TCset.RateDDI[r] + 2, RateDVP, measurement, onChange, TC_OBJ_DPT_DEFAULT_BASE + r);
-		}
+			// prescription control and the default rate (3 / 8 / 13, the rate DDI + 2) = the operator's rate, as process data
+			// on change so a VT base-rate edit reaches the TC at once without a re-upload (Rx_HandBack_vs_OffMap_Design.md § 7.3)
+			ddop->add_device_process_data("Rx Control State", DDI_RX_STATE, isobus::NULL_OBJECT_ID, settable, onChange, TC_OBJ_DPD_RX_STATE_BASE + r);
+			ddop->add_device_process_data("Rx Source", DDI_RX_SOURCE, isobus::NULL_OBJECT_ID, settable, onChange, TC_OBJ_DPD_RX_SOURCE_BASE + r);
+			ddop->add_device_process_data("Rx Mode", DDI_RX_MODE, isobus::NULL_OBJECT_ID, measurement, onChange, TC_OBJ_DPD_RX_MODE_BASE + r);
+			if (TC_DefaultOn)
+			{
+				ddop->add_device_process_data("Default Rate", TCset.RateDDI[r] + 2, RateDVP, measurement, onChange, TC_OBJ_DPT_DEFAULT_BASE + r);
+			}
 #endif
 
-		auto bin = std::static_pointer_cast<isobus::task_controller_object::DeviceElementObject>(ddop->get_object_by_id(TC_OBJ_BIN_BASE + r));
-		if (bin != nullptr)
-		{
-			bin->add_reference_to_child_object(TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
-			bin->add_reference_to_child_object(TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
-			bin->add_reference_to_child_object(TC_OBJ_DPD_TOTAL_BASE + r);
+			auto bin = std::static_pointer_cast<isobus::task_controller_object::DeviceElementObject>(ddop->get_object_by_id(TC_OBJ_BIN_BASE + r));
+			if (bin != nullptr)
+			{
+				bin->add_reference_to_child_object(TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
+				bin->add_reference_to_child_object(TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
+				bin->add_reference_to_child_object(TC_OBJ_DPD_TOTAL_BASE + r);
 #if ISOBUS_VT
-			bin->add_reference_to_child_object(TC_OBJ_DPD_AREA_BASE + r);
+				bin->add_reference_to_child_object(TC_OBJ_DPD_AREA_BASE + r);
 #endif
 #if TC_RX_DDIS
-			bin->add_reference_to_child_object(TC_OBJ_DPD_RX_STATE_BASE + r);
-			bin->add_reference_to_child_object(TC_OBJ_DPD_RX_SOURCE_BASE + r);
-			bin->add_reference_to_child_object(TC_OBJ_DPD_RX_MODE_BASE + r);
-			if (TC_DefaultOn) bin->add_reference_to_child_object(TC_OBJ_DPT_DEFAULT_BASE + r);
+				bin->add_reference_to_child_object(TC_OBJ_DPD_RX_STATE_BASE + r);
+				bin->add_reference_to_child_object(TC_OBJ_DPD_RX_SOURCE_BASE + r);
+				bin->add_reference_to_child_object(TC_OBJ_DPD_RX_MODE_BASE + r);
+				if (TC_DefaultOn) bin->add_reference_to_child_object(TC_OBJ_DPT_DEFAULT_BASE + r);
 #endif
+			}
 		}
 	}
 
@@ -3285,8 +3372,9 @@ void TC_Update()
 		TC_RefreshCommandTime();
 		for (uint8_t r = 0; r < TC_RateCount(); r++)
 		{
-			Sensor[r].TargetUPM = TC_TargetUPM(r);
-			FlowExpected[r] = (RelayLo || RelayHi);	// RC's flow-path rule: a section is on
+			// a fan: no target (monitor only), its pulses always counted for the RPM (RC's rule: a fan expects flow)
+			Sensor[r].TargetUPM = TC_IsFan(r) ? 0.0f : TC_TargetUPM(r);
+			FlowExpected[r] = TC_IsFan(r) || RelayLo || RelayHi;	// RC's flow-path rule: a section is on
 		}
 	}
 
@@ -3340,11 +3428,14 @@ void TC_Update()
 		TC_ReportActualSectionState(false);
 		for (uint8_t r = 0; r < TC_RateCount(); r++)
 		{
-			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_ActualRateDDI(r));
-			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_TotalDDI(r));
+			if (TC_IsBin(r))
+			{
+				ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_ActualRateDDI(r));
+				ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_TotalDDI(r));
 #if ISOBUS_VT
-			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_DDI_TOTAL_AREA);
+				ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_DDI_TOTAL_AREA);
 #endif
+			}
 		}
 		ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, TC_DDI_ACTUAL_WIDTH);
 		ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualSpeed));
