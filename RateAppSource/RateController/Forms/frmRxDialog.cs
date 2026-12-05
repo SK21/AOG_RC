@@ -21,6 +21,8 @@ namespace RateController.Forms
             btnAskAgain.Text = Lang.lgRxAskAgain;
             btnAskAgain.Enabled = CanAskAgain;     // cases 5 and 6 only: nothing to ask the implement
             btnVROff.Text = Lang.lgRxVROff;
+            // "Use module's rate" = RC's one VR off, all products (Rx_HandBack_vs_OffMap_Design.md § 7.1); closing the dialog
+            // changes nothing, so one product's refusal doesn't stop the map for the others
             lbHelp.Text = Lang.lgRxAskAgainHelp + Environment.NewLine + Environment.NewLine + Lang.lgRxVROffHelp;
         }
 

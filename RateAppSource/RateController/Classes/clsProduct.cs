@@ -66,7 +66,6 @@ namespace RateController.Classes
         private double cUnitsApplied2 = 0;
         private double CurrentWorkedArea_Hc = 0;
         private bool cUseAltRate = false;
-        private bool cVrOn = true;          // ISOBUS mode: VR per product (design § 12a 4c)
         private bool cUseMinUPMbySpeed = false;
         private bool cUseOffRateAlarm;
         private PGN32502 SensorControlSettings;
@@ -645,22 +644,14 @@ namespace RateController.Classes
         public bool UseAltRate
         { get { return cUseAltRate; } set { cUseAltRate = value; } }
 
-        /// <summary>ISOBUS mode: this product's own VR on / off (design § 12a 4c; channel = product, so the
-        /// implement's elements on it share it). Stored in Isobus.rcs. RC boards mode uses the global VR.</summary>
-        public bool VrOn
-        {
-            get { return cVrOn; }
-            set
-            {
-                cVrOn = value;
-                Props.SetProp(IDname + "VrOn", cVrOn.ToString());
-            }
-        }
-
-        /// <summary>VR for this product: its own VR in ISOBUS mode, the global VR otherwise.</summary>
+        /// <summary>VR for this product: the one global VR (Rx) button in both modes (Rx_HandBack_vs_OffMap_Design.md
+        /// § 7.1; per product in ISOBUS mode from b81057ef until 2026-12-04). ISOBUS mode: a product whose module changed
+        /// (clsIsobusProducts.Reconfigured, § 10 e) gets no Rx request until checked.</summary>
         public bool VariableRate()
         {
-            return Props.IsobusMode ? cVrOn : Props.VariableRateEnabled;
+            bool Result = Props.VariableRateEnabled;
+            if (Result && Props.IsobusMode && Core.TCrate?.IsobusProducts != null && Core.TCrate.IsobusProducts.Reconfigured(cProductID)) Result = false;
+            return Result;
         }
 
         public bool UseMinUPMbySpeed
@@ -734,7 +725,6 @@ namespace RateController.Classes
         {
             int tmp;
 
-            if (bool.TryParse(Props.GetProp(IDname + "VrOn"), out bool vr)) cVrOn = vr;
             Props.TryParseNumber(Props.GetProp(IDname + "Coverage"), out Coverage);
             Props.TryParseNumber(Props.GetProp(IDname + "Coverage2"), out Coverage2);
             byte.TryParse(Props.GetProp(IDname + "CoverageUnits"), out CoverageUnits);
@@ -1064,7 +1054,6 @@ namespace RateController.Classes
         public void Save()
         {
             Props.SetProp(IDname + "IsNew", "false");
-            Props.SetProp(IDname + "VrOn", cVrOn.ToString());
             Props.SetProp(IDname + "Coverage", Props.NumberText(Coverage));
             Props.SetProp(IDname + "Coverage2", Props.NumberText(Coverage2));
             Props.SetProp(IDname + "CoverageUnits", CoverageUnits.ToString());
@@ -1292,7 +1281,8 @@ namespace RateController.Classes
                     {
                         Result = RxCases.Error;
                     }
-                    else if (State == 0 || State == 3)  // 3 = not installed: a refusal (#44, 2026-12-02)
+                    else if (State == 0)    // 3 = not installed (e.g. disabled on our VT): not in use, no Rx case
+                                            // (Rx_HandBack_vs_OffMap_Design.md § 7.3; a refusal 2026-12-02 to 12-04)
                     {
                         if (cRxSeen1)
                         {

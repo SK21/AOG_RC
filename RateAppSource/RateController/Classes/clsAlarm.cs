@@ -151,17 +151,11 @@ namespace RateController.Classes
             RxAlarmIsOn = false;
             foreach (clsProduct Prd in Core.Products.Items)
             {
-                // ISOBUS mode (step 3 design § 4): an Rx alarm while working when it isn't on RC's rate
-                // (RxCase allows cases 1-4 only with VR on, 5-6 always)
+                // ISOBUS mode: no Rx alarm (Rx_HandBack_vs_OffMap_Design.md § 7.1, 2026-12-04): the VT is the alarm
+                // screen and a refusal is the implement's choice. The red Rx button and its dialog still show it.
                 bool OffRateApplies = true;
                 if (Props.IsobusMode)
                 {
-                    RxCases Case = Prd.Enabled ? Prd.RxCase() : RxCases.None;
-                    if (Working && Case != RxCases.None)
-                    {
-                        NewRx[Prd.ID] = true;
-                        RxAlarmIsOn = true;
-                    }
                     // no off-rate alarm in ISOBUS mode: the implement has the same target and raises the rate
                     // alarm (VT rate alarm), one fault, one alarm (RC_Isobus_Mode_Design.md § 12)
                     OffRateApplies = false;

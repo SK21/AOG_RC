@@ -226,8 +226,8 @@ namespace RateController.Classes.Isobus
         }
 
         // § 10 e: a product's stored output is missing while its module is connected (the DDOP changed: the output gone or
-        // its rate type changed). The product is marked changed, its VR goes off; the output that replaced it on the same
-        // element is put back on it by PlaceNewElements.
+        // its rate type changed). The product is marked changed and gets no Rx request until checked (clsProduct.VariableRate,
+        // the global VR stays as it is); the output that replaced it on the same element is put back on it by PlaceNewElements.
         private void FindReconfigured(List<clsImplementList.ImplementElement> Elements)
         {
             for (int i = 0; i < RateProducts; i++)
@@ -235,10 +235,7 @@ namespace RateController.Classes.Isobus
                 if (!cReconfigured[i] && Identities[i].Any(K => !Elements.Any(E => E.Key == K) && ModuleConnected(K, Elements)))
                 {
                     SetReconfigured(i, true);
-                    clsProduct Prd = Core.Products.Item(i);
-                    Prd.VrOn = false;
-                    Prd.Save();
-                    Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (i + 1).ToString() + " module changed, VR off until checked");
+                    Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (i + 1).ToString() + " module changed, no Rx until checked");
                 }
             }
         }

@@ -49,6 +49,7 @@ namespace RateController.Classes
         private bool?[] LastVR;                         // each product's VR as on the last tick (null = not seen yet)
         private readonly DateTime StartTime = DateTime.Now;
         private const ushort DDIrxState = 158;          // Prescription Control State (Group2_Step3_Prescription_State_Design.md)
+        private const int RxOffMap = 2;                 // [DDI 158][2] = OffMap, an RC command value (never ISO 158 = 2): AOG-TC keeps 158 = 1, sends 287 = 2 + the default rate
         private const int StartupHoldSeconds = 5;       // no "no TC" case right after RC starts
         private const int AskGiveUpSeconds = 10;        // Ask again: stop waiting for a result (AOG-TC's no reply takes 6 s + one 0xF5)
         private const int AskFrameMarginMs = 300;       // a 0xF5 this soon after the ask may have been built before AOG-TC had it
@@ -278,7 +279,7 @@ namespace RateController.Classes
             return Result;
         }
 
-        /// <summary>True while the product has VR on (its own in ISOBUS mode) and is in case 1-6.</summary>
+        /// <summary>True while the product has VR on (the global VR) and is in case 1-6.</summary>
         public bool RxCaseOn(int ProductID)
         {
             bool Result = false;
@@ -692,7 +693,7 @@ namespace RateController.Classes
                     bool On = Prd.Enabled && DDI != 0;
                     byte Channel = (byte)(i + 1);
 
-                    // VR per product in ISOBUS mode (design § 12a 4c), the global VR otherwise
+                    // the global VR (one button, § 7.1); off for a product whose module changed until checked
                     bool VR = Prd.VariableRate();
                     bool VRchanged = LastVR[i].HasValue && VR != LastVR[i].Value;
                     LastVR[i] = VR;
@@ -703,7 +704,8 @@ namespace RateController.Classes
                     }
 
                     // the target first: it also updates the map's zone state that RcRate reads. RC's rate = VR on and,
-                    // in ISOBUS mode, inside a map zone; off the map DDI 158 = 0 hands back (design § 12a)
+                    // in ISOBUS mode, inside a map zone; off the map OffMap ([158][2]), the implement's default rate with Rx
+                    // kept on (Rx_HandBack_vs_OffMap_Design.md; was 158 = 0, a hand-back, design § 12a)
                     int Value = (VR && On) ? Prd.TCvalue() : 0;
                     bool RcRate = Prd.RcRate();
 
@@ -725,7 +727,7 @@ namespace RateController.Classes
                         {
                             // VR stayed on: the tractor crossed a zone edge
                             Core.PgnLog.Note(PgnLink.TC, "product " + Channel.ToString()
-                                + (RcRate ? ": in a map zone, RC's rate" : ": off the map, implement's own rate (DDI 158 = 0)"));
+                                + (RcRate ? ": in a map zone, RC's rate" : ": off the map, implement's default rate (OffMap)"));
                         }
                     }
                     LastRcRate[i] = RcRate;
@@ -749,9 +751,11 @@ namespace RateController.Classes
                                 LastSent[i] = Now;
                             }
                         }
-                        else if ((Now - LastRxOffSent[i]).TotalMilliseconds >= ResendMs)
+                        else if (VRchanged || (Now - LastRxOffSent[i]).TotalMilliseconds >= ResendMs)
                         {
-                            Send(DDIrxState, 0, Channel);
+                            // VR off: 0, a real hand-back (normal under ISO, a short note on the VT). VR on off the map: OffMap, the implement
+                            // keeps Rx on its live default rate (Rx_HandBack_vs_OffMap_Design.md § 7)
+                            Send(DDIrxState, VR ? RxOffMap : 0, Channel);
                             LastRxOffSent[i] = Now;
                         }
                     }

@@ -486,8 +486,7 @@ namespace RateController.RateMap
             try
             {
                 string rxPath = JobManager.MapPath(JobManager.CurrentJob?.ID ?? -1);
-                // ISOBUS mode: VR is per product (design § 12a 4c), so any product with it on
-                bool VR = Props.IsobusMode ? Core.Products.Items.Any(P => P.VrOn) : Props.VariableRateEnabled;
+                bool VR = Props.VariableRateEnabled;   // one VR in both modes (Rx_HandBack_vs_OffMap_Design.md § 7.1)
                 // ISOBUS mode: product units follow the VT, so the sidecar never sets them; the map is converted instead
                 bool applySidecar = ApplySidecar && VR && !string.IsNullOrEmpty(rxPath) && !Props.IsobusMode;
 

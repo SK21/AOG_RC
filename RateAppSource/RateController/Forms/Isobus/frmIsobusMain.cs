@@ -211,33 +211,37 @@ namespace RateController.Forms
             btnMenu_Click(sender, e);
         }
 
-        // the shown product's own VR (design § 12a 4c). Red (an Rx case): the dialog with Ask again / VR off.
+        // one VR (Rx) button for all products, RC's global VR (Rx_HandBack_vs_OffMap_Design.md § 7.1). Red (any product
+        // in an Rx case): the dialog with Ask again or Use module's rate (VR off, all products); closing it changes
+        // nothing, so one refusal doesn't stop the map for the other products.
         private void btnVR_Click(object sender, EventArgs e)
         {
-            clsProduct Prd = Core.Products.Item(Props.CurrentProduct);
-            if (Prd.VrOn && Core.TCrate != null && Core.TCrate.RxCaseOn(Prd.ID))
+            if (Props.VariableRateEnabled && AnyRxCase())
             {
                 var Entries = Core.TCrate.RxLines(out bool CanAskAgain);
                 using (frmRxDialog Dlg = new frmRxDialog(Entries, CanAskAgain))
                 {
                     Dlg.ShowDialog(this);
-                    switch (Dlg.Choice)
-                    {
-                        case frmRxDialog.Choices.AskAgain:
-                            Core.TCrate.AskAgainAll();
-                            break;
-
-                        case frmRxDialog.Choices.VROff:
-                            Prd.VrOn = false;
-                            break;
-                    }
+                    if (Dlg.Choice == frmRxDialog.Choices.AskAgain) Core.TCrate.AskAgainAll();
+                    else if (Dlg.Choice == frmRxDialog.Choices.VROff) Props.VariableRateEnabled = false;
                 }
             }
             else
             {
-                Prd.VrOn = !Prd.VrOn;
+                Props.VariableRateEnabled = !Props.VariableRateEnabled;
             }
             UpdateForm();
+        }
+
+        // a product with VR on isn't on RC's rate (cases 1-6)
+        private bool AnyRxCase()
+        {
+            bool Result = false;
+            if (Core.TCrate != null)
+            {
+                for (int i = 0; i < Props.MaxProducts - 2 && !Result; i++) Result = Core.TCrate.RxCaseOn(i);
+            }
+            return Result;
         }
 
         private void butPowerOff_Click(object sender, EventArgs e)
@@ -402,7 +406,7 @@ namespace RateController.Forms
 
                 // target: the map rate, or "Implement" while the implement runs its own (VT) rate
                 lbTargetType.Text = Core.Tls.ClipText(Prd.Units(), 8);
-                btnTarget.Text = Prd.VrOn ? "Rx Target" : Core.Tls.ClipText(Lang.lgTargetRate, 14);
+                btnTarget.Text = Prd.VariableRate() ? "Rx Target" : Core.Tls.ClipText(Lang.lgTargetRate, 14);
                 if (TargetFont == null) TargetFont = lbTargetAmount.Font;
                 if (Prd.ImplementOwnRate())
                 {
@@ -510,10 +514,9 @@ namespace RateController.Forms
                 }
             }
 
-            // VR button, the shown product's: off, on, red = on and an Rx case (not on RC's rate)
-            clsProduct Prd = Core.Products.Item(Props.CurrentProduct);
+            // VR button, all products: off, on, red = on and any product in an Rx case (not on RC's rate)
             int RxImage = 0;
-            if (Prd.VrOn) RxImage = (Core.TCrate != null && Core.TCrate.RxCaseOn(Prd.ID)) ? 2 : 1;
+            if (Props.VariableRateEnabled) RxImage = AnyRxCase() ? 2 : 1;
             if (ThemeChanged || RxImage != LastRxImage)
             {
                 LastRxImage = RxImage;
