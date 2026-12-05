@@ -150,7 +150,7 @@
             this.butMode.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.butMode.Font = new System.Drawing.Font("Microsoft Sans Serif", 15.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.butMode.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.butMode.Location = new System.Drawing.Point(445, 215);
+            this.butMode.Location = new System.Drawing.Point(493, 184);
             this.butMode.Name = "butMode";
             this.butMode.Size = new System.Drawing.Size(158, 49);
             this.butMode.TabIndex = 16;
@@ -160,9 +160,9 @@
             this.butMode.UseVisualStyleBackColor = false;
             this.butMode.Visible = false;
             this.butMode.Click += new System.EventHandler(this.butMode_Click);
-            //
+            // 
             // butAssign
-            //
+            // 
             this.butAssign.BackColor = System.Drawing.Color.Transparent;
             this.butAssign.FlatAppearance.BorderSize = 0;
             this.butAssign.FlatAppearance.MouseDownBackColor = System.Drawing.Color.DarkSlateBlue;
@@ -179,7 +179,7 @@
             this.butAssign.UseVisualStyleBackColor = false;
             this.butAssign.Visible = false;
             this.butAssign.Click += new System.EventHandler(this.butAssign_Click);
-            //
+            // 
             // butSettings
             // 
             this.butSettings.BackColor = System.Drawing.Color.Transparent;

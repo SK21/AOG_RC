@@ -1216,7 +1216,7 @@ namespace RateController
                     idOnly = true;
                     Core.MoveBoardNetwork(away);
                     Core.UDPmodules.AllNetworks = true;     // descriptions below reach it too
-                    msg =string.Format(Lang.lgNetworkMoveSent, away.ID, Core.UDPmodules.SubNet);
+                    msg = string.Format(Lang.lgNetworkMoveSent, away.ID, Core.UDPmodules.SubNet);
                 }
                 else
                 {
