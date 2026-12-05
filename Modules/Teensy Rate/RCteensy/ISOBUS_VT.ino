@@ -1219,7 +1219,7 @@ FLASHMEM void VT_BuildProductSettings()
 	// PID fields (ISOBUS_TC.ino TC_PID_*): label, input in RC's 32502 units, unit
 	const char* PidLabel[VT_PID_FIELDS] = { "Kp", "Ki", "Min PWM", "Max PWM", "Deadband", "Max integral", "Min start", "Adjust", "Pause",
 		"Brake point", "Slow adjust", "Slew rate", "PID time", "Min Hz", "Max Hz", "Flow window" };
-	const char* PidUnit[VT_PID_FIELDS] = { " ", " ", "%", "%", "%", " ", " ", "ms", "ms", "%", "%", " ", "ms", "Hz", "Hz", "ms" };
+	const char* PidUnit[VT_PID_FIELDS] = { " ", " ", "%", "%", "%", " ", "%", "ms", "ms", "%", "%", " ", "ms", "Hz", "Hz", "ms" };
 	for (uint8_t f = 0; f < VT_PID_FIELDS; f++)
 	{
 		float scale = 1.0f;
@@ -1228,11 +1228,6 @@ FLASHMEM void VT_BuildProductSettings()
 		{
 			scale = 0.1f;
 			decimals = 1;
-		}
-		else if (f == TC_PID_TMINSTART)
-		{
-			scale = 0.01f;
-			decimals = 2;
 		}
 		w.OutputString(VT_ID_PID_LABEL_BASE + f, 180, 20, VT_ID_FONT_NORMAL, strlen(PidLabel[f]), PidLabel[f]);
 		w.InputNumber(VT_ID_PID_INPUT_BASE + f, 110, 28, VT_ID_FONT_NORMAL, VT_ID_PID_VAR_BASE + f, TC_PidMin[f], TC_PidMax[f], scale, decimals);

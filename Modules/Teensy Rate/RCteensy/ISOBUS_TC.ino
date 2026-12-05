@@ -1469,7 +1469,7 @@ const uint8_t TC_PID_MINPWM = 2;		// %
 const uint8_t TC_PID_MAXPWM = 3;		// %
 const uint8_t TC_PID_DEADBAND = 4;		// % x 10
 const uint8_t TC_PID_MAXINT = 5;		// x 10
-const uint8_t TC_PID_TMINSTART = 6;		// x 100, timed combo
+const uint8_t TC_PID_TMINSTART = 6;		// % of target (ratio x 100), timed combo; whole % on the VT, as RC
 const uint8_t TC_PID_TADJUST = 7;		// ms, timed combo
 const uint8_t TC_PID_TPAUSE = 8;		// ms, timed combo
 const uint8_t TC_PID_BRAKE = 9;			// %
@@ -1481,7 +1481,8 @@ const uint8_t TC_PID_MAXHZ = 14;		// Hz
 const uint8_t TC_PID_WINDOW = 15;		// ms (stored in centiseconds)
 const uint8_t TC_PID_COUNT = 16;
 const uint32_t TC_PidMin[TC_PID_COUNT] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 50 };
-const uint32_t TC_PidMax[TC_PID_COUNT] = { 100, 100, 100, 100, 255, 255, 255, 65535, 65535, 100, 100, 255, 255, 255, 65535, 2000 };
+// min start (6) 0-75 %, as RC (clsSensorSettings.TimedMinStart)
+const uint32_t TC_PidMax[TC_PID_COUNT] = { 100, 100, 100, 100, 255, 255, 75, 65535, 65535, 100, 100, 255, 255, 255, 65535, 2000 };
 
 uint32_t TC_PidGet(uint8_t r, uint8_t Field)
 {
