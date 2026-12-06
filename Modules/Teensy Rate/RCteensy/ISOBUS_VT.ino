@@ -560,6 +560,7 @@ uint32_t VT_SentRowShown[VT_ROWS];
 uint32_t VT_SentSectionShown[VT_SECTIONS];
 uint32_t VT_SentSectionColour[VT_SECTIONS];
 uint32_t VT_SentSectionX[VT_SECTIONS];		// its x on the run page (centred row); the pool starts at the 16-section x
+uint32_t VT_SentSectionPX[VT_SECTIONS];		// the same on the product page
 uint32_t VT_SentSpeed;
 uint32_t VT_SentWidth;
 uint32_t VT_SentPTarget;
@@ -1617,12 +1618,13 @@ FLASHMEM void VT_BuildPool()
 		}
 		w.OutputString(label, VT_DESIGNATOR_HEIGHT, VT_DESIGNATOR_HEIGHT, VT_ID_FONT_KEY, strlen(KeyText[k]), KeyText[k], VT_CENTRE_MIDDLE);
 	}
-	// Home is the top key on every page but the run page (§ 21.18 H2). The product and Setup pages have no Back:
+	// Home is the top key on every page but the run page (§ 21.18 H2) and the product page (second, under Master). The product and Setup pages have no Back:
 	// it went to the run page too (K3, option a)
 	const uint16_t RunKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_RX_ALL, VT_ID_KEY_BASE + VT_KEY_AUTO_RATE,
 		VT_ID_KEY_BASE + VT_KEY_AUTO_SEC, VT_ID_KEY_BASE + VT_KEY_SETUP };
-	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_RX, VT_ID_KEY_BASE + VT_KEY_AUTO,
-		VT_ID_KEY_BASE + VT_KEY_TANK, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// + / - are buttons beside PWM output (§ 21.18 P1); Tank (§ 23)
+	// the product page: Master first, as the run page (user 2026-12-06: with one product it is the main page), then Home
+	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_RX,
+		VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_TANK, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// + / - are buttons beside PWM output (§ 21.18 P1); Tank (§ 23)
 	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_SECTIONS,
 		VT_ID_KEY_BASE + VT_KEY_PRESSURE };	// § 24 U1, VT_Pressure_Design.md § 3.6
 	// VT_Pressure_Design.md § 3.7: Save keeps the staged values; Home or Back without Save drops them
@@ -1638,7 +1640,7 @@ FLASHMEM void VT_BuildPool()
 		VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t CalOKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_RUN, VT_ID_KEY_BASE + VT_KEY_BACK };
 	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 5);
-	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 5);
+	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 6);
 	const uint16_t FanKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// Fan_Monitor_Design.md
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT_FAN, FanKeys, 2);
 	w.SoftKeyMask(VT_ID_SKM_PSET_FAN, BackKeys, 2);		// a fan's settings: no Cal, PID, PID 2 or More
@@ -1657,7 +1659,7 @@ FLASHMEM void VT_BuildPool()
 	// tank bar, the PWM line (manual only). The status (old State + Rx lines) is in the message bar (V4); the base
 	// rate input is on the product settings page (V6).
 	const char* PLabel[VT_P_LINES] = { "Actual", "Target", "PWM output" };	// shows the live PWM in auto too (user 2026-11-30)
-	VT_Child page[24];
+	VT_Child page[40];
 	n = 0;
 	page[n++] = { VT_ID_P_TITLE, 0, 10 };
 	// five lines evenly spaced beside the tank bar (user 2026-11-30): values at y 60, 107, 154, 201, 248 (47 apart), so
@@ -1670,6 +1672,16 @@ FLASHMEM void VT_BuildPool()
 	page[n++] = { VT_ID_P_ACTUAL_UNIT, 304, 60 };
 	// Fan_Monitor_Design.md: everything after Actual in one container from y 32 (the bar's %), hidden for a fan
 	page[n++] = { VT_ID_P_RATE_C, 0, 32 };
+	// the run page's sections, speed / width line and pressure, the same objects at the same places (user 2026-12-06:
+	// with one product the product page is the main page); VT_ScanFooter updates them on either page
+	for (uint8_t s = 0; s < VT_SECTIONS; s++) page[n++] = { static_cast<uint16_t>(VT_ID_SECTION_CONTAINER_BASE + s), VT_SectionX(VT_SECTIONS, s), VT_SECTION_Y };
+	page[n++] = { VT_ID_SPEED_LABEL, 5, 410 };
+	page[n++] = { VT_ID_SPEED, 49, 410 };
+	page[n++] = { VT_ID_SPEED_UNIT, 85, 410 };
+	page[n++] = { VT_ID_WIDTH_LABEL, 137, 410 };
+	page[n++] = { VT_ID_WIDTH, 189, 410 };
+	page[n++] = { VT_ID_WIDTH_UNIT, 233, 410 };
+	page[n++] = { VT_ID_PRESSURE, VT_MASK_SIZE - 96 - 4, 408 };
 	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PRODUCT, VT_ID_SKM_PRODUCT, page, n);
 	// the rate lines, at their page positions less 32
@@ -1693,7 +1705,7 @@ FLASHMEM void VT_BuildPool()
 		{ VT_ID_P_BAR_PCT, 432, 0 },			// "62%" as one centred text, 48 wide over the 44 wide bar
 		{ VT_ID_P_PWM_CONTAINER, 0, 240 - 32 } };	// value line y 248
 	w.Container(VT_ID_P_RATE_C, VT_MASK_SIZE, 290 - 32, rateLines, 17);
-	w.OutputString(VT_ID_P_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength, "", VT_CENTRE_MIDDLE);
+	w.OutputString(VT_ID_P_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, TC_NameLength + 3, "", VT_CENTRE_MIDDLE);	// "1. " + name
 	for (uint8_t k = 0; k < VT_P_LINES; k++)
 	{
 		uint16_t font = (k == 2) ? VT_ID_FONT_PWM : VT_ID_FONT_NORMAL;	// PWM line: its own font, always black
@@ -1992,7 +2004,7 @@ FLASHMEM void VT_InitSlots()
 		VT_SetSlot(VT_SLOT_STATE_BASE + r, VT_RowID(r, VT_ROW_STATE), 8);
 	}
 	VT_SetSlot(VT_SLOT_MESSAGE, VT_ID_MESSAGE, VT_MESSAGE_LENGTH);
-	VT_SetSlot(VT_SLOT_P_TITLE, VT_ID_P_TITLE, TC_NameLength);
+	VT_SetSlot(VT_SLOT_P_TITLE, VT_ID_P_TITLE, TC_NameLength + 3);	// "1. " before the name
 	VT_Str[VT_SLOT_P_TITLE].Centred = true;
 	VT_SetSlot(VT_SLOT_P_TARGET_UNIT, VT_ID_P_TARGET_UNIT, 10);
 	VT_SetSlot(VT_SLOT_P_ACTUAL_UNIT, VT_ID_P_ACTUAL_UNIT, 10);
@@ -2174,6 +2186,7 @@ void VT_ForgetSent()
 		VT_SentSectionShown[s] = VT_UNSENT;
 		VT_SentSectionColour[s] = VT_UNSENT;
 		VT_SentSectionX[s] = VT_UNSENT;
+		VT_SentSectionPX[s] = VT_UNSENT;
 	}
 	VT_SentSpeed = VT_UNSENT;
 	VT_SentWidth = VT_UNSENT;
@@ -2635,6 +2648,22 @@ void VT_ScanRun(uint8_t& budget)
 		}
 	}
 
+	VT_ScanFooter(budget);
+}
+
+// one section's x on one page (the VT keeps a child's position per parent)
+void VT_SendSectionX(uint16_t mask, uint8_t s, uint32_t x, uint32_t& sent, uint8_t& budget)
+{
+	if (x != sent && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_child_position(VT_ID_SECTION_CONTAINER_BASE + s, mask, static_cast<uint16_t>(x), static_cast<uint16_t>(VT_SECTION_Y))) sent = x;
+	}
+}
+
+// sections and the speed / width line: on the run page and the product page (user 2026-12-06)
+void VT_ScanFooter(uint8_t& budget)
+{
 	// sections: red = switched off on the VT, green = output driven, grey = switched on, not driven (Q3 of § 17)
 	uint16_t driven = NewLo | (static_cast<uint16_t>(NewHi) << 8);
 	uint8_t sectionCount = (TCset.SectionCount < VT_SECTIONS) ? TCset.SectionCount : VT_SECTIONS;
@@ -2644,13 +2673,10 @@ void VT_ScanRun(uint8_t& budget)
 		if (shown)
 		{
 			// centred row (user 2026-12-06): moved before it shows, so it doesn't jump. Not sent = shown where it was;
-			// the next scan sends it (the budget is per scan)
+			// the next scan sends it (the budget is per scan). Both pages, so a page opened later is already right.
 			uint32_t x = static_cast<uint32_t>(VT_SectionX(sectionCount, s));
-			if (x != VT_SentSectionX[s] && budget > 0)
-			{
-				budget--;
-				if (ISOBUSvt->send_change_child_position(VT_ID_SECTION_CONTAINER_BASE + s, VT_ID_MASK, static_cast<uint16_t>(x), static_cast<uint16_t>(VT_SECTION_Y))) VT_SentSectionX[s] = x;
-			}
+			VT_SendSectionX(VT_ID_MASK, s, x, VT_SentSectionX[s], budget);
+			VT_SendSectionX(VT_ID_MASK_PRODUCT, s, x, VT_SentSectionPX[s], budget);
 		}
 		VT_SendShown(VT_ID_SECTION_CONTAINER_BASE + s, shown, VT_SentSectionShown[s], budget);
 		if (shown)
@@ -2722,6 +2748,8 @@ void VT_ScanProduct(uint8_t& budget)
 	int16_t pwm = AutoOn[r] ? static_cast<int16_t>(constrain(Sensor[r].PWM, -255.0f, 255.0f)) : TC_ManualPWM[r];
 	int16_t pwmPercent = (pwm >= 0) ? (pwm * 100 + 127) / 255 : -((-pwm * 100 + 127) / 255);	// as RC shows PWM, in %
 	VT_SendNumber(VT_ID_P_PWM_VAR, static_cast<uint32_t>(pwmPercent + 100), VT_SentPPWM, budget);
+
+	VT_ScanFooter(budget);	// sections and the speed / width line, as the run page (user 2026-12-06)
 }
 
 // § 23 V5: the tank page
@@ -3247,8 +3275,10 @@ void VT_Scan()
 	VT_Want(VT_SLOT_SET_DENSITY_UNIT, DensityUnit);
 	VT_Want(VT_SLOT_SET_STATUS, (TCset.UnitsPerISO[r] > 0.0f || TC_IsFan(r)) ? " " : "Set the density value: rate not applied");
 
-	// product page
-	VT_Want(VT_SLOT_P_TITLE, text);
+	// product page: "1. PD1", the number as RC's main screen (user 2026-12-06)
+	char pTitle[VT_MAX_TEXT + 1];
+	snprintf(pTitle, sizeof(pTitle), "%u. %s", r + 1, text);
+	VT_Want(VT_SLOT_P_TITLE, pTitle);
 	VT_Want(VT_SLOT_P_TARGET_UNIT, VT_UnitText(r));
 	VT_Want(VT_SLOT_P_ACTUAL_UNIT, VT_UnitText(r));
 	// § 23: Tank / Area button texts, units, tank page, settings units, More and confirm pages
