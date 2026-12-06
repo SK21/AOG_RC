@@ -1516,12 +1516,14 @@ FLASHMEM void VT_BuildPool()
 	for (uint8_t i = 0; i < 5; i++) mask[n++] = { static_cast<uint16_t>(VT_ID_HEAD_BASE + i), HeadX[i], 55 };
 	for (uint8_t r = 0; r < VT_ROWS; r++) mask[n++] = { VT_RowID(r, VT_ROW_CONTAINER), 0, static_cast<int16_t>(78 + 45 * r) };
 	for (uint8_t s = 0; s < VT_SECTIONS; s++) mask[n++] = { static_cast<uint16_t>(VT_ID_SECTION_CONTAINER_BASE + s), VT_SectionX(VT_SECTIONS, s), VT_SECTION_Y };
+	// boxes as wide as their widest value, 4 px apart (user 2026-12-06); no speed source text: "No speed source"
+	// goes in the message bar
 	mask[n++] = { VT_ID_SPEED_LABEL, 5, 410 };
-	mask[n++] = { VT_ID_SPEED, 50, 410 };
-	mask[n++] = { VT_ID_SPEED_UNIT, 115, 410 };
-	mask[n++] = { VT_ID_WIDTH_LABEL, 175, 410 };	// no speed source text (user 2026-12-06): "No speed source" goes in the message bar
-	mask[n++] = { VT_ID_WIDTH, 220, 410 };
-	mask[n++] = { VT_ID_WIDTH_UNIT, 285, 410 };
+	mask[n++] = { VT_ID_SPEED, 49, 410 };
+	mask[n++] = { VT_ID_SPEED_UNIT, 85, 410 };
+	mask[n++] = { VT_ID_WIDTH_LABEL, 137, 410 };
+	mask[n++] = { VT_ID_WIDTH, 189, 410 };		// one character more after the label: "100.0" fills its box (user 2026-12-06)
+	mask[n++] = { VT_ID_WIDTH_UNIT, 233, 410 };
 	mask[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK, VT_ID_SKM_RUN, mask, n);
 
@@ -1578,12 +1580,12 @@ FLASHMEM void VT_BuildPool()
 	}
 
 	// footer
-	w.OutputString(VT_ID_SPEED_LABEL, 45, 16, VT_ID_FONT_SMALL, 5, "Speed");
-	w.OutputNumber(VT_ID_SPEED, 60, 16, VT_ID_FONT_SMALL, VT_ID_SPEED_VAR);
+	w.OutputString(VT_ID_SPEED_LABEL, 40, 16, VT_ID_FONT_SMALL, 5, "Speed");
+	w.OutputNumber(VT_ID_SPEED, 32, 16, VT_ID_FONT_SMALL, VT_ID_SPEED_VAR);	// "99.9"
 	w.NumberVariable(VT_ID_SPEED_VAR);
-	w.OutputString(VT_ID_SPEED_UNIT, 40, 16, VT_ID_FONT_SMALL, 4, "km/h");
-	w.OutputString(VT_ID_WIDTH_LABEL, 45, 16, VT_ID_FONT_SMALL, 5, "Width");
-	w.OutputNumber(VT_ID_WIDTH, 60, 16, VT_ID_FONT_SMALL, VT_ID_WIDTH_VAR);
+	w.OutputString(VT_ID_SPEED_UNIT, 32, 16, VT_ID_FONT_SMALL, 4, "km/h");
+	w.OutputString(VT_ID_WIDTH_LABEL, 40, 16, VT_ID_FONT_SMALL, 5, "Width");
+	w.OutputNumber(VT_ID_WIDTH, 40, 16, VT_ID_FONT_SMALL, VT_ID_WIDTH_VAR);	// "999.9" (ft)
 	w.NumberVariable(VT_ID_WIDTH_VAR);
 	w.OutputString(VT_ID_WIDTH_UNIT, 16, 16, VT_ID_FONT_SMALL, 2, "m");	// "m" / "ft" (§ 26)
 
