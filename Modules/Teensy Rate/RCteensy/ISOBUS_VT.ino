@@ -286,7 +286,7 @@ const uint16_t VT_ID_T_TITLE = 3600;		// "<name>: tank"
 const uint16_t VT_ID_T_LABEL_BASE = 3601;	// 3601-3604: In tank, Tank size, Applied, Area applied
 const uint16_t VT_ID_T_LEFT = 3610;			// input, tenths of the quantity unit
 const uint16_t VT_ID_T_LEFT_VAR = 3611;
-const uint16_t VT_ID_T_SIZE = 3612;			// read-only (set on the product settings page)
+const uint16_t VT_ID_T_SIZE = 3612;			// input, tenths of the quantity unit (moved from the product settings page 2026-12-06)
 const uint16_t VT_ID_T_SIZE_VAR = 3613;
 const uint16_t VT_ID_T_APPLIED = 3614;
 const uint16_t VT_ID_T_APPLIED_VAR = 3615;
@@ -405,15 +405,12 @@ const uint16_t VT_ID_SKM_PID = 1107;			// Back only, both PID pages
 // product settings page: label k at 3410 + k
 const uint16_t VT_ID_SET_TITLE = 3400;
 const uint16_t VT_ID_SET_LABEL_BASE = 3410;
-const uint8_t VT_SET_LINES = 10;				// labels: Name, Type, Quantity, Meter cal, Density (off / on), Density value, Minimum,
-												// Min value (as RC), Base rate, Tank size. § 23: lines 4-7 on the More page
+const uint8_t VT_SET_LINES = 9;				// labels: Name, Type, Quantity, Meter cal, Density (off / on), Density value, Minimum,
+												// Min value (as RC), Base rate. § 23: lines 4-7 on the More page. Tank size moved to
+												// the tank page (user 2026-12-06)
 const uint8_t VT_SET_LINE_DENSITY = 5;			// its label is in the density container
 const uint8_t VT_SET_LINE_MINVALUE = 7;			// in the min value container
 const uint8_t VT_SET_LINE_BASERATE = 8;
-const uint8_t VT_SET_LINE_TANKSIZE = 9;
-const uint16_t VT_ID_SET_TANKSIZE = 3444;		// input, tenths of the quantity unit (§ 23 V6)
-const uint16_t VT_ID_SET_TANKSIZE_VAR = 3445;
-const uint16_t VT_ID_SET_TANKSIZE_UNIT = 3446;
 const uint16_t VT_ID_SET_BASERATE_UNIT = 3447;	// the base rate input is the product page's old one (VT_ID_P_OPRATE)
 // More page rate alarm (§ 28 V1); own label IDs: 3420 (after the 10 labels) is the name input
 const uint16_t VT_ID_SET_ALARM_LABEL = 3448;	// "Rate alarm"
@@ -628,7 +625,7 @@ const uint8_t VT_SET_SENT_METERCAL = 11;
 const uint8_t VT_SET_SENT_DENSITY_KG_SHOWN = 12;		// the kg/m3 input shown (§ 21.18 D1)
 const uint8_t VT_SET_SENT_DENSITY_GEN_SHOWN = 13;
 const uint8_t VT_SET_SENT_DENSITY_KG_ENABLED = 14;
-const uint8_t VT_SET_SENT_TANKSIZE = 15;		// § 23 V6
+// 15 unused (was the tank size, now on the tank page: VT_SentTSize)
 const uint8_t VT_SET_SENT_ALARM = 16;			// § 28 V1
 const uint8_t VT_SET_SENT_BAND = 17;
 const uint8_t VT_SET_SENT_BAND_SHOWN = 18;
@@ -733,8 +730,7 @@ enum VT_Slot : uint8_t
 	VT_SLOT_P_AREA_LABEL,
 	VT_SLOT_T_TITLE,
 	VT_SLOT_T_UNIT_BASE,						// + 0-2: In tank, Tank size, Applied
-	VT_SLOT_SET_TANKSIZE_UNIT = VT_SLOT_T_UNIT_BASE + 3,
-	VT_SLOT_SET_BASERATE_UNIT,
+	VT_SLOT_SET_BASERATE_UNIT = VT_SLOT_T_UNIT_BASE + 3,
 	VT_SLOT_SET_METERCAL_UNIT,					// "/US Gal", "/ft3"
 	VT_SLOT_M_TITLE,
 	VT_SLOT_ALARM,				// § 28 V2: the alarm bar's text
@@ -1083,7 +1079,7 @@ FLASHMEM void VT_BuildProductSettings()
 	// product settings, as RC's: label at x 5, value at x 200, a line every 44 from y 56; the density value and
 	// min value in containers (label + input + unit) hidden when they don't apply
 	const char* SetLabel[VT_SET_LINES] = { "Name", "Type", "Quantity", "Meter cal", "Density", "Density value", "Minimum", "Min value",
-		"Base rate", "Tank size" };
+		"Base rate" };
 	// § 23 V6: Product (enabled, first: Rx_HandBack_vs_OffMap_Design.md § 7.3, user 2026-12-04), Name, Type, Quantity,
 	// Meter cal, Base rate, Tank size; density and minimum on the More page (V7)
 	// From Quantity down (y 186) the rate lines are in a container hidden for a fan, the fan's lines in one in their
@@ -1105,16 +1101,12 @@ FLASHMEM void VT_BuildProductSettings()
 	set[n++] = { VT_ID_SET_STATUS, 5, 410 };
 	set[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PSET, VT_ID_SKM_PSET, set, n);
-	w.InputNumber(VT_ID_SET_TANKSIZE, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_TANKSIZE_VAR, 0, 10000000UL, 0.1f, 1);	// 0 - 1,000,000 (TC_MaxTank)
-	w.NumberVariable(VT_ID_SET_TANKSIZE_VAR);
-	w.OutputString(VT_ID_SET_TANKSIZE_UNIT, 96, 20, VT_ID_FONT_NORMAL, 8, "");
 	w.OutputString(VT_ID_SET_BASERATE_UNIT, 120, 20, VT_ID_FONT_NORMAL, 10, "");
-	// the rate lines, relative to y 186 - VT_FRAME: Quantity, Meter cal, Base rate, Tank size
+	// the rate lines, relative to y 186 - VT_FRAME: Quantity, Meter cal, Base rate (tank size: the tank page)
 	const VT_Child rateLines[] = {
 		{ static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + 2), 5, 6 + VT_FRAME },
 		{ static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + 3), 5, 50 + VT_FRAME },
 		{ static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_BASERATE), 5, 94 + VT_FRAME },
-		{ static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_TANKSIZE), 5, 138 + VT_FRAME },
 		{ VT_ID_FRAME_LIST, 200 - VT_FRAME, 0 },
 		{ VT_ID_SET_QTY, 200, VT_FRAME },
 		{ VT_ID_FRAME_28, 200 - VT_FRAME, 44 },	// meter cal under the quantity (§ 21.14)
@@ -1122,11 +1114,8 @@ FLASHMEM void VT_BuildProductSettings()
 		{ VT_ID_SET_METERCAL_UNIT, 320, 50 + VT_FRAME },
 		{ VT_ID_FRAME_24, 200 - VT_FRAME, 90 },	// base rate: the product page's old input (same variable)
 		{ VT_ID_P_OPRATE, 200, 90 + VT_FRAME },
-		{ VT_ID_SET_BASERATE_UNIT, 320, 94 + VT_FRAME },
-		{ VT_ID_FRAME_28, 200 - VT_FRAME, 132 },
-		{ VT_ID_SET_TANKSIZE, 200, 132 + VT_FRAME },
-		{ VT_ID_SET_TANKSIZE_UNIT, 320, 138 + VT_FRAME } };
-	w.Container(VT_ID_SET_RATE_C, VT_MASK_SIZE, 160 + 2 * VT_FRAME, rateLines, 15);
+		{ VT_ID_SET_BASERATE_UNIT, 320, 94 + VT_FRAME } };
+	w.Container(VT_ID_SET_RATE_C, VT_MASK_SIZE, 116 + 2 * VT_FRAME, rateLines, 11);
 	// a fan's lines (Fan_Monitor_Design.md): pulses per rev (the meter cal), the alarm limits
 	const VT_Child fanLines[] = {
 		{ VT_ID_SET_FAN_PPR_LABEL, 5, 6 + VT_FRAME },
@@ -1736,11 +1725,11 @@ FLASHMEM void VT_BuildPool()
 	// the PWM line in a container, always shown; - / + disabled in auto
 	const VT_Child pwmLine[] = {
 		{ VT_ID_P_LABEL_BASE + 2, 5, 8 },
-		{ VT_ID_FFRAME_PWM, 250 - VT_FRAME, 8 - VT_FRAME },	// its own frame, always black
-		{ VT_ID_P_PWM, 250, 8 },	// 60 wide, ends at 310 as the other values
-		{ VT_ID_P_PWM_UNIT, 316, 8 },
-		{ VT_ID_P_MINUS, 334, 2 },	// beside PWM output (§ 21.18 P2), 40 wide; + ends at 420, the bar starts at 436
-		{ VT_ID_P_PLUS, 380, 2 } };
+		{ VT_ID_FFRAME_PWM, 184 - VT_FRAME, 8 - VT_FRAME },	// its own frame, always black
+		{ VT_ID_P_PWM, 184, 8 },	// 60 wide, left edge under the Area value (user 2026-12-06)
+		{ VT_ID_P_PWM_UNIT, 250, 8 },
+		{ VT_ID_P_MINUS, 268, 2 },	// beside PWM output (§ 21.18 P2), 40 wide, the same spacing as before
+		{ VT_ID_P_PLUS, 314, 2 } };
 	w.Container(VT_ID_P_PWM_CONTAINER, VT_MASK_SIZE, 36, pwmLine, 6);	// always shown; the scan disables - / + in auto
 	// operator rate in tenths per ha, 0 - 10,000,000 (TC_MaxOperatorRate); on the product settings page now (V6)
 	w.InputNumber(VT_ID_P_OPRATE, 110, 24, VT_ID_FONT_NORMAL, VT_ID_P_OPRATE_VAR, 0, 100000000UL, 0.1f, 1);
@@ -1765,8 +1754,8 @@ FLASHMEM void VT_BuildPool()
 	tank[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 54 - VT_FRAME };
 	tank[n++] = { VT_ID_T_LEFT, 200, 54 };
 	tank[n++] = { VT_ID_T_UNIT_BASE + 0, 320, 60 };
-	tank[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 104 - VT_FRAME };
-	tank[n++] = { VT_ID_T_SIZE, 200, 104 };
+	tank[n++] = { VT_ID_FRAME_28, 200 - VT_FRAME, 98 - VT_FRAME };	// an input as In tank (user 2026-12-06)
+	tank[n++] = { VT_ID_T_SIZE, 200, 98 };
 	tank[n++] = { VT_ID_T_UNIT_BASE + 1, 320, 104 };
 	tank[n++] = { VT_ID_FFRAME_110, 200 - VT_FRAME, 148 - VT_FRAME };
 	tank[n++] = { VT_ID_T_APPLIED, 200, 148 };
@@ -1780,7 +1769,7 @@ FLASHMEM void VT_BuildPool()
 	for (uint8_t i = 0; i < 4; i++) w.OutputString(VT_ID_T_LABEL_BASE + i, 180, 20, VT_ID_FONT_NORMAL, strlen(TLabel[i]), TLabel[i]);
 	w.InputNumber(VT_ID_T_LEFT, 110, 28, VT_ID_FONT_NORMAL, VT_ID_T_LEFT_VAR, 0, 10000000UL, 0.1f, 1);	// 0 - 1,000,000 (TC_MaxTank)
 	w.NumberVariable(VT_ID_T_LEFT_VAR);
-	w.OutputNumber(VT_ID_T_SIZE, 110, 20, VT_ID_FONT_NORMAL, VT_ID_T_SIZE_VAR, 0, 0.1f, 1);
+	w.InputNumber(VT_ID_T_SIZE, 110, 28, VT_ID_FONT_NORMAL, VT_ID_T_SIZE_VAR, 0, 10000000UL, 0.1f, 1);	// 0 - 1,000,000 (TC_MaxTank)
 	w.NumberVariable(VT_ID_T_SIZE_VAR);
 	w.OutputNumber(VT_ID_T_APPLIED, 110, 20, VT_ID_FONT_NORMAL, VT_ID_T_APPLIED_VAR, 0, 0.1f, 1);
 	w.NumberVariable(VT_ID_T_APPLIED_VAR);
@@ -2015,7 +2004,6 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_T_TITLE, VT_ID_T_TITLE, TC_NameLength + 6);
 	VT_Str[VT_SLOT_T_TITLE].Centred = true;
 	for (uint8_t i = 0; i < 3; i++) VT_SetSlot(VT_SLOT_T_UNIT_BASE + i, VT_ID_T_UNIT_BASE + i, 8);
-	VT_SetSlot(VT_SLOT_SET_TANKSIZE_UNIT, VT_ID_SET_TANKSIZE_UNIT, 8);
 	VT_SetSlot(VT_SLOT_SET_BASERATE_UNIT, VT_ID_SET_BASERATE_UNIT, 10);
 	VT_SetSlot(VT_SLOT_SET_METERCAL_UNIT, VT_ID_SET_METERCAL_UNIT, 8);
 	VT_SetSlot(VT_SLOT_ALARM, VT_ID_ALARM_TEXT, VT_MESSAGE_LENGTH);
@@ -2956,7 +2944,6 @@ void VT_ScanSettings(uint8_t& budget)
 	VT_SendNumber(VT_ID_SET_METERCAL_VAR, VT_Thousandths(Sensor[r].MeterCal * VT_MeterFactor(r)), VT_SentSet[VT_SET_SENT_METERCAL], budget);
 	// § 23 V6: base rate (the product page's old input and variable) and tank size
 	VT_SendNumber(VT_ID_P_OPRATE_VAR, VT_Tenths(VT_RateOut(r, TCset.OperatorRate[r])), VT_SentPOpRate, budget);	// § 26
-	VT_SendNumber(VT_ID_SET_TANKSIZE_VAR, VT_Tenths(TCtk.Size[r] / VT_QtyFactor(r)), VT_SentSet[VT_SET_SENT_TANKSIZE], budget);
 	VT_SendNumber(VT_ID_SET_DENSITYON_VAR, TCset.DensityOn[r], VT_SentSet[VT_SET_SENT_DENSITYON], budget);
 	// density: mass units only, its value only with density on; disabled (labels grey) rather than hidden (§ 21.10)
 	bool mass = (TC_SettingDDI(TCset.QuantityUnit[r]) == 6);
@@ -3289,7 +3276,6 @@ void VT_Scan()
 	snprintf(tankTitle, sizeof(tankTitle), "%s: tank", text);
 	VT_Want(VT_SLOT_T_TITLE, tankTitle);
 	for (uint8_t i = 0; i < 3; i++) VT_Want(VT_SLOT_T_UNIT_BASE + i, VT_QtyAbbr(r));
-	VT_Want(VT_SLOT_SET_TANKSIZE_UNIT, VT_QtyAbbr(r));
 	VT_Want(VT_SLOT_SET_BASERATE_UNIT, VT_PerAreaUnit(r));
 	// meter cal per meter unit (VT_MeterFactor): density on = the volume the density is per, else the product's unit
 	char calUnit[10];
@@ -3841,6 +3827,14 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 		if (error != nullptr) VT_Message(error);
 		VT_SentTLeft = VT_UNSENT;		// shows the value kept
 	}
+	else if (event.objectID == VT_ID_T_SIZE || event.objectID == VT_ID_T_SIZE_VAR)
+	{
+		// Tank size, tenths of the quantity unit (user 2026-12-06: on the tank page, no longer in the settings)
+		const char* error = TC_SetTankSize(VT_Selected, event.value * 0.1f * VT_QtyFactor(VT_Selected));	// stored metric
+		if (error != nullptr) VT_Message(error);
+		VT_SentTSize = VT_UNSENT;		// shows the value kept
+		VT_SentTLeft = VT_UNSENT;		// In tank drops to a smaller size
+	}
 	else if (event.objectID == VT_ID_W_COUNT || event.objectID == VT_ID_W_COUNT_VAR)
 	{
 		// § 24 U4: the section count; a refusal shows why and the count kept
@@ -3904,7 +3898,6 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 	if (id == VT_ID_SET_TYPE || id == VT_ID_SET_TYPE_VAR) error = TC_SetProductType(r, VT_TypeFromIndex(value));
 	else if (id == VT_ID_SET_QTY || id == VT_ID_SET_QTY_VAR) error = TC_SetQuantityUnit(r, static_cast<uint8_t>(value));	// a unit or Auto (Units_Plan.md § 9)
 	else if (id == VT_ID_SET_METERCAL || id == VT_ID_SET_METERCAL_VAR) error = TC_SetMeterCalVT(r, value * 0.001f / VT_MeterFactor(r));	// per shown unit -> stored
-	else if (id == VT_ID_SET_TANKSIZE || id == VT_ID_SET_TANKSIZE_VAR) error = TC_SetTankSize(r, value * 0.1f * VT_QtyFactor(r));	// § 23 V6, stored metric
 	else if (id == VT_ID_SET_DENSITYON || id == VT_ID_SET_DENSITYON_VAR) error = TC_SetDensityOn(r, value != 0);
 	else if (id == VT_ID_SET_DENSITY || id == VT_ID_SET_DENSITY_KGM3 || id == VT_ID_SET_DENSITY_VAR) error = TC_SetDensity(r, value * 0.001f / VT_DensityFactor(r));	// shown (kg/m3 = thousandths of kg/L) -> kg per litre
 	else if (id == VT_ID_SET_MINMODE || id == VT_ID_SET_MINMODE_VAR) TC_SetMinMode(r, static_cast<uint8_t>(value));
