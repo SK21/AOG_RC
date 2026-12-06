@@ -394,7 +394,21 @@ namespace RateController.Menu
             lvOutputs.EndUpdate();
             cRefreshing = false;
 
-            if (Rows.Count == 0) lbMessage.Text = Products == null ? "Task controller not running." : "No module connected.";
+            if (Rows.Count == 0)
+            {
+                if (Products == null)
+                {
+                    lbMessage.Text = "Task controller not running.";
+                }
+                else if (Core.TCrate != null && Core.TCrate.NoImplementList)
+                {
+                    lbMessage.Text = "AOG-TaskController sends no module list (older version).\nProducts are matched to module outputs by type.";
+                }
+                else
+                {
+                    lbMessage.Text = "No module connected.";
+                }
+            }
             SetActionButtons();
         }
 

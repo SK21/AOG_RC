@@ -327,8 +327,9 @@ namespace RateController.Menu
             grpMinUPM.Enabled = Enabled && !Props.IsobusMode;
 
             // ISOBUS mode: placement from the implement list enables the product, the rate alarm is the
-            // implement's (§ 12) and a scale module is an RC-board feature
-            ckEnabled.Enabled = !Props.IsobusMode;
+            // implement's (§ 12) and a scale module is an RC-board feature. Without an implement list (an older
+            // AOG-TaskController) the enabled products are announced by type, so the operator picks them here
+            ckEnabled.Enabled = !Props.IsobusMode || (Core.TCrate != null && Core.TCrate.NoImplementList);
             ckOffRate.Enabled = Enabled && !Props.IsobusMode;
             tbOffRate.Enabled = Enabled && !Props.IsobusMode;
             ckDefault.Enabled = Enabled;
