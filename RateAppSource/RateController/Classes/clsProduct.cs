@@ -1210,8 +1210,8 @@ namespace RateController.Classes
         }
 
         /// <summary>Metered units (what a module's flow cal counts) per litre, kg or seed of the product's ISO type:
-        /// 1 / (quantity factor x density when on). 0 when the unit has no ISO type. Used for PGN 32509 and for
-        /// the implement's actuals (PGN 0xF5).</summary>
+        /// 1 / (quantity factor x density when on). 0 when the unit has no ISO type. Used for the implement's
+        /// actuals (PGN 0xF5).</summary>
         public double TCunitsPerISO()
         {
             double Result = 0;

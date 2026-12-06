@@ -1,7 +1,7 @@
-// ISOBUS_VT.ino - run screen and controls on a virtual terminal (ISOBUS build with ISOBUS_VT only)
+// ISOBUS_VT.ino - run screen and controls on a virtual terminal (ISOBUS build only)
 // Group 3 step 1 (IsoBus\Group3_Step1_VT_Run_Screen_Design.md): the run screen. Per product:
 // target, actual, unit and state; the sections; speed, width and the TC link.
-// The VT build is always Terminal mode (Group3_Step2_Rate_Source_Design.md § 18): the VT controls the
+// The ISOBUS build is always Terminal mode (Group3_Step2_Rate_Source_Design.md § 18): the VT controls the
 // board and, through AOG-TaskController, AOG's auto and section buttons.
 // Group 3 step 2a-2 (§ 14), 15b (§ 17), keys as RC's main screen (§ 19):
 // - Run: keys Master, Rx (all products), Auto Rate (all products), Auto Sec, Setup. Each key's
@@ -13,7 +13,7 @@
 //   keys Rx, Auto (coloured for the product), +, -, Setup, Back.
 // - Product settings (§ 21, the product page's Setup key): name, type, quantity unit, density and minimum
 //   flow as RC's; keys PID, PID 2, Back (to the product page). PID and PID 2: Back (to the settings).
-//   RC's 32509 / 32502 are ignored in this build.
+//   RC's 32502 is ignored in this build.
 // - Setup: firmware, module, description; keys Cal (calibration, § 20), Boom (§ 24, the Sections page: section count and
 //   widths, the board being the authority for any TC; Same sets every width to section 1's).
 // The keys call ISOBUS_TC.ino (TC_SetMaster, TC_SetVrOff, TC_SetAuto, TC_ToggleAutoAll,
@@ -39,7 +39,7 @@
 // Not here yet: the address claim re-request
 // (AOG-TaskController bdf83e4; only if bench test 4 shows the race).
 
-#if ISOBUS_ENABLED && ISOBUS_VT
+#if ISOBUS_ENABLED
 
 // ---- ISO 11783-6 object types ----
 const uint8_t VT_TYPE_WORKING_SET = 0;
@@ -2174,7 +2174,7 @@ uint32_t VT_Tenths(float value)
 	return Result;
 }
 
-// sensors with RC's units per litre, kg or seed (32509)
+// sensors with units per litre, kg or seed (TC_UnitsPerISO, from the VT's settings)
 bool VT_HasUnits(uint8_t r)
 {
 	return (r < TCmaxRates) && (TCset.UnitsPerISO[r] > 0.0f);

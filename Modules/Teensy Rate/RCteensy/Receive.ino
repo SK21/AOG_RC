@@ -219,8 +219,8 @@ void ReadPGNs(byte data[], uint16_t len)
 				if (ParseModID(data[2]) == MDL.ID)
 				{
 					byte SensorID = ParseSenID(data[2]);
-#if ISOBUS_ENABLED && ISOBUS_VT
-					if (SensorID < MDL.SensorCount) TC_RCPidIgnored();	// the VT build sets PID on the VT (Group3_Step2 design § 21 P1)
+#if ISOBUS_ENABLED
+					if (SensorID < MDL.SensorCount) TC_RCPidIgnored();	// the ISOBUS build sets PID on the VT (Group3_Step2 design § 21 P1)
 #else
 					if (SensorID < MDL.SensorCount)
 					{
@@ -349,7 +349,7 @@ void ReadPGNs(byte data[], uint16_t len)
 			// module-level PGN: data[2] is the raw module ID (like 32700/32401/32403), not Mod/Sen packed
 			if (GoodCRC(data, PGNlength) && data[2] == MDL.ID)
 			{
-#if ISOBUS_ENABLED && ISOBUS_VT
+#if ISOBUS_ENABLED
 				// VT_Pressure_Design.md § 3.3: the board's own max (set on the VT) owns the gate
 				Serial.println(F("32505 ignored: the pressure max is set on the VT"));
 #else
@@ -465,38 +465,6 @@ void ReadPGNs(byte data[], uint16_t len)
 			}
 		}
 		break;
-
-#if ISOBUS_ENABLED
-	case 32509:
-		// a product's units for a task controller, RC to module (ISOBUS_TC.ino TC_SetUnits)
-		//0     HeaderLo    253
-		//1     HeaderHi    126
-		//2     ModSenID    high nibble module, low nibble sensor
-		//3-4   DDI         1 volume, 6 mass, 11 count per area; 0 = no type
-		//5-8   float32     metered units per litre, kg or seed
-		//9-12  float32     meter cal, pulses per metered unit (an ISOBUS product gets no 32500)
-		//13    control type 0 valve, 1 combo close, 2 motor, 3 motor weights, 4 fan, 5 timed combo
-		//14    CRC
-		// configuration: applied while the TC commands too
-		PGNlength = 15;
-		if (len > PGNlength - 1 && GoodCRC(data, PGNlength) && ParseModID(data[2]) == MDL.ID)
-		{
-#if ISOBUS_VT
-			TC_RCUnitsIgnored();	// the VT build sets these on the VT (Group3_Step2 design § 21 P1)
-#else
-			float Factor;
-			memcpy(&Factor, data + 5, 4);
-			TC_SetUnits(ParseSenID(data[2]), data[3] | data[4] << 8, Factor);
-
-			float Cal;
-			memcpy(&Cal, data + 9, 4);
-			TC_SetMeterCal(ParseSenID(data[2]), Cal);
-
-			TC_SetControlType(ParseSenID(data[2]), data[13]);
-#endif
-		}
-		break;
-#endif
 
 	case 32700:
 		// module config

@@ -14,13 +14,10 @@ std::shared_ptr<isobus::FlexCANT4Plugin> CANplugin;
 std::shared_ptr<isobus::InternalControlFunction> ISOBUSicf;
 uint32_t RC_LastRateCommand = 0;	// millis() of RC's last rate command for this module (0xFF03 / UDP 32500), also
 									// while the TC commands and it is ignored; for step 2's rate source (Group3_Step1 design § 9)
-#if ISOBUS_VT
 std::shared_ptr<isobus::PartneredControlFunction> ISOBUSvtPartner;	// the VT (ISOBUS_VT.ino); declared here, ISOBUS_TC.ino compiles before it
 // ISOBUS_TC.ino, used here and in Receive.ino (Visual Micro makes no prototypes for one-line functions)
-void TC_RCUnitsIgnored();
 void TC_RCPidIgnored();
 void TC_RCCalIgnored();
-#endif
 std::shared_ptr<isobus::DiagnosticProtocol> ISOBUSdiag;
 const std::size_t CANqueueSize = 64;	// receive/transmit queue depth; a firmware update block is 34 frames
 
@@ -164,9 +161,7 @@ bool CANBus_Begin() {
 	ISOBUSdiag->set_ecu_id_field(isobus::DiagnosticProtocol::ECUIdentificationFields::Type, "RateControl");
 
 	SPEED_Begin();		// ISOBUS_Speed.ino
-#if ISOBUS_VT
 	VT_Begin();			// ISOBUS_VT.ino
-#endif
 	TC_Begin();			// ISOBUS_TC.ino
 #endif
 
@@ -429,37 +424,6 @@ void CANBus_Handle(const CAN_message_t& msg) {
 			CANBus_HandleAssignID(msg);
 			break;
 
-#if ISOBUS_ENABLED
-		case 0xFF1D:  // A product's units for a task controller (from PGN 32509, ISOBUS_TC.ino)
-			// buf[0] ModSenId (CAN: low = module, high = sensor), buf[1-2] DDI, buf[3-6] float, buf[7] control type
-			if ((msg.buf[0] & 0x0F) == MDL.ID)
-			{
-#if ISOBUS_VT
-				TC_RCUnitsIgnored();	// set on the VT (Group3_Step2 design § 21 P1)
-#else
-				float Factor;
-				memcpy(&Factor, msg.buf + 3, 4);
-				TC_SetUnits(msg.buf[0] >> 4, msg.buf[1] | msg.buf[2] << 8, Factor);
-				TC_SetControlType(msg.buf[0] >> 4, msg.buf[7]);
-#endif
-			}
-			break;
-
-		case 0xFF1E:  // A product's meter cal for a task controller (from PGN 32509 bytes 9-12, ISOBUS_TC.ino)
-			// buf[0] ModSenId (CAN: low = module, high = sensor), buf[1-4] float pulses per metered unit
-			if ((msg.buf[0] & 0x0F) == MDL.ID)
-			{
-#if ISOBUS_VT
-				TC_RCUnitsIgnored();	// set on the VT (§ 21 P1)
-#else
-				float Cal;
-				memcpy(&Cal, msg.buf + 1, 4);
-				TC_SetMeterCal(msg.buf[0] >> 4, Cal);
-#endif
-			}
-			break;
-#endif
-
 		}
 	}
 }
@@ -614,8 +578,8 @@ void CANBus_HandlePidSettings1(const CAN_message_t& msg) {
 	if (modId != MDL.ID) return;
 	if (senId >= MaxProductCount) return;
 
-#if ISOBUS_ENABLED && ISOBUS_VT
-	TC_RCPidIgnored();	// the VT build sets PID on the VT (Group3_Step2 design § 21 P1)
+#if ISOBUS_ENABLED
+	TC_RCPidIgnored();	// the ISOBUS build sets PID on the VT (Group3_Step2 design § 21 P1)
 #else
 	// MaxPWM/MinPWM sent as percentage, convert to 0-255 range
 	Sensor[senId].MaxPWM = (255.0 * msg.buf[1] / 100.0);
@@ -651,7 +615,7 @@ void CANBus_HandlePidSettings2(const CAN_message_t& msg) {
 	if (modId != MDL.ID) return;
 	if (senId >= MaxProductCount) return;
 
-#if ISOBUS_ENABLED && ISOBUS_VT
+#if ISOBUS_ENABLED
 	TC_RCPidIgnored();	// § 21 P1
 #else
 	Sensor[senId].SlewRate = msg.buf[1];
@@ -671,7 +635,7 @@ void CANBus_HandlePidSettings3(const CAN_message_t& msg) {
 	if (modId != MDL.ID) return;
 	if (senId >= MaxProductCount) return;
 
-#if ISOBUS_ENABLED && ISOBUS_VT
+#if ISOBUS_ENABLED
 	TC_RCPidIgnored();	// § 21 P1
 #else
 	Sensor[senId].TimedMinStart = msg.buf[1] / 100.0;
@@ -711,7 +675,7 @@ void CANBus_HandleFlowCal(const CAN_message_t& msg) {
 	if (modId != MDL.ID) return;
 	if (senId >= MaxProductCount) return;
 
-#if ISOBUS_ENABLED && ISOBUS_VT
+#if ISOBUS_ENABLED
 	TC_RCCalIgnored();	// the meter cal is set on the VT (calibration, § 20); 32500 itself is ignored (§ 21 P1)
 #else
 	uint32_t calRaw = msg.buf[1] | (msg.buf[2] << 8) | ((uint32_t)msg.buf[3] << 16);
@@ -724,7 +688,7 @@ void CANBus_HandleMaxPressure(const CAN_message_t& msg) {
 	// Matches UDP PGN 32505: buf[0]=ModID, buf[1]=MaxLo, buf[2]=MaxHi (0xFFFF=disabled)
 	uint8_t modId = msg.buf[0] & 0x0F;
 	if (modId == MDL.ID) {
-#if ISOBUS_ENABLED && ISOBUS_VT
+#if ISOBUS_ENABLED
 		// VT_Pressure_Design.md § 3.3: the board's own max (set on the VT) owns the gate
 		Serial.println(F("0xFF10 ignored: the pressure max is set on the VT"));
 #else
@@ -1069,9 +1033,7 @@ void CANBus_Update(bool Send) {
 #if ISOBUS_ENABLED
 	SPEED_Update();
 	TC_Update();
-#if ISOBUS_VT
 	VT_Update();
-#endif
 #endif
 
 #if !ISOBUS_ENABLED

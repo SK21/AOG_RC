@@ -285,7 +285,6 @@ namespace RateController.Classes
                 case 32506: Result = "description"; break;
                 case 32507: Result = "sensor pins"; break;
                 case 32508: Result = "assign ID"; break;
-                case 32509: Result = "TC units"; break;
                 case 32618: Result = "switchbox"; break;
                 case 32700: Result = "module config"; break;
                 case 32810: Result = "fw update"; break;
@@ -309,7 +308,6 @@ namespace RateController.Classes
                     case 32500:
                     case 32502:
                     case 32507:
-                    case 32509:
                         E.Module = Data[2] >> 4;
                         E.Sensor = Data[2] & 0x0F;
                         break;

@@ -9,26 +9,25 @@
 // under the boom ("Rate 1" ... "Rate 6") with its own target and actual rate DDIs, so a TC can
 // give each its own product (Group2_Step1_Channels_Design.md D3). All share the boom's sections.
 //
-// Control mode, fixed by the build (Group3_Step2_Rate_Source_Design.md § 2, § 18):
-// - Non-VT ISOBUS build (Groups 1 / 2): RC app, command authority as below.
-// - VT build (ISOBUS_VT, Group 3): always Terminal. RC's rate and relay commands are always ignored
-//   (config, telemetry and firmware update still accepted; RC's calibration too, so calibration waits
-//   for the VT). The board drives its products itself, with or without a TC: master, auto / manual,
-//   Rx and the section switches from the VT, sections from the TC, each product's rate from the rate
-//   rule below. TC lost: sections cleared, master and the operator's choices kept.
+// Control mode (Group3_Step2_Rate_Source_Design.md § 2, § 18): always Terminal, with the VT pages in
+// ISOBUS_VT.ino (the TC-only ISOBUS build with RC app mode was dropped 2026-12-06). RC's rate and relay
+// commands are always ignored (config, telemetry and firmware update still accepted; RC's calibration
+// too, so calibration waits for the VT). The board drives its products itself, with or without a TC:
+// master, auto / manual, Rx and the section switches from the VT, sections from the TC, each product's
+// rate from the rate rule below. TC lost: sections cleared, master and the operator's choices kept.
 //
-// Rate rule (both modes, § 3): TC rate while prescription control is on (DDI 158 = 1), else the
+// Rate rule (§ 3): TC rate while prescription control is on (DDI 158 = 1), else the
 // operator's rate for the product (TCset.OperatorRate, per ha). 158 is reported 1 only when the TC
 // asked for 1 and the operator hasn't turned VR off (TCset.VrOff, D2). The operator rate is also
 // the bin's DDOP default rate.
 //
 // Rate units: the TC sends the rate in the ISO unit of its DDI (1 litres, 6 kg, 11 seeds per
-// ha); the board meters in RC's units (its flow cal is pulses per RC unit). RC sends, per sensor,
-// the type and how many metered units are one litre, kg or seed (PGN 32509 / CAN 0xFF1D,
-// TC_SetUnits), stored in TCsettings so a board under a terminal without RC keeps them. Each
-// bin declares its type's rate DDIs. Until RC has sent a sensor's units, its rate is not applied.
+// ha). Each product's type, unit, density, meter cal and control type are set on the VT (§ 21) and
+// stored in TCsettings; the board works out how many metered units are one litre, kg or seed
+// (TC_UnitsPerISO). Each bin declares its type's rate DDIs.
 //
-// Command authority (ISOBUS_Path_Forward.md "Command authority"):
+// Command authority (ISOBUS_Path_Forward.md "Command authority"; the RC side below is RC app mode,
+// which TC_Terminal() now always skips):
 // - RC: at power-up and after a TC session. RC's rate and relay commands apply, as today.
 //   A connected TC is not a command source.
 // - TC: from the TC's first section or rate value command. RC's rate and relay commands
@@ -131,11 +130,7 @@ const uint8_t TC_QTY_AUTO_VOLUME = 8;
 const uint8_t TC_QTY_AUTO_MASS = 9;
 const uint8_t TC_QTY_AUTO_COUNT = 10;
 const uint8_t TC_QTY_SETTINGS = 11;
-#if ISOBUS_VT
 const float TC_MaxMeterCal = 1000000.0f;	// pulses per litre, kg or seed (stored metric: per kg can pass RC's 16700)
-#else
-const float TC_MaxMeterCal = 16701.0f;		// RC's range (RC owns the units, 32509)
-#endif
 const uint8_t TC_MIN_OFF = 0;
 const uint8_t TC_MIN_FIXED = 1;				// MinValue = per minute in litres, kg or seeds (VT build), scaled by active / full width
 const uint8_t TC_MIN_SPEED = 2;				// MinValue = km/h: the flow at that speed and the active width
@@ -181,19 +176,17 @@ struct TCsettings
 	uint16_t Identifier = TCsettingsID;
 	uint8_t SectionCount = 8;
 	uint16_t SectionWidthMm[TCmaxSections] = { 500,500,500,500,500,500,500,500,500,500,500,500,500,500,500,500 };	// § 27 M1 (was cm)
-	uint16_t RateDDI[TCmaxRates] = { 1, 1, 1, 1, 1, 1 };	// per sensor, setpoint rate DDI: 1 volume, 6 mass, 11 count per area (from RC)
-	float UnitsPerISO[TCmaxRates] = { 0.0f };		// per sensor, metered units per litre, kg or seed (from RC); 0 = not set
-	float MeterCal[TCmaxRates] = { 0.0f };			// per sensor, pulses per metered unit (from RC's 32509, which an ISOBUS product
-													// gets instead of 32500); 0 = not set
+	uint16_t RateDDI[TCmaxRates] = { 1, 1, 1, 1, 1, 1 };	// per sensor, setpoint rate DDI: 1 volume, 6 mass, 11 count per area (from the VT's unit)
+	float UnitsPerISO[TCmaxRates] = { 0.0f };		// per sensor, metered units per litre, kg or seed (TC_UnitsPerISO); 0 = not set
+	float MeterCal[TCmaxRates] = { 0.0f };			// per sensor, pulses per metered unit (set on the VT); 0 = not set
 	uint8_t ControlType[TCmaxRates] = { TCnoControlType, TCnoControlType, TCnoControlType,
-		TCnoControlType, TCnoControlType, TCnoControlType };	// per sensor, RC's control type (32509 byte 13,
-													// which an ISOBUS product gets instead of 32500): 0 valve ... 5 timed combo
+		TCnoControlType, TCnoControlType, TCnoControlType };	// per sensor, control type (set on the VT): 0 valve ... 5 timed combo
 	float OperatorRate[TCmaxRates] = { 0.0f };		// per sensor, the operator's rate per ha; 0 = nothing applies until set
 	uint8_t VrOff[TCmaxRates] = { 0 };				// per sensor, 1 = the operator turned VR off (158 stays 0)
 	uint8_t CalPWM[TCmaxRates] = { 0 };				// per sensor, calibration step 1's PWM (motor), 0 for a valve (§ 20)
 	uint8_t CalLocked[TCmaxRates] = { 0 };			// per sensor, 1 = step 1 done: a run is the catch test (step 2)
 	float CalSpeedKmh = 8.0f;						// calibration test speed (step 1's target), km/h
-	// product settings set on the VT (Group3_Step2 design § 21; the VT build ignores RC's 32509 / 32502)
+	// product settings set on the VT (Group3_Step2 design § 21; RC's 32502 is ignored)
 	char Name[TCmaxRates][TC_NameLength + 1] = {};	// empty = "Product N"
 	uint8_t QuantityUnit[TCmaxRates] = { TC_QTY_AUTO_VOLUME, TC_QTY_AUTO_VOLUME, TC_QTY_AUTO_VOLUME,
 		TC_QTY_AUTO_VOLUME, TC_QTY_AUTO_VOLUME, TC_QTY_AUTO_VOLUME };	// the unit setting: a unit (0-7) or Auto of a type (8-10), Units_Plan.md § 9
@@ -404,12 +397,10 @@ void TC_LoadSettings()
 		if (!(TCset.Density[r] > 0.0f && TCset.Density[r] <= TC_MaxDensity)) TCset.Density[r] = 0.0f;	// also NaN
 		if (TCset.MinMode[r] >= TC_MIN_MODES) TCset.MinMode[r] = TC_MIN_SPEED;
 		if (!(TCset.MinValue[r] >= 0.0f && TCset.MinValue[r] <= TC_MaxMinValue)) TCset.MinValue[r] = 0.0f;
-#if ISOBUS_VT
 		TCset.RateDDI[r] = TC_SettingDDI(TCset.QuantityUnit[r]);	// the VT build works them out from the VT's settings (§ 21 P3)
 		if (TCset.RateDDI[r] != 6) TCset.DensityOn[r] = 0;	// density: mass units only (§ 21.10)
 		TCset.UnitsPerISO[r] = TC_UnitsPerISO(r);
 		// a fan stays a fan: monitor only, not a bin (Fan_Monitor_Design.md)
-#endif
 		TC_TargetRate[r] = 0.0f;
 		TC_UnitsWarned[r] = false;
 		TC_Rx[r] = 0;
@@ -430,9 +421,7 @@ void TC_LoadSettings()
 	if (!(TCset.PressKpa2 >= 0.0f && TCset.PressKpa2 <= TC_MaxPressKpa)) TCset.PressKpa2 = 0.0f;
 	if (!(TCset.PressMaxKpa >= 0.0f && TCset.PressMaxKpa <= TC_MaxPressKpa)) TCset.PressMaxKpa = 0.0f;
 	if (TCset.PressUnit >= TC_PRESS_UNITS) TCset.PressUnit = TC_PRESS_AUTO;
-#if ISOBUS_VT
 	TC_ApplyPressureMax();	// § 3.3: the board's own threshold (LoadData ran first)
-#endif
 	if (fromCm)
 	{
 		TC_SaveSettings();		// written once as the mm record
@@ -440,14 +429,11 @@ void TC_LoadSettings()
 	}
 }
 
-// Terminal mode = the VT build (§ 18): the VT controls the board and AOG; the non-VT build is RC app
+// Terminal mode (§ 18): the VT controls the board and AOG. Always, since the TC-only build (RC app mode) was dropped;
+// its RC-app-mode branches are still in place behind this
 bool TC_Terminal()
 {
-#if ISOBUS_VT
 	return true;
-#else
-	return false;
-#endif
 }
 
 // the implement's work state for the TC (DDI 141) and AOG (master message): master, but not a calibration run,
@@ -569,44 +555,8 @@ const __FlashStringHelper* TC_RateUnit(uint8_t r)
 	return F(" L/ha");
 }
 
-// PGN 32509 / CAN 0xFF1D from RC: a product's type and metered units per litre, kg or seed.
-// Kept for sensors 0-5 (the bins). DDI 0 = the unit has no type: the TC's rate is not applied.
-void TC_SetUnits(uint8_t SensorID, uint16_t DDI, float UnitsPerISO)
-{
-	if (SensorID < TCmaxRates)
-	{
-		uint8_t r = SensorID;
-		float Factor = (TC_IsRateDDI(DDI) && UnitsPerISO > 0.0f && UnitsPerISO < 1.0e7f) ? UnitsPerISO : 0.0f;
-		bool NewType = TC_IsRateDDI(DDI) && DDI != TCset.RateDDI[r];
-		if (NewType || Factor != TCset.UnitsPerISO[r])
-		{
-			if (NewType) TCset.RateDDI[r] = DDI;
-			TCset.UnitsPerISO[r] = Factor;
-			TC_TargetRate[r] = 0.0f;		// a rate in the old type's unit no longer applies
-			TC_UnitsWarned[r] = false;
-
-			Serial.print(F("TC: units sensor "));
-			Serial.print(r);
-			Serial.print(F(", DDI "));
-			Serial.print(TCset.RateDDI[r]);
-			Serial.print(F(", "));
-			Serial.print(Factor, 6);
-			Serial.println(F(" per litre, kg or seed"));
-
-			if (NewType)
-			{
-				TC_GeometryChanged();	// saves, and uploads the DDOP with the new rate DDIs
-			}
-			else
-			{
-				TC_SaveSettings();
-			}
-		}
-	}
-}
-
-// PGN 32509 bytes 9-12 / CAN 0xFF1E from RC: the sensor's meter cal (pulses per metered unit). RC sends
-// no 32500 for an ISOBUS product, so this is the only place the measured rate and total get it from.
+// the sensor's meter cal (pulses per metered unit), set on the VT (product settings, calibration). RC's 32500 is
+// ignored, so this is the only place the measured rate and total get it from.
 void TC_SetMeterCal(uint8_t SensorID, float Cal)
 {
 	if (SensorID < TCmaxRates && Cal > 0.0f && Cal < TC_MaxMeterCal)
@@ -625,15 +575,15 @@ void TC_SetMeterCal(uint8_t SensorID, float Cal)
 	}
 }
 
-// PGN 32509 byte 13 / CAN 0xFF1D byte 7 from RC: the sensor's control type. RC sends no 32500 for an
-// ISOBUS product, so without this the sensor runs whatever PID type it booted with (0, valve).
+// the sensor's control type, set on the VT (product settings). RC's 32500 is ignored, so without this the
+// sensor runs whatever PID type it booted with (0, valve).
 void TC_SetControlType(uint8_t SensorID, uint8_t Type)
 {
 	if (SensorID < TCmaxRates && Type <= TimedCombo_ct)
 	{
 		uint8_t r = SensorID;
 		Sensor[r].ControlType = Type;
-		if (Type == Fan_ct) AutoOn[r] = true;	// a fan is always auto (no manual PWM; monitor only on the VT build)
+		if (Type == Fan_ct) AutoOn[r] = true;	// a fan is always auto (no manual PWM; monitor only)
 		if (Type != TCset.ControlType[r])
 		{
 			TCset.ControlType[r] = Type;
@@ -652,7 +602,6 @@ void TC_SaveSettings()
 	EEPROM.put(TCsettingsAddr, TCset);
 }
 
-#if ISOBUS_VT
 // ---- tank (Group3_Step2 design § 23, batch 2b) ----
 // A record of its own after TCsettings (1024, ~315 bytes), so TCsettings keeps its shape and nothing is erased.
 // Amounts in litres, kg or seeds (stored metric from the units record 0x5456, Units_Plan.md § 9), area in ha.
@@ -908,30 +857,27 @@ uint8_t TC_TankPercent(uint8_t r)
 	}
 	return Result;
 }
-#endif
 
-#if ISOBUS_VT
 // ---- product settings set on the VT (Group3_Step2 design § 21) ----
 // RC isn't used to run a VT board: it is opened for board setup and firmware update only, so its product
-// settings (32509 units / type / meter cal, 32502 PID, CAN 0xFF0A meter cal) are ignored (P1) and the VT
-// sets them. Type and units can't change while master is on or a calibration runs (P4).
+// settings (32502 PID, CAN 0xFF0A meter cal) are ignored (P1) and the VT sets them. Type and units can't
+// change while master is on or a calibration runs (P4).
 
 // one serial line per kind the first time RC sends it (Receive.ino, CANBus.ino)
 void TC_RCSettingsIgnored(uint8_t Kind)
 {
-	static bool Told[3] = { false, false, false };
-	if (Kind < 3 && !Told[Kind])
+	static bool Told[2] = { false, false };
+	if (Kind < 2 && !Told[Kind])
 	{
 		Told[Kind] = true;
 		Serial.print(F("TC: RC product settings ignored ("));
-		Serial.print((Kind == 0) ? F("units / type / meter cal") : ((Kind == 1) ? F("PID") : F("meter cal, CAN 0xFF0A")));
+		Serial.print((Kind == 0) ? F("PID") : F("meter cal, CAN 0xFF0A"));
 		Serial.println(F("): set them on the VT"));
 	}
 }
 
-void TC_RCUnitsIgnored() { TC_RCSettingsIgnored(0); }	// 32509, CAN 0xFF1D / 0xFF1E
-void TC_RCPidIgnored() { TC_RCSettingsIgnored(1); }		// 32502, CAN 0xFF05 / 0xFF06 / 0xFF0B
-void TC_RCCalIgnored() { TC_RCSettingsIgnored(2); }		// CAN 0xFF0A
+void TC_RCPidIgnored() { TC_RCSettingsIgnored(0); }		// 32502, CAN 0xFF05 / 0xFF06 / 0xFF0B
+void TC_RCCalIgnored() { TC_RCSettingsIgnored(1); }		// CAN 0xFF0A
 
 // metered units per litre, kg or seed of the quantity's ISO type, as RC's TCunitsPerISO(): 1 / (quantity factor
 // x density when on). With density on the meter counts its own unit, Density quantity units each (RC divides the
@@ -1450,12 +1396,9 @@ void TC_SilenceAlarms()
 	{
 		if (TC_AlarmKind[r] != TC_ALARM_NONE) TC_AlarmSilenced[r] = true;
 	}
-#if ISOBUS_VT
 	if (TC_PressureAlarm() != TC_PRESS_ALARM_NONE) TC_PressSilenced = true;	// VT_Pressure_Design.md § 3.8: sound only
-#endif
 }
 
-#if ISOBUS_VT
 // ---- pressure (VT_Pressure_Design.md): the board owns the calibration, the gate's max and the unit ----
 
 // the line through the two points (RC's Props.PressureReading): false = no calibration
@@ -1589,7 +1532,6 @@ void TC_UpdatePressureAlarm()
 		TC_PressAlarmLast = Now;
 	}
 }
-#endif
 
 // serial L (bench)
 void TC_PrintAlarms()
@@ -1734,7 +1676,6 @@ const char* TC_PidSet(uint8_t r, uint8_t Field, uint32_t Value)
 	}
 	return Result;
 }
-#endif
 
 // DDOP active for 3 s before the module reports process data (gives the TC time after the
 // upload); value commands from the TC don't wait for this
@@ -2298,15 +2239,12 @@ float TC_TargetUPM(uint8_t r)
 	if (MasterOn && TC_ProductOn(r) && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
 	{
 		Result = (Rate * TCset.UnitsPerISO[r] * speedKmh * widthM) / 600.0f;
-#if ISOBUS_VT
 		float Floor = TC_MinUPM(r, Rate, widthM);
 		if (Result < Floor) Result = Floor;
-#endif
 	}
 	return Result;
 }
 
-#if ISOBUS_VT
 // the minimum flow floor sets the target now (TC_TargetUPM's calculation): it is above the rate's flow (§ 23 status)
 bool TC_MinActive(uint8_t r)
 {
@@ -2321,7 +2259,6 @@ bool TC_MinActive(uint8_t r)
 	}
 	return Result;
 }
-#endif
 
 // litres, kg or seeds per ha actually applied by the bin, the inverse of TC_TargetUPM
 float TC_ActualRate(uint8_t r)
@@ -2830,14 +2767,12 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			{
 				value = TC_TotalValue(r);
 			}
-#if ISOBUS_VT
 			else if (DDI == TC_DDI_TOTAL_AREA)
 			{
 				// m2; drops to 0 when the area is reset on the VT; int32 holds 214 748 ha
 				float m2 = TCtk.AreaHa[r] * 10000.0f;
 				value = (m2 < 2.0e9f) ? static_cast<std::int32_t>(m2) : 2000000000;
 			}
-#endif
 #if TC_RX_DDIS
 			else if (DDI == DDI_RX_STATE)
 			{
@@ -3011,11 +2946,9 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 			if (TCset.Name[r][i] == 0) break;
 		}
 	}
-#if ISOBUS_VT
 	Hash ^= TC_DvpHash();		// § 12c: the bins' rate presentations
 	Hash *= 16777619UL;
 	TC_DvpHashBuilt = TC_DvpHash();
-#endif
 	uint32_t Checksum = Hash % RateChecksums;
 	uint32_t Code = 0;
 	for (uint8_t r = 0; r < TCmaxRates; r++)
@@ -3090,20 +3023,14 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 			if (TCset.Name[r][0] != 0) strcpy(binName, TCset.Name[r]);
 			else snprintf(binName, sizeof(binName), "Rate %u", r + 1);
 			ddop->add_device_element(binName, TC_ELEMENT_BIN_BASE + r, TC_OBJ_BOOM, DeviceElementType::Bin, TC_OBJ_BIN_BASE + r);
-#if ISOBUS_VT
 			// § 12c: the rate's presentation = the unit the VT shows (product unit per ha / ac), so RC shows the same
 			const uint16_t RateDVP = TC_OBJ_DVP_RATE_BASE + r;
 			ddop->add_device_value_presentation(VT_PerAreaUnit(r), 0, TC_DvpScale(r), 2, RateDVP);
-#else
-			const uint16_t RateDVP = isobus::NULL_OBJECT_ID;
-#endif
 			ddop->add_device_process_data("Target Rate", TCset.RateDDI[r], RateDVP, settable, onChange, TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
 			ddop->add_device_process_data("Actual Rate", TC_ActualRateDDI(r), RateDVP, measurement, reported, TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
 			ddop->add_device_process_data("Total", TC_TotalDDI(r), isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_TOTAL_BASE + r);
-#if ISOBUS_VT
 			// § 12b: the area the bin applied on (the VT's area count; reset on the VT)
 			ddop->add_device_process_data("Area", TC_DDI_TOTAL_AREA, isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_AREA_BASE + r);
-#endif
 
 #if TC_RX_DDIS
 			// prescription control and the default rate (3 / 8 / 13, the rate DDI + 2) = the operator's rate, as process data
@@ -3123,9 +3050,7 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 				bin->add_reference_to_child_object(TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
 				bin->add_reference_to_child_object(TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
 				bin->add_reference_to_child_object(TC_OBJ_DPD_TOTAL_BASE + r);
-#if ISOBUS_VT
 				bin->add_reference_to_child_object(TC_OBJ_DPD_AREA_BASE + r);
-#endif
 #if TC_RX_DDIS
 				bin->add_reference_to_child_object(TC_OBJ_DPD_RX_STATE_BASE + r);
 				bin->add_reference_to_child_object(TC_OBJ_DPD_RX_SOURCE_BASE + r);
@@ -3162,16 +3087,14 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 FLASHMEM void TC_Begin()
 {
 	TC_LoadSettings();
-#if ISOBUS_VT
 	TC_LoadTank();		// § 23
 	TC_LoadUnits();		// § 26
-#endif
 
 	const isobus::NAMEFilter filterTC(isobus::NAME::NAMEParameters::FunctionCode, static_cast<std::uint8_t>(isobus::NAME::Function::TaskController));
 	const std::vector<isobus::NAMEFilter> tcNameFilters = { filterTC };
 	ISOBUStcPartner = isobus::CANNetworkManager::CANNetwork.create_partnered_control_function(0, tcNameFilters);
 
-	// No VT partner, also with ISOBUS_VT: for a TC below version 4 AgIsoStack then asks that VT for the language
+	// No VT partner:for a TC below version 4 AgIsoStack then asks that VT for the language
 	// command, and with no VT on the bus the request can't be sent and the TC client resets every 6 s (bench
 	// 2026-11-27). nullptr asks globally, which any terminal answers.
 	ISOBUStc = std::make_shared<isobus::TaskControllerClient>(ISOBUStcPartner, ISOBUSicf, nullptr);
@@ -3246,7 +3169,6 @@ void TC_PrintStatus()
 	Serial.print(F(" (full width "));
 	Serial.print(TC_FullWidthM(), 2);
 	Serial.println(F(" m)"));
-#if ISOBUS_VT
 	Serial.print(F("  VT units: "));	// § 26 N2
 	Serial.print((TCun.Mode == TC_UNITS_METRIC) ? F("metric") : ((TCun.Mode == TC_UNITS_IMPERIAL) ? F("imperial") : F("terminal")));
 	Serial.print(F(", in use: "));
@@ -3277,7 +3199,6 @@ void TC_PrintStatus()
 	}
 	Serial.print(F(", gate "));
 	Serial.println(PressureGateLatched ? F("latched") : (PressureGateActive ? F("active") : F("idle")));
-#endif
 	if (TC_CalActive)
 	{
 		Serial.print(F("  calibration open, test speed "));
@@ -3334,7 +3255,6 @@ void TC_PrintStatus()
 		Serial.print(F(" UPM, actual "));
 		Serial.print(Sensor[r].UPM, 3);
 		Serial.println((TCset.UnitsPerISO[r] > 0.0f) ? F("") : F(", units not set"));
-#if ISOBUS_VT
 		// the VT's product settings (§ 21)
 		Serial.print(F("    \""));
 		Serial.print(TCset.Name[r]);
@@ -3376,7 +3296,6 @@ void TC_PrintStatus()
 		Serial.print(F(" ha, area left "));
 		Serial.print(TC_AreaLeftHa(r), 2);
 		Serial.println(F(" ha"));
-#endif
 	}
 }
 
@@ -3591,10 +3510,8 @@ void TC_Update()
 	}
 
 	TC_CalUpdate();		// a calibration run overrides the outputs (§ 20)
-#if ISOBUS_VT
 	TC_TankUpdate();	// tank, applied and area (§ 23)
 	TC_UpdateRateAlarm();	// § 28
-#endif
 
 	// a product name change goes into the bin's designator, re-uploaded only while master is off (an operator rate change
 	// no longer needs one: the default rate is process data, § 7.3)
@@ -3644,9 +3561,7 @@ void TC_Update()
 			{
 				ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_ActualRateDDI(r));
 				ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_TotalDDI(r));
-#if ISOBUS_VT
 				ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_DDI_TOTAL_AREA);
-#endif
 			}
 		}
 		ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, TC_DDI_ACTUAL_WIDTH);
