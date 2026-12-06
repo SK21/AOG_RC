@@ -1594,7 +1594,7 @@ FLASHMEM void VT_BuildPool()
 	// ends a line, ISO 11783-6): the bench VT draws keys ~65 px wide in the same font, so 8 characters on one line
 	// were cut off
 	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "Home", "Back", "Rx", "Auto\nRate", "Auto\nSec",
-		"Cal", "Start", "Lock", "Save", "Setup", "PID", "PID 2", "Tank", "More", "Fill", "Reset\nQty", "Reset\nArea", "Yes", "No",
+		"Cal", "Start", "Lock", "Save", "Rate\nSetup", "PID", "PID 2", "Tank", "More", "Fill", "Reset\nQty", "Reset\nArea", "Yes", "No",
 		"Boom", "Same", "Press" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
