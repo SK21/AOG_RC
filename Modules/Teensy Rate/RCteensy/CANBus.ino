@@ -12,8 +12,6 @@
 // are sent raw through the plugin (CANBus_Write), from the address the stack claimed.
 std::shared_ptr<isobus::FlexCANT4Plugin> CANplugin;
 std::shared_ptr<isobus::InternalControlFunction> ISOBUSicf;
-uint32_t RC_LastRateCommand = 0;	// millis() of RC's last rate command for this module (0xFF03 / UDP 32500), also
-									// while the TC commands and it is ignored; for step 2's rate source (Group3_Step1 design § 9)
 std::shared_ptr<isobus::PartneredControlFunction> ISOBUSvtPartner;	// the VT (ISOBUS_VT.ino); declared here, ISOBUS_TC.ino compiles before it
 // ISOBUS_TC.ino, used here and in Receive.ino (Visual Micro makes no prototypes for one-line functions)
 void TC_RCPidIgnored();
@@ -474,13 +472,12 @@ void CANBus_HandleRateCommand(const CAN_message_t& msg) {
 	uint8_t senId = (msg.buf[0] >> 4) & 0x0F;
 
 #if ISOBUS_ENABLED
-	// while the TC commands or in Terminal mode only the PID-log bit is taken (as Receive.ino 32500), so the board can still be logged
-	if (modId == MDL.ID) RC_LastRateCommand = millis();
-	if (modId == MDL.ID && RC_RateCommandsIgnored()) PidLogEnabled = ((msg.buf[6] & 0x20) == 0x20);
-	if (modId != MDL.ID || RC_RateCommandsIgnored()) return;  // Not for us, or the TC commands / Terminal mode (ISOBUS_TC.ino)
+	// Terminal mode (ISOBUS_TC.ino): RC's rate commands are ignored; only the PID-log bit is taken
+	// (as Receive.ino 32500), so the board can still be logged
+	(void)senId;
+	if (modId == MDL.ID) PidLogEnabled = ((msg.buf[6] & 0x20) == 0x20);
 #else
 	if (modId != MDL.ID) return;  // Not for us
-#endif
 	if (senId >= MaxProductCount) return;
 
 	// Parse rate setpoint (matches UDP PGN 32500 format: 1000 X actual)
@@ -502,17 +499,17 @@ void CANBus_HandleRateCommand(const CAN_message_t& msg) {
 
 	// Update timeout
 	Sensor[senId].CommTime = millis();
+#endif
 }
 
 void CANBus_HandleRelayCommand(const CAN_message_t& msg) {
 	// PGN 0xFF04 - Relay Command from Gateway
 	// Matches UDP PGN 32501 format
-	uint8_t modId = msg.buf[0] & 0x0F;
 #if ISOBUS_ENABLED
-	if (modId != MDL.ID || RC_RateCommandsIgnored()) return;  // or the TC commands / Terminal mode (ISOBUS_TC.ino)
+	(void)msg;	// Terminal mode (ISOBUS_TC.ino): RC's relay commands are ignored
 #else
+	uint8_t modId = msg.buf[0] & 0x0F;
 	if (modId != MDL.ID) return;
-#endif
 
 	RelayLo = msg.buf[1];
 	RelayHi = msg.buf[2];
@@ -521,6 +518,7 @@ void CANBus_HandleRelayCommand(const CAN_message_t& msg) {
 	InvertedLo = msg.buf[5];
 	InvertedHi = msg.buf[6];
 	FlowMasterValveIndex = (msg.len > 7) ? msg.buf[7] : 255;
+#endif
 }
 
 void CANBus_HandleSensorPins(const CAN_message_t& msg) {

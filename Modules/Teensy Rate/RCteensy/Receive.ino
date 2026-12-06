@@ -96,14 +96,11 @@ void ReadPGNs(byte data[], uint16_t len)
 			if (GoodCRC(data, PGNlength))
 			{
 #if ISOBUS_ENABLED
-				// while the TC commands or in Terminal mode only the PID-log bit is taken, so the board can still be logged
-				if (ParseModID(data[2]) == MDL.ID) RC_LastRateCommand = millis();
-				if (ParseModID(data[2]) == MDL.ID && RC_RateCommandsIgnored()) PidLogEnabled = ((data[9] & 32) == 32);
-
-				if (ParseModID(data[2]) == MDL.ID && !RC_RateCommandsIgnored())	// ignored while the TC commands or in Terminal mode (ISOBUS_TC.ino)
+				// Terminal mode (ISOBUS_TC.ino): RC's rate commands are ignored; only the PID-log bit is taken,
+				// so the board can still be logged
+				if (ParseModID(data[2]) == MDL.ID) PidLogEnabled = ((data[9] & 32) == 32);
 #else
 				if (ParseModID(data[2]) == MDL.ID)
-#endif
 				{
 					byte SensorID = ParseSenID(data[2]);
 					if (SensorID < MDL.SensorCount)
@@ -141,6 +138,7 @@ void ReadPGNs(byte data[], uint16_t len)
 						Sensor[SensorID].CommTime = millis();
 					}
 				}
+#endif
 			}
 		}
 		break;
@@ -165,11 +163,8 @@ void ReadPGNs(byte data[], uint16_t len)
 		{
 			if (GoodCRC(data, PGNlength))
 			{
-#if ISOBUS_ENABLED
-				if (ParseModID(data[2]) == MDL.ID && !RC_RateCommandsIgnored())	// ignored while the TC commands or in Terminal mode (ISOBUS_TC.ino)
-#else
+#if !ISOBUS_ENABLED	// Terminal mode (ISOBUS_TC.ino): RC's relay commands are ignored
 				if (ParseModID(data[2]) == MDL.ID)
-#endif
 				{
 					RelayLo = data[3];
 					RelayHi = data[4];
@@ -179,6 +174,7 @@ void ReadPGNs(byte data[], uint16_t len)
 					InvertedHi = data[8];
 					FlowMasterValveIndex = data[9];
 				}
+#endif
 			}
 		}
 		break;

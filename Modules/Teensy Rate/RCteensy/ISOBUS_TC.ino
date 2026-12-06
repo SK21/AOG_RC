@@ -26,16 +26,12 @@
 // stored in TCsettings; the board works out how many metered units are one litre, kg or seed
 // (TC_UnitsPerISO). Each bin declares its type's rate DDIs.
 //
-// Command authority (ISOBUS_Path_Forward.md "Command authority"; the RC side below is RC app mode,
-// which TC_Terminal() now always skips):
-// - RC: at power-up and after a TC session. RC's rate and relay commands apply, as today.
-//   A connected TC is not a command source.
-// - TC: from the TC's first section or rate value command. RC's rate and relay commands
-//   (0xFF03/0xFF04, UDP 32500/32501) are ignored for the whole module. Entering clears every
-//   target, master and the sections; only the bins' sensors are driven, in auto, and only their
-//   comm times are kept fresh, so the other products stop and then go to comm loss.
-// - Back to RC when the TC disconnects: everything cleared and every sensor's comm time
-//   expired, so the module is in RC's comm-loss state at once until RC's next command.
+// Command authority (ISOBUS_Path_Forward.md "Command authority"):
+// - RC's rate and relay commands (0xFF03/0xFF04, UDP 32500/32501) are always ignored; only 32500's
+//   PID-log bit is taken, so the board can still be logged (Receive.ino, CANBus.ino).
+// - The TC commands (TC_InCommand) from its first section or rate value command. Entering clears the
+//   TC's state (targets, Rx, sections) but keeps the operator's master (TC_ClearTCState).
+// - TC lost: the same clear, master kept; the board stays under the VT's control.
 //   A TC that stops sending is noticed after the TC client's 6 s status timeout (AgIsoStack).
 // Value commands are accepted as soon as the client is connected (AOG-TaskController sends
 // its first section state about 2 s after the DDOP is activated, and only resends on change);
@@ -429,30 +425,11 @@ void TC_LoadSettings()
 	}
 }
 
-// Terminal mode (§ 18): the VT controls the board and AOG. Always, since the TC-only build (RC app mode) was dropped;
-// its RC-app-mode branches are still in place behind this
-bool TC_Terminal()
-{
-	return true;
-}
-
 // the implement's work state for the TC (DDI 141) and AOG (master message): master, but not a calibration run,
 // which turns master on inside the board only (§ 20 C10)
 bool TC_WorkStateOn()
 {
 	return MasterOn && !TC_CalRunning;
-}
-
-// the board's ISOBUS side sets the products' targets: the TC commands, or Terminal mode
-bool TC_DrivesProducts()
-{
-	return TC_InCommand || TC_Terminal();
-}
-
-// RC's rate and relay commands (0xFF03/0xFF04, UDP 32500/32501) are ignored: the TC commands, or Terminal mode
-bool RC_RateCommandsIgnored()
-{
-	return TC_InCommand || TC_Terminal();
 }
 
 // the bins: the module's sensors, at most TCmaxRates
@@ -1268,7 +1245,7 @@ const char* TC_SetAlarmBand(uint8_t r, uint32_t Percent)
 // calibration open; manual (Q2), a fan or units not set: not checked. Not checked resets the timer and the silence.
 bool TC_AlarmChecked(uint8_t r)
 {
-	return TCset.AlarmOn[r] == 1 && TC_DrivesProducts() && MasterOn && (NewLo | NewHi) != 0
+	return TCset.AlarmOn[r] == 1 && MasterOn && (NewLo | NewHi) != 0
 		&& SPEED_GetKmh() >= TC_AlarmMinKmh && !TC_CalActive && AutoOn[r]
 		&& Sensor[r].ControlType != Fan_ct && TCset.UnitsPerISO[r] > 0.0f && TC_ProductOn(r);
 }
@@ -1286,7 +1263,7 @@ float TC_FanRPM(uint8_t r)
 uint8_t TC_FanAlarmNow(uint8_t r)
 {
 	uint8_t Result = TC_ALARM_NONE;
-	if (TC_ProductOn(r) && TC_DrivesProducts())
+	if (TC_ProductOn(r))
 	{
 		float Rpm = TC_FanRPM(r);
 		if (TCset.FanHighRPM[r] > 0 && Rpm > TCset.FanHighRPM[r]) Result = TC_ALARM_HIGH;
@@ -1749,7 +1726,7 @@ void TC_ClearCommands()
 	}
 }
 
-// TC lost in Terminal mode: its sections and process data go, the operator's master stays
+// TC joins or is lost: its sections and process data go, the operator's master stays
 void TC_ClearTCState()
 {
 	bool Master = MasterOn;
@@ -1757,47 +1734,25 @@ void TC_ClearTCState()
 	MasterOn = Master;
 }
 
-// the TC's first value command: authority RC -> TC (Terminal mode: the TC joins, nothing from RC to clear)
+// the TC's first value command: the TC commands
 void TC_EnterCommand()
 {
 	if (!TC_InCommand)
 	{
-		if (TC_Terminal())
-		{
-			TC_ClearTCState();
-			TC_InCommand = true;
-			Serial.println(F("TC: commanding (Terminal mode)."));
-		}
-		else
-		{
-			TC_ClearCommands();
-			TC_InCommand = true;
-			Serial.println(F("TC: commanding, RC rate and relay commands ignored."));
-		}
+		TC_ClearTCState();
+		TC_InCommand = true;
+		Serial.println(F("TC: commanding (Terminal mode)."));
 	}
 }
 
-// TC lost: RC app mode, authority TC -> RC, in RC's comm-loss state until RC's next command;
-// Terminal mode, sections cleared, the board stays in Terminal (no RC comm-loss state)
+// TC lost: sections cleared, the board stays under the VT's control
 void TC_LeaveCommand()
 {
 	if (TC_InCommand)
 	{
 		TC_InCommand = false;
-		if (TC_Terminal())
-		{
-			TC_ClearTCState();
-			Serial.println(F("TC: stopped commanding, sections off (Terminal mode)."));
-		}
-		else
-		{
-			TC_ClearCommands();
-			for (uint8_t i = 0; i < MDL.SensorCount; i++)
-			{
-				Sensor[i].CommTime = millis() - 5000;	// older than the 4 s comm-loss limit
-			}
-			Serial.println(F("TC: stopped commanding, back to RC."));
-		}
+		TC_ClearTCState();
+		Serial.println(F("TC: stopped commanding, sections off (Terminal mode)."));
 	}
 }
 
@@ -1807,7 +1762,7 @@ void TC_RefreshCommandTime()
 	for (uint8_t r = 0; r < TC_RateCount(); r++) Sensor[r].CommTime = millis();
 }
 
-// the operator's master (Terminal mode only; in RC app mode RC or the TC's sections set it)
+// the operator's master
 bool TC_SetMaster(bool On)
 {
 	bool Result = false;
@@ -1815,15 +1770,11 @@ bool TC_SetMaster(bool On)
 	{
 		Serial.println(F("TC: master not changed while calibrating"));
 	}
-	else if (TC_Terminal())
+	else
 	{
 		MasterOn = On;
 		Serial.println(On ? F("TC: master on") : F("TC: master off"));
 		Result = true;
-	}
-	else
-	{
-		Serial.println(F("TC: master comes from RC or the TC in RC app mode"));
 	}
 	return Result;
 }
@@ -1850,12 +1801,12 @@ void TC_OnProprietaryA(const isobus::CANMessage& message, void*)
 	}
 }
 
-// the master message to AOG-TC (§ 16 B4), Terminal mode (the VT build) only. Bit 2 (Terminal) is always set;
+// the master message to AOG-TC (§ 16 B4). Bit 2 (Terminal) is always set;
 // AOG-TC still handles bit 2 = 0 (older firmware left Terminal mode that way, § 18 M4).
 bool TC_SendMasterToTC()
 {
 	bool Result = false;
-	if (TC_Terminal() && TC_ProcessDataReady() && TC_AogTcSeen())
+	if (TC_ProcessDataReady() && TC_AogTcSeen())
 	{
 		const bool On = TC_WorkStateOn();
 		uint8_t data[8] = { 'R', 'C', static_cast<uint8_t>((TC_PA_VERSION << 4) | TC_PA_MASTER), 0, 0, 0, 0, 0 };
@@ -1894,7 +1845,7 @@ void TC_UpdateMasterLink()
 		Changed = true;		// a section switch or Auto Sec: at once (15b)
 	}
 
-	if (TC_Terminal() && (Changed || (millis() - TC_MasterSentAt >= TC_MasterSendMs)))
+	if (Changed || (millis() - TC_MasterSentAt >= TC_MasterSendMs))
 	{
 		TC_SendMasterToTC();
 	}
@@ -1906,16 +1857,12 @@ bool TC_IsValveType(uint8_t r)
 	return Sensor[r].ControlType == 0 || Sensor[r].ControlType == 1 || Sensor[r].ControlType == TimedCombo_ct;
 }
 
-// auto / manual for a product (Terminal mode only; RC sets it in RC app mode). Manual starts a motor
+// auto / manual for a product. Manual starts a motor
 // at its current PWM (no jump), a valve at 0. A fan stays in auto (as RC).
 bool TC_SetAuto(uint8_t r, bool On)
 {
 	bool Result = false;
-	if (!TC_Terminal())
-	{
-		Serial.println(F("TC: auto / manual comes from RC in RC app mode"));
-	}
-	else if (r >= TC_RateCount())
+	if (r >= TC_RateCount())
 	{
 		Serial.println(F("TC: no such product"));
 	}
@@ -1969,16 +1916,12 @@ bool TC_SectionSwitchOn(uint8_t s)
 	return (s < TCmaxSections) && !bitRead(TC_SectionSwitchOff, s);
 }
 
-// section s (0-15) switched on / off on the VT (Terminal mode only). Off: held off on the board at once
+// section s (0-15) switched on / off on the VT. Off: held off on the board at once
 // and in AOG; on: back to AOG's auto, or turned on in AOG with manual sections (Q1: the board waits for AOG)
 bool TC_SetSectionSwitch(uint8_t s, bool On)
 {
 	bool Result = false;
-	if (!TC_Terminal())
-	{
-		Serial.println(F("TC: sections come from RC in RC app mode"));
-	}
-	else if (s >= TCset.SectionCount)
+	if (s >= TCset.SectionCount)
 	{
 		Serial.println(F("TC: no such section"));
 	}
@@ -2076,22 +2019,13 @@ const char* TC_SetAllWidths(uint16_t Mm)
 	return Result;
 }
 
-// Auto Sec: AOG's section control (true) or manual sections (Terminal mode only)
+// Auto Sec: AOG's section control (true) or manual sections
 bool TC_SetAutoSections(bool On)
 {
-	bool Result = false;
-	if (!TC_Terminal())
-	{
-		Serial.println(F("TC: section control comes from RC in RC app mode"));
-	}
-	else
-	{
-		TC_AutoSections = On;
-		TC_LinkChanged = true;
-		Serial.println(On ? F("TC: sections auto (AOG's section control)") : F("TC: sections manual"));
-		Result = true;
-	}
-	return Result;
+	TC_AutoSections = On;
+	TC_LinkChanged = true;
+	Serial.println(On ? F("TC: sections auto (AOG's section control)") : F("TC: sections manual"));
+	return true;
 }
 
 
@@ -2115,21 +2049,12 @@ uint8_t TC_RateAutoState()
 // one key for all products, as RC's Auto / Manual button: all auto -> all manual, otherwise all auto
 bool TC_ToggleAutoAll()
 {
-	bool Result = false;
-	if (!TC_Terminal())
+	bool ToAuto = (TC_RateAutoState() != 0);
+	for (uint8_t r = 0; r < TC_RateCount(); r++)
 	{
-		Serial.println(F("TC: auto / manual comes from RC in RC app mode"));
+		if (Sensor[r].ControlType != Fan_ct) TC_SetAuto(r, ToAuto);
 	}
-	else
-	{
-		bool ToAuto = (TC_RateAutoState() != 0);
-		for (uint8_t r = 0; r < TC_RateCount(); r++)
-		{
-			if (Sensor[r].ControlType != Fan_ct) TC_SetAuto(r, ToAuto);
-		}
-		Result = true;
-	}
-	return Result;
+	return true;
 }
 
 // the operator's rate for a product, per ha; also the default rate (DDI 3 / 8 / 13, process data on change, § 7.3):
@@ -2340,8 +2265,7 @@ bool TC_CalCanSelect(uint8_t r)
 const char* TC_CalOpen()
 {
 	const char* Result = nullptr;
-	if (!TC_Terminal()) Result = "RC app mode";
-	else if (MasterOn) Result = "Turn master off first";
+	if (MasterOn) Result = "Turn master off first";
 	else
 	{
 		TC_CalActive = true;
@@ -2698,22 +2622,13 @@ void TC_ApplyCondensedWorkState(int32_t value)
 			if (i < 8) bitSet(Lo, i); else bitSet(Hi, i - 8);
 		}
 	}
-	if (TC_Terminal())
-	{
-		// the operator's master and section switches gate the TC's sections (TC_Update)
-		TC_SectionLo = Lo;
-		TC_SectionHi = Hi;
-		byte SwLo, SwHi;
-		TC_SwitchedSections(SwLo, SwHi);
-		RelayLo = MasterOn ? SwLo : 0;
-		RelayHi = MasterOn ? SwHi : 0;
-	}
-	else
-	{
-		RelayLo = Lo;
-		RelayHi = Hi;
-		MasterOn = (RelayLo > 0 || RelayHi > 0);
-	}
+	// the operator's master and section switches gate the TC's sections (TC_Update)
+	TC_SectionLo = Lo;
+	TC_SectionHi = Hi;
+	byte SwLo, SwHi;
+	TC_SwitchedSections(SwLo, SwHi);
+	RelayLo = MasterOn ? SwLo : 0;
+	RelayHi = MasterOn ? SwHi : 0;
 	TC_RefreshCommandTime();
 	TC_ReportActualSectionState(true);
 }
@@ -3139,8 +3054,7 @@ void TC_PrintStatus()
 		Serial.print(F("not seen"));
 	}
 	Serial.print(F(", to TC: "));
-	if (!TC_Terminal()) Serial.println(F("not sent (RC app mode)"));
-	else if (!TC_ProcessDataReady()) Serial.println(F("not sent (no TC)"));
+	if (!TC_ProcessDataReady()) Serial.println(F("not sent (no TC)"));
 	else if (!TC_AogTcSeen()) Serial.println(F("not sent (not AOG-TaskController)"));
 	else if (TC_MasterSentAt == 0) Serial.println(F("not sent yet"));
 	else
@@ -3480,33 +3394,27 @@ void TC_Update()
 		TC_LeaveCommand();		// does nothing unless the TC was commanding
 	}
 
-	if (TC_Terminal())
-	{
-		// the operator's master and section switches gate the TC's sections (a switched-off section
-		// stops here at once, without waiting for AOG; also with an OEM TC)
-		byte SwLo, SwHi;
-		TC_SwitchedSections(SwLo, SwHi);
-		RelayLo = MasterOn ? SwLo : 0;
-		RelayHi = MasterOn ? SwHi : 0;
+	// the operator's master and section switches gate the TC's sections (a switched-off section
+	// stops here at once, without waiting for AOG; also with an OEM TC)
+	byte SwLo, SwHi;
+	TC_SwitchedSections(SwLo, SwHi);
+	RelayLo = MasterOn ? SwLo : 0;
+	RelayHi = MasterOn ? SwHi : 0;
 
-		// manual drives only with master and a section on (Q1, D3: no application without the TC's sections)
-		bool CanApply = MasterOn && (RelayLo || RelayHi);
-		for (uint8_t r = 0; r < TC_RateCount(); r++)
-		{
-			Sensor[r].ManualAdjust = (!AutoOn[r] && CanApply && TC_ProductOn(r)) ? TC_ManualPWM[r] : 0;	// a disabled product applies nothing (§ 7.3)
-		}
+	// manual drives only with master and a section on (Q1, D3: no application without the TC's sections)
+	bool CanApply = MasterOn && (RelayLo || RelayHi);
+	for (uint8_t r = 0; r < TC_RateCount(); r++)
+	{
+		Sensor[r].ManualAdjust = (!AutoOn[r] && CanApply && TC_ProductOn(r)) ? TC_ManualPWM[r] : 0;	// a disabled product applies nothing (§ 7.3)
 	}
 
-	if (TC_DrivesProducts())
+	// each bin's rate becomes its sensor's target as speed and active width change
+	TC_RefreshCommandTime();
+	for (uint8_t r = 0; r < TC_RateCount(); r++)
 	{
-		// each bin's rate becomes its sensor's target as speed and active width change
-		TC_RefreshCommandTime();
-		for (uint8_t r = 0; r < TC_RateCount(); r++)
-		{
-			// a fan: no target (monitor only), its pulses always counted for the RPM (RC's rule: a fan expects flow)
-			Sensor[r].TargetUPM = TC_IsFan(r) ? 0.0f : TC_TargetUPM(r);
-			FlowExpected[r] = TC_IsFan(r) || RelayLo || RelayHi;	// RC's flow-path rule: a section is on
-		}
+		// a fan: no target (monitor only), its pulses always counted for the RPM (RC's rule: a fan expects flow)
+		Sensor[r].TargetUPM = TC_IsFan(r) ? 0.0f : TC_TargetUPM(r);
+		FlowExpected[r] = TC_IsFan(r) || RelayLo || RelayHi;	// RC's flow-path rule: a section is on
 	}
 
 	TC_CalUpdate();		// a calibration run overrides the outputs (§ 20)

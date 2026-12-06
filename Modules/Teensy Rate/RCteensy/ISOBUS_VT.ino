@@ -2382,16 +2382,10 @@ const char* VT_SpeedAbbr()
 	return VT_DistanceImperial() ? "mph" : "km/h";
 }
 
-// Per hectare while the board sets the product's rate (the TC commands, or Terminal mode: the
-// rates are per hectare). Otherwise only with units and a speed on the board (ISOBUS or wheel
-// sensor): RC works out its rate from its own speed, so without one here the conversion would
-// show a false 0; then RC's per-minute values.
+// Per hectare: the board sets every bin's rate (Terminal mode), and its rates are per hectare
 bool VT_PerHa(uint8_t r)
 {
-	bool Result = false;
-	if (TC_DrivesProducts() && r < TCmaxRates) Result = true;
-	else if (VT_HasUnits(r) && SPEED_GetKmh() > 0.05f) Result = true;
-	return Result;
+	return r < TCmaxRates;
 }
 
 float VT_UPMtoPerHa(uint8_t r, float upm)
@@ -2425,7 +2419,7 @@ const char* VT_StateText(uint8_t r)
 		else if (TC_AlarmKind[r] == TC_ALARM_LOW) Result = "Low";
 		else if (TC_FanRPM(r) > 0.0f) Result = "Running";
 	}
-	else if (TC_DrivesProducts() && r < TCmaxRates && !VT_HasUnits(r)) Result = "No units";
+	else if (r < TCmaxRates && !VT_HasUnits(r)) Result = "No units";
 	else if (Applying[r]) Result = "Applying";
 	return Result;
 }
@@ -2437,7 +2431,7 @@ void VT_RowValues(uint8_t r, uint32_t& target, uint32_t& actual)
 		target = 0;		// a fan has no target (monitor only, Fan_Monitor_Design.md)
 		actual = VT_Tenths(TC_FanRPM(r));
 	}
-	else if (TC_DrivesProducts() && r < TCmaxRates)
+	else if (r < TCmaxRates)
 	{
 		target = VT_Tenths(VT_RateOut(r, TC_EffectiveRate(r)));	// the TC's rate with 158 = 1, else the operator's
 		actual = VT_Tenths(VT_RateOut(r, TC_ActualRate(r)));
@@ -2777,7 +2771,7 @@ void VT_StatusText(uint8_t r, char* out, size_t size)
 	if (r < TCmaxRates && !TC_ProductOn(r)) snprintf(out, size, "Off: disabled");	// § 7.3, first (as the run page row)
 	else if (!SensorConnected[r]) snprintf(out, size, "No comm");
 	else if (TC_IsFan(r)) snprintf(out, size, "Fan: monitor only");	// Fan_Monitor_Design.md
-	else if (TC_DrivesProducts() && r < TCmaxRates && !VT_HasUnits(r)) snprintf(out, size, "No units");
+	else if (r < TCmaxRates && !VT_HasUnits(r)) snprintf(out, size, "No units");
 	// a TC rate of 0 (e.g. a module at a 0% share): the target is 0, so it isn't applying, but say why (Q4, user 2026-12-04)
 	else if (MasterOn && AutoOn[r] && (VT_RxState(r) == VT_RX_MAP || VT_RxState(r) == VT_RX_DEFAULT) && TC_EffectiveRate(r) <= 0.0f) snprintf(out, size, "Applying: TC rate 0");
 	else if (!Applying[r]) snprintf(out, size, MasterOn ? "Off" : "Off: master off");
@@ -3042,7 +3036,7 @@ void VT_UpdateNotes()
 		// once until its rate is above 0 again or master goes off
 		float rate = TC_EffectiveRate(i);
 		if (!MasterOn || rate > 0.0f) VT_Rate0Noted[i] = false;
-		bool applying = MasterOn && (RelayLo || RelayHi) && AutoOn[i] && on && SensorConnected[i] && TC_DrivesProducts()
+		bool applying = MasterOn && (RelayLo || RelayHi) && AutoOn[i] && on && SensorConnected[i]
 			&& VT_HasUnits(i) && !TC_CalActive && Sensor[i].ControlType != Fan_ct;
 		if (applying && rate <= 0.0f)
 		{
