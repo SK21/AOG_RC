@@ -1060,7 +1060,8 @@ namespace RateController.Classes
 
         public static void DisplayPressure()
         {
-            if (cShowPressure)
+            // ISOBUS mode: the VT shows the pressure with the board's own calibration (VT_Pressure_Design.md § 4)
+            if (cShowPressure && !cIsobusMode)
             {
                 FormManager.ShowForm(new frmPressureDisplay());
             }

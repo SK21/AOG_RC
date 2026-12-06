@@ -191,6 +191,36 @@ const uint16_t VT_ID_WIDTH_LABEL = 2405;
 const uint16_t VT_ID_WIDTH = 2406;
 const uint16_t VT_ID_WIDTH_VAR = 2407;
 const uint16_t VT_ID_WIDTH_UNIT = 2408;
+const uint16_t VT_ID_PRESSURE = 2409;		// VT_Pressure_Design.md § 3.5: "250 kPa" in the title row, right; blank with no reading
+
+// Pressure page (VT_Pressure_Design.md § 3.7, Setup's Press key): staged values, Save keeps them
+const uint16_t VT_ID_MASK_PRESSURE = 1015;
+const uint16_t VT_ID_SKM_PRESSURE = 1115;
+const uint16_t VT_ID_PR_TITLE = 3900;
+const uint16_t VT_ID_PR_LABEL_BASE = 3901;		// 3901-3908, VT_PR_LINES labels
+const uint16_t VT_ID_PR_READING = 3910;			// live raw reading, output
+const uint16_t VT_ID_PR_READING_VAR = 3911;
+const uint16_t VT_ID_PR_INPUT_BASE = 3912;		// + field: inputs 3912-3917 (VT_PR_RAW1 ... VT_PR_MAX)
+const uint16_t VT_ID_PR_VAR_BASE = 3920;		// + field: their variables 3920-3925
+const uint16_t VT_ID_PR_UNIT = 3926;			// the pressure unit beside each pressure input (one object, placed 3 times)
+const uint16_t VT_ID_PR_NOW = 3927;				// live pressure "250 kPa" / "No reading"
+// Use buttons beside the two point readings: the live raw reading into that point (staged)
+const uint16_t VT_ID_PR_USE1 = 3928;
+const uint16_t VT_ID_PR_USE2 = 3929;
+const uint16_t VT_ID_PR_USE_LABEL = 3930;		// "Use", shared by both buttons
+const uint16_t VT_ID_BFRAME_USE = 3931;			// 60 x 32: teal face, black edge bottom and right (§ 21.17)
+const uint16_t VT_ID_PR_USE0 = 3932;			// the zero reading's
+const uint8_t VT_KEYCODE_PR_USE1 = 85;
+const uint8_t VT_KEYCODE_PR_USE2 = 86;
+const uint8_t VT_KEYCODE_PR_USE0 = 87;
+const uint8_t VT_PR_RAW1 = 0;					// fields, in page order
+const uint8_t VT_PR_KPA1 = 1;
+const uint8_t VT_PR_RAW2 = 2;
+const uint8_t VT_PR_KPA2 = 3;
+const uint8_t VT_PR_ZERO = 4;
+const uint8_t VT_PR_MAX = 5;
+const uint8_t VT_PR_FIELDS = 6;
+const uint8_t VT_PR_LINES = 8;					// Reading, the 6 fields, Now
 
 // product page: label k at 2500 + k, value objects below
 const uint16_t VT_ID_P_TITLE = 2490;
@@ -297,7 +327,11 @@ const uint16_t VT_ID_S_UNITS = 2625;			// input list
 const uint16_t VT_ID_S_UNITS_VAR = 2626;
 const uint16_t VT_ID_S_UNITS_ITEM_BASE = 2627;	// 3 items
 const uint16_t VT_ID_S_UNITS_INUSE = 2630;		// "In use: ac, mph"
-const uint8_t VT_S_LINES = 4;	// Firmware, Module, Description, Units (§ 26)
+// Pressure unit line (VT_Pressure_Design.md § 3.6): Auto / psi / kPa / bar
+const uint16_t VT_ID_S_PUNIT = 2631;			// input list
+const uint16_t VT_ID_S_PUNIT_VAR = 2632;
+const uint16_t VT_ID_S_PUNIT_ITEM_BASE = 2633;	// 4 items, 2633-2636
+const uint8_t VT_S_LINES = 5;	// Firmware, Module, Description, Units (§ 26), Pressure unit
 
 // calibration page (§ 20): label k at 2710 + k, values below; amounts and flows in L, kg or seeds
 const uint16_t VT_ID_C_TITLE = 2700;
@@ -479,6 +513,7 @@ enum VT_Key : uint8_t
 	VT_KEY_NO,
 	VT_KEY_SECTIONS,	// Setup page: the Sections page (§ 24 U1), labelled "Boom" ("Sections" doesn't fit a key)
 	VT_KEY_SAME,		// Sections page: every width = section 1's (§ 24 U3)
+	VT_KEY_PRESSURE,	// Setup page: the Pressure page (VT_Pressure_Design.md § 3.6); its Save is VT_KEY_CAL_SAVE
 	VT_KEY_COUNT
 };
 
@@ -537,6 +572,11 @@ uint32_t VT_SentWCount;			// Sections page (§ 24)
 uint32_t VT_SentWHead2Shown;
 uint32_t VT_SentWTotal;
 uint32_t VT_SentSUnits;			// Setup page Units list (§ 26)
+uint32_t VT_SentSPUnit;			// Setup page Pressure unit list (VT_Pressure_Design.md § 3.6)
+uint32_t VT_SentPrReading;		// Pressure page (§ 3.7)
+uint32_t VT_SentPr[VT_PR_FIELDS];
+float VT_PrEdit[VT_PR_FIELDS];	// the page's staged values: raw readings, and pressures in kPa; Save keeps them
+bool VT_PrEdited = false;		// a staged value differs from the stored one
 uint32_t VT_SentWShown[VT_SECTIONS];
 uint32_t VT_SentWWidth[VT_SECTIONS];
 uint32_t VT_SentKeyColour[VT_KEY_COUNT];
@@ -697,6 +737,9 @@ enum VT_Slot : uint8_t
 	VT_SLOT_W_TOTAL_UNIT = VT_SLOT_W_HEAD_BASE + 2,
 	VT_SLOT_S_UNITS_INUSE,
 	VT_SLOT_P_BAR_PCT,			// product page tank level "62%", centred over the bar
+	VT_SLOT_PRESSURE,			// VT_Pressure_Design.md: run page "250 kPa"
+	VT_SLOT_PR_UNIT,			// Pressure page: the unit beside the pressure inputs
+	VT_SLOT_PR_NOW,				// Pressure page: the live pressure
 	VT_SLOT_COUNT
 };
 
@@ -1334,6 +1377,57 @@ FLASHMEM void VT_BuildSections()
 	}
 }
 
+// VT_Pressure_Design.md § 3.7: the Pressure page (Setup's Press key). A line every 40 from y 60: label at x 5, value
+// at x 220, the unit at x 340. Raw readings as whole counts (the numbers RC's page uses); pressures in tenths of the
+// display unit. The inputs hold staged values: Save (VT_KEY_CAL_SAVE) keeps them.
+FLASHMEM void VT_BuildPressure()
+{
+	VT_Writer w(VT_Pool);
+	const char* Label[VT_PR_LINES] = { "Reading now", "Point 1 reading", "Point 1 pressure", "Point 2 reading",
+		"Point 2 pressure", "Zero reading", "Max pressure", "Pressure now" };
+	VT_Child page[1 + VT_PR_LINES + 2 + 2 * VT_PR_FIELDS + 3 + 2 + 3 + 1];
+	uint8_t n = 0;
+	page[n++] = { VT_ID_PR_TITLE, 0, 8 };
+	for (uint8_t k = 0; k < VT_PR_LINES; k++) page[n++] = { static_cast<uint16_t>(VT_ID_PR_LABEL_BASE + k), 5, static_cast<int16_t>(66 + 40 * k) };
+	// line 0: the live raw reading, read-only with its frame (§ 21.17)
+	page[n++] = { VT_ID_FFRAME_110, 220 - VT_FRAME, 66 - VT_FRAME };
+	page[n++] = { VT_ID_PR_READING, 220, 66 };
+	// lines 1-6: the inputs (frames § 21.12); a pressure field has the unit beside it
+	for (uint8_t f = 0; f < VT_PR_FIELDS; f++)
+	{
+		int16_t y = 60 + 40 * (f + 1);
+		page[n++] = { VT_ID_FRAME_28, 220 - VT_FRAME, static_cast<int16_t>(y - VT_FRAME) };
+		page[n++] = { static_cast<uint16_t>(VT_ID_PR_INPUT_BASE + f), 220, y };
+		if (f == VT_PR_KPA1 || f == VT_PR_KPA2 || f == VT_PR_MAX) page[n++] = { VT_ID_PR_UNIT, 340, static_cast<int16_t>(y + 6) };
+		if (f == VT_PR_RAW1) page[n++] = { VT_ID_PR_USE1, 340, static_cast<int16_t>(y - 2) };
+		if (f == VT_PR_RAW2) page[n++] = { VT_ID_PR_USE2, 340, static_cast<int16_t>(y - 2) };
+		if (f == VT_PR_ZERO) page[n++] = { VT_ID_PR_USE0, 340, static_cast<int16_t>(y - 2) };
+	}
+	// line 7: the live pressure, read-only
+	page[n++] = { VT_ID_FFRAME_120, 220 - VT_FRAME, 66 + 40 * 7 - VT_FRAME };
+	page[n++] = { VT_ID_PR_NOW, 220, 66 + 40 * 7 };
+	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
+	w.DataMask(VT_ID_MASK_PRESSURE, VT_ID_SKM_PRESSURE, page, n);
+	w.OutputString(VT_ID_PR_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 8, "Pressure", VT_CENTRE_MIDDLE);
+	for (uint8_t k = 0; k < VT_PR_LINES; k++) w.OutputString(VT_ID_PR_LABEL_BASE + k, 210, 20, VT_ID_FONT_NORMAL, strlen(Label[k]), Label[k]);
+	w.OutputNumber(VT_ID_PR_READING, 110, 20, VT_ID_FONT_NORMAL, VT_ID_PR_READING_VAR, 0, 1.0f, 0);
+	w.NumberVariable(VT_ID_PR_READING_VAR);
+	for (uint8_t f = 0; f < VT_PR_FIELDS; f++)
+	{
+		bool raw = (f == VT_PR_RAW1 || f == VT_PR_RAW2 || f == VT_PR_ZERO);
+		if (raw) w.InputNumber(VT_ID_PR_INPUT_BASE + f, 110, 28, VT_ID_FONT_NORMAL, VT_ID_PR_VAR_BASE + f, 0, 65535, 1.0f, 0);
+		else w.InputNumber(VT_ID_PR_INPUT_BASE + f, 110, 28, VT_ID_FONT_NORMAL, VT_ID_PR_VAR_BASE + f, 0, 1000000, 0.1f, 1);	// tenths of psi, kPa or bar
+		w.NumberVariable(VT_ID_PR_VAR_BASE + f);
+	}
+	w.OutputString(VT_ID_PR_UNIT, 48, 20, VT_ID_FONT_NORMAL, 3, "kPa");
+	w.Rectangle(VT_ID_BFRAME_USE, 60, 32, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON, VT_SUPPRESS_TOP_LEFT);
+	w.Button(VT_ID_PR_USE1, 60, 32, VT_KEYCODE_PR_USE1, VT_ID_PR_USE_LABEL, 12, 8, VT_ID_BFRAME_USE, VT_TEAL);
+	w.Button(VT_ID_PR_USE2, 60, 32, VT_KEYCODE_PR_USE2, VT_ID_PR_USE_LABEL, 12, 8, VT_ID_BFRAME_USE, VT_TEAL);
+	w.Button(VT_ID_PR_USE0, 60, 32, VT_KEYCODE_PR_USE0, VT_ID_PR_USE_LABEL, 12, 8, VT_ID_BFRAME_USE, VT_TEAL);
+	w.OutputString(VT_ID_PR_USE_LABEL, 36, 16, VT_ID_FONT_BUTTON, 3, "Use");
+	w.OutputString(VT_ID_PR_NOW, 120, 20, VT_ID_FONT_NORMAL, 10, "");
+}
+
 // Layout (design § 3): header y 0-50, column heads y 55, rows y 78 + 45 r, sections y 350,
 // speed and width y 410, message bar y 450-480 (§ 21.15). Text widths: 12 px a character in the normal font, 8 in the small one.
 FLASHMEM void VT_BuildPool()
@@ -1400,10 +1494,11 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_ALARM_TEXT, VT_MASK_SIZE - 12, 16, VT_ID_FONT_BUTTON, VT_MESSAGE_LENGTH, "");	// white on red
 
 	// data mask children
-	const uint8_t MaskCount = 1 + 5 + VT_ROWS + VT_SECTIONS + 8;	// title, heads, rows, sections, speed / width line + message bar (number variables are not children)
+	const uint8_t MaskCount = 1 + 5 + VT_ROWS + VT_SECTIONS + 8 + 1;	// title, heads, rows, sections, speed / width line + message bar, pressure (number variables are not children)
 	VT_Child mask[MaskCount];
 	uint8_t n = 0;
 	mask[n++] = { VT_ID_TITLE, 0, 10 };		// centred; the module is on the working set button; the keys show master, Rx and auto (§ 19)
+	mask[n++] = { VT_ID_PRESSURE, VT_MASK_SIZE - 96 - 4, 15 };	// VT_Pressure_Design.md § 3.5: right of the title
 	const int16_t HeadX[5] = { 5, 122, 202, 290, 384 };
 	for (uint8_t i = 0; i < 5; i++) mask[n++] = { static_cast<uint16_t>(VT_ID_HEAD_BASE + i), HeadX[i], 55 };
 	for (uint8_t r = 0; r < VT_ROWS; r++) mask[n++] = { VT_RowID(r, VT_ROW_CONTAINER), 0, static_cast<int16_t>(78 + 45 * r) };
@@ -1420,6 +1515,7 @@ FLASHMEM void VT_BuildPool()
 
 	// header and column heads
 	w.OutputString(VT_ID_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 11, "RateControl", VT_CENTRE_MIDDLE);
+	w.OutputString(VT_ID_PRESSURE, 96, 20, VT_ID_FONT_NORMAL, 8, "", VT_RIGHT_MIDDLE);	// "1000 kPa" at most
 	const char* Heads[5] = { "Product", "Target", "Actual", "Unit", "State" };
 	for (uint8_t i = 0; i < 5; i++)
 	{
@@ -1482,7 +1578,7 @@ FLASHMEM void VT_BuildPool()
 	// were cut off
 	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "Home", "Back", "Rx", "Auto\nRate", "Auto\nSec",
 		"Cal", "Start", "Lock", "Save", "Setup", "PID", "PID 2", "Tank", "More", "Fill", "Reset\nQty", "Reset\nArea", "Yes", "No",
-		"Boom", "Same" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
+		"Boom", "Same", "Press" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		// 12 x 16 (K1): the VT scales the 80 px key down to ~62 px, so 8 x 12 was too small; "Master" (6 x 12 = 72)
@@ -1510,7 +1606,10 @@ FLASHMEM void VT_BuildPool()
 		VT_ID_KEY_BASE + VT_KEY_AUTO_SEC, VT_ID_KEY_BASE + VT_KEY_SETUP };
 	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_RX, VT_ID_KEY_BASE + VT_KEY_AUTO,
 		VT_ID_KEY_BASE + VT_KEY_TANK, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// + / - are buttons beside PWM output (§ 21.18 P1); Tank (§ 23)
-	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_SECTIONS };	// § 24 U1
+	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_SECTIONS,
+		VT_ID_KEY_BASE + VT_KEY_PRESSURE };	// § 24 U1, VT_Pressure_Design.md § 3.6
+	// VT_Pressure_Design.md § 3.7: Save keeps the staged values; Home or Back without Save drops them
+	const uint16_t PressureKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t SectionsKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_SAME, VT_ID_KEY_BASE + VT_KEY_BACK };	// § 24 U2
 	const uint16_t BackKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t SetKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_PID,
@@ -1526,7 +1625,8 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t FanKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// Fan_Monitor_Design.md
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT_FAN, FanKeys, 2);
 	w.SoftKeyMask(VT_ID_SKM_PSET_FAN, BackKeys, 2);		// a fan's settings: no Cal, PID, PID 2 or More
-	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 3);
+	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 4);
+	w.SoftKeyMask(VT_ID_SKM_PRESSURE, PressureKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 6);
 	w.SoftKeyMask(VT_ID_SKM_TANK, TankKeys, 5);
@@ -1670,11 +1770,12 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_Q_LINE2, VT_MASK_SIZE, 20, VT_ID_FONT_NORMAL, TC_NameLength + 5, "", VT_CENTRE_MIDDLE);	// "for <name>?"
 
 	// setup page: label at x 5, value at x 220, a line every 40 from y 70; hint under them
-	const char* SLabel[VT_S_LINES] = { "Firmware", "Module", "Description", "Units" };
+	const char* SLabel[VT_S_LINES] = { "Firmware", "Module", "Description", "Units", "Pressure unit" };
 	VT_Child setup[2 + 2 * VT_S_LINES + 2 + VT_S_LINES];	// + a frame per value (§ 21.17)
 	n = 0;
 	setup[n++] = { VT_ID_S_TITLE, 0, 10 };
-	for (uint8_t k = 0; k < VT_S_LINES; k++) setup[n++] = { static_cast<uint16_t>(VT_ID_S_LABEL_BASE + k), 5, static_cast<int16_t>(70 + 40 * k) };
+	// labels every 40 from y 70; the Pressure unit line after Units' "In use" line (y 256 + 6)
+	for (uint8_t k = 0; k < VT_S_LINES; k++) setup[n++] = { static_cast<uint16_t>(VT_ID_S_LABEL_BASE + k), 5, static_cast<int16_t>(k < 4 ? 70 + 40 * k : 262) };
 	setup[n++] = { VT_ID_FFRAME_120, 220 - VT_FRAME, 70 - VT_FRAME };
 	setup[n++] = { VT_ID_S_FIRMWARE, 220, 70 };
 	setup[n++] = { VT_ID_FFRAME_120, 220 - VT_FRAME, 110 - VT_FRAME };
@@ -1685,7 +1786,10 @@ FLASHMEM void VT_BuildPool()
 	setup[n++] = { VT_ID_FRAME_LIST, 220 - VT_FRAME, 184 - VT_FRAME };
 	setup[n++] = { VT_ID_S_UNITS, 220, 184 };
 	setup[n++] = { VT_ID_S_UNITS_INUSE, 220, 220 };
-	setup[n++] = { VT_ID_S_HINT, 5, 250 };
+	// VT_Pressure_Design.md § 3.6: Pressure unit list
+	setup[n++] = { VT_ID_FRAME_LIST, 220 - VT_FRAME, 256 - VT_FRAME };
+	setup[n++] = { VT_ID_S_PUNIT, 220, 256 };
+	setup[n++] = { VT_ID_S_HINT, 5, 310 };
 	setup[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_SETUP, VT_ID_SKM_SETUP, setup, n);
 	w.OutputString(VT_ID_S_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 5, "Setup", VT_CENTRE_MIDDLE);
@@ -1702,6 +1806,10 @@ FLASHMEM void VT_BuildPool()
 	w.NumberVariable(VT_ID_S_UNITS_VAR);
 	for (uint8_t i = 0; i < TC_UNITS_MODES; i++) w.OutputString(VT_ID_S_UNITS_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(UnitsItems[i]), UnitsItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
 	w.OutputString(VT_ID_S_UNITS_INUSE, 200, 16, VT_ID_FONT_SMALL, 16, "");	// "In use: ac, mph"
+	const char* PUnitItems[TC_PRESS_UNITS] = { "Auto", "psi", "kPa", "bar" };	// TC_PRESS_* order
+	w.InputList(VT_ID_S_PUNIT, 200, 28, VT_ID_S_PUNIT_VAR, VT_ID_S_PUNIT_ITEM_BASE, TC_PRESS_UNITS);
+	w.NumberVariable(VT_ID_S_PUNIT_VAR);
+	for (uint8_t i = 0; i < TC_PRESS_UNITS; i++) w.OutputString(VT_ID_S_PUNIT_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(PUnitItems[i]), PUnitItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
 
 	// product calibration page (§ 20, from the overview): label at x 5, value at x 200 (numbers right-aligned to
 	// 310), unit at x 320, a line every 32 from y 48. Runs start and stop on the overview (§ 20.6).
@@ -1841,6 +1949,7 @@ FLASHMEM void VT_BuildPool()
 
 	VT_BuildProductSettings();
 	VT_BuildSections();
+	VT_BuildPressure();		// VT_Pressure_Design.md § 3.7
 
 	snprintf(VT_Label, sizeof(VT_Label), "RC%05lX", (unsigned long)(VT_CRC32(VT_Pool) & 0xFFFFF));
 }
@@ -1931,6 +2040,10 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_S_UNITS_INUSE, VT_ID_S_UNITS_INUSE, 16);
 	VT_SetSlot(VT_SLOT_P_BAR_PCT, VT_ID_P_BAR_PCT, 4);
 	VT_Str[VT_SLOT_P_BAR_PCT].Centred = true;
+	// VT_Pressure_Design.md: the run page's pressure is right-aligned, so its text comes padded at the front (VT_PressureText)
+	VT_SetSlot(VT_SLOT_PRESSURE, VT_ID_PRESSURE, 8);
+	VT_SetSlot(VT_SLOT_PR_UNIT, VT_ID_PR_UNIT, 3);
+	VT_SetSlot(VT_SLOT_PR_NOW, VT_ID_PR_NOW, 10);
 }
 
 // text longer than the slot's string is cut to it (a centred one would otherwise pad wrongly)
@@ -1955,6 +2068,14 @@ void VT_ForgetSettingsSent()
 	for (uint8_t f = 0; f < VT_PID_FIELDS; f++) VT_SentPid[f] = VT_UNSENT;
 	VT_SentPidTimedShown = VT_UNSENT;
 	VT_Str[VT_SLOT_SET_NAME].SentValid = false;
+}
+
+// the Pressure page's values are sent again (opened, a unit change, or Save shows the values kept)
+void VT_ForgetPressureSent()
+{
+	VT_SentSPUnit = VT_UNSENT;
+	VT_SentPrReading = VT_UNSENT;
+	for (uint8_t f = 0; f < VT_PR_FIELDS; f++) VT_SentPr[f] = VT_UNSENT;
 }
 
 // the Sections page's values are sent again (opened, or a refused change shows the value kept)
@@ -2005,6 +2126,7 @@ void VT_ForgetSent()
 	VT_SentTArea = VT_UNSENT;
 	VT_SentSUnits = VT_UNSENT;
 	VT_ForgetSectionsSent();
+	VT_ForgetPressureSent();
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		VT_SentKeyColour[k] = VT_UNSENT;
@@ -2083,6 +2205,56 @@ bool VT_DistanceImperial()
 	{
 		Result = (ISOBUSvt->languageCommandInterface.get_commanded_distance_units() == isobus::LanguageCommandInterface::DistanceUnits::ImperialUS);
 	}
+	return Result;
+}
+
+// ---- pressure units (VT_Pressure_Design.md § 3.4): stored kPa; Auto = psi with imperial units (§ 26), else kPa ----
+const float VT_KPA_PER_PSI = 6.894757f;
+const float VT_KPA_PER_BAR = 100.0f;
+
+uint8_t VT_PressureUnit()
+{
+	uint8_t Result = TCset.PressUnit;
+	if (Result == TC_PRESS_AUTO) Result = VT_DistanceImperial() ? TC_PRESS_PSI : TC_PRESS_KPA;
+	return Result;
+}
+
+// kPa in one display unit
+float VT_PressureFactor()
+{
+	float Result = 1.0f;
+	uint8_t unit = VT_PressureUnit();
+	if (unit == TC_PRESS_PSI) Result = VT_KPA_PER_PSI;
+	else if (unit == TC_PRESS_BAR) Result = VT_KPA_PER_BAR;
+	return Result;
+}
+
+const char* VT_PressureAbbr()
+{
+	const char* Result = "kPa";
+	uint8_t unit = VT_PressureUnit();
+	if (unit == TC_PRESS_PSI) Result = "psi";
+	else if (unit == TC_PRESS_BAR) Result = "bar";
+	return Result;
+}
+
+// "250 kPa", "36 psi", "2.5 bar" (§ 3.4); false = no reading. Width > 0: padded at the front to that width (right-aligned)
+bool VT_PressureText(char* out, size_t size, uint8_t width)
+{
+	float kpa = 0.0f;
+	bool Result = TC_PressureKpa(kpa);
+	char value[16] = "";
+	if (Result)
+	{
+		float shown = kpa / VT_PressureFactor();
+		if (VT_PressureUnit() == TC_PRESS_BAR)
+		{
+			uint32_t tenths = static_cast<uint32_t>(shown * 10.0f + 0.5f);	// no float printf
+			snprintf(value, sizeof(value), "%lu.%lu %s", (unsigned long)(tenths / 10), (unsigned long)(tenths % 10), VT_PressureAbbr());
+		}
+		else snprintf(value, sizeof(value), "%lu %s", (unsigned long)(shown + 0.5f), VT_PressureAbbr());
+	}
+	snprintf(out, size, "%*s", width, value);
 	return Result;
 }
 
@@ -2554,6 +2726,33 @@ void VT_ScanTank(uint8_t& budget)
 	VT_SendNumber(VT_ID_T_AREA_VAR, VT_Hundredths(VT_AreaOut(TCtk.AreaHa[r])), VT_SentTArea, budget);	// ha or ac (§ 26)
 }
 
+// VT_Pressure_Design.md § 3.7: the Pressure page, the live raw reading and the staged values (pressures in tenths of
+// the display unit)
+void VT_ScanPressure(uint8_t& budget)
+{
+	VT_SendNumber(VT_ID_PR_READING_VAR, PressureReading, VT_SentPrReading, budget);
+	float factor = VT_PressureFactor();
+	for (uint8_t f = 0; f < VT_PR_FIELDS; f++)
+	{
+		bool raw = (f == VT_PR_RAW1 || f == VT_PR_RAW2 || f == VT_PR_ZERO);
+		float shown = raw ? VT_PrEdit[f] : VT_PrEdit[f] / factor * 10.0f;
+		VT_SendNumber(VT_ID_PR_VAR_BASE + f, static_cast<uint32_t>(shown + 0.5f), VT_SentPr[f], budget);
+	}
+}
+
+// the page opens with the stored values staged
+void VT_PressureLoadEdit()
+{
+	VT_PrEdit[VT_PR_RAW1] = TCset.PressRaw1;
+	VT_PrEdit[VT_PR_KPA1] = TCset.PressKpa1;
+	VT_PrEdit[VT_PR_RAW2] = TCset.PressRaw2;
+	VT_PrEdit[VT_PR_KPA2] = TCset.PressKpa2;
+	VT_PrEdit[VT_PR_ZERO] = TCset.PressZero;
+	VT_PrEdit[VT_PR_MAX] = TCset.PressMaxKpa;
+	VT_PrEdited = false;
+	VT_ForgetPressureSent();
+}
+
 // § 24 U2: the Sections page: the count, sections past it hidden, the widths (33 sends at most: two scans)
 void VT_ScanSections(uint8_t& budget)
 {
@@ -2943,7 +3142,10 @@ void VT_Scan()
 	// and shows again once every alarm has cleared.
 	// The text flashes as RC's alarm button: every 0.5 s it swaps between "Rate low (N)" and "<n>. <name>", silenced
 	// or not (user 2026-12-04). Own timer: a key forces an early scan, which mustn't flip it.
-	uint8_t alarmCount = TC_AlarmCount(true);
+	// VT_Pressure_Design.md § 3.8: the pressure gate's alarm counts with them and shows first (steady text)
+	TC_UpdatePressureAlarm();
+	uint8_t pressAlarm = TC_PressureAlarm();
+	uint8_t alarmCount = TC_AlarmCount(true) + ((pressAlarm != TC_PRESS_ALARM_NONE) ? 1 : 0);
 	// the alarm text before this scan's: the bar shows once either half of the flashing pair is on the VT. Checked
 	// only against this scan's new text, it never matched (it changes every scan and goes out after the check), so the
 	// bar showed only after a key's early scan (fan bench 2026-12-04).
@@ -2958,7 +3160,14 @@ void VT_Scan()
 		}
 		uint8_t a = TC_AlarmFirst();
 		char alarmText[VT_MESSAGE_LENGTH + 1];
-		if (VT_AlarmFlash)
+		if (pressAlarm != TC_PRESS_ALARM_NONE)
+		{
+			// plain hyphen: the VT's ISO 8859-1 font has no dash
+			const char* kind = (pressAlarm == TC_PRESS_ALARM_LATCHED) ? "Pressure latched - master off" : "Pressure high";
+			if (alarmCount > 1) snprintf(alarmText, sizeof(alarmText), "%s (%u)", kind, alarmCount);
+			else snprintf(alarmText, sizeof(alarmText), "%s", kind);
+		}
+		else if (VT_AlarmFlash)
 		{
 			const char* kind = (TC_AlarmKind[a] == TC_ALARM_HIGH) ? "Rate high" : "Rate low";
 			if (TC_IsFan(a)) kind = (TC_AlarmKind[a] == TC_ALARM_HIGH) ? "Fan high" : "Fan low";	// Fan_Monitor_Design.md
@@ -2986,7 +3195,7 @@ void VT_Scan()
 	uint8_t barBudget = 2;		// its own: the pages' number budget is spent below
 	VT_SendShown(VT_ID_ALARM_C, alarmShown, VT_SentAlarmShown, barBudget);
 	VT_SendShown(VT_ID_MESSAGE_BAR, (barWanted && (textThere || barShown)) || alarmShown, VT_SentMessageShown, barBudget);
-	VT_UpdateAlarmSound(TC_AlarmCount(false));	// unsilenced only
+	VT_UpdateAlarmSound(TC_AlarmCount(false) + ((pressAlarm != TC_PRESS_ALARM_NONE && !TC_PressSilenced) ? 1 : 0));	// unsilenced only
 	for (uint8_t i = 0; i < VT_ProductCount(); i++)
 	{
 		VT_Want(VT_SLOT_UNIT_BASE + i, VT_UnitText(i));
@@ -3074,6 +3283,12 @@ void VT_Scan()
 	VT_Want(VT_SLOT_T_AREA_UNIT, VT_AreaAbbr());
 	snprintf(text, sizeof(text), "In use: %s, %s", VT_AreaAbbr(), VT_SpeedAbbr());
 	VT_Want(VT_SLOT_S_UNITS_INUSE, text);
+	// VT_Pressure_Design.md § 3.5 / 3.7: run page (8 wide, right-aligned: blank = 8 spaces) and the Pressure page
+	VT_PressureText(text, sizeof(text), 8);
+	VT_Want(VT_SLOT_PRESSURE, text);
+	VT_Want(VT_SLOT_PR_UNIT, VT_PressureAbbr());
+	if (!VT_PressureText(text, sizeof(text), 0)) strcpy(text, "No reading");
+	VT_Want(VT_SLOT_PR_NOW, text);
 
 	// calibration page (§ 20)
 	if (TC_CalBin >= 0)
@@ -3108,7 +3323,12 @@ void VT_Scan()
 	if (VT_ActiveMask == VT_ID_MASK_PSET || VT_ActiveMask == VT_ID_MASK_MORE) VT_ScanSettings(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_TANK) VT_ScanTank(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_SECTIONS) VT_ScanSections(budget);
-	else if (VT_ActiveMask == VT_ID_MASK_SETUP) VT_SendNumber(VT_ID_S_UNITS_VAR, TCun.Mode, VT_SentSUnits, budget);	// § 26 V6
+	else if (VT_ActiveMask == VT_ID_MASK_SETUP)
+	{
+		VT_SendNumber(VT_ID_S_UNITS_VAR, TCun.Mode, VT_SentSUnits, budget);	// § 26 V6
+		VT_SendNumber(VT_ID_S_PUNIT_VAR, TCset.PressUnit, VT_SentSPUnit, budget);	// VT_Pressure_Design.md § 3.6
+	}
+	else if (VT_ActiveMask == VT_ID_MASK_PRESSURE) VT_ScanPressure(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PID) VT_ScanPid(0, VT_PID_MAIN_LAST, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ScanPid(VT_PID_MAIN_LAST + 1, VT_PID_FIELDS - 1, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_CALO) VT_ScanCalOverview(budget);
@@ -3217,6 +3437,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				}
 				else
 				{
+					if (VT_ActiveMask == VT_ID_MASK_PRESSURE && VT_PrEdited) VT_Message("Pressure: not saved");	// § 3.7
 					VT_ShowMask(VT_ID_MASK);
 				}
 				break;
@@ -3286,6 +3507,11 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else if (VT_ActiveMask == VT_ID_MASK_PID || VT_ActiveMask == VT_ID_MASK_PIDA || VT_ActiveMask == VT_ID_MASK_MORE) VT_ShowMask(VT_ID_MASK_PSET);	// § 21 V6, § 23 V7
 				else if (VT_ActiveMask == VT_ID_MASK_TANK) VT_ShowMask(VT_ID_MASK_PRODUCT);	// § 23 V8
 				else if (VT_ActiveMask == VT_ID_MASK_SECTIONS) VT_ShowMask(VT_ID_MASK_SETUP);	// § 24 U4
+				else if (VT_ActiveMask == VT_ID_MASK_PRESSURE)
+				{
+					if (VT_PrEdited) VT_Message("Pressure: not saved");	// VT_Pressure_Design.md § 3.7: no Save = dropped
+					VT_ShowMask(VT_ID_MASK_SETUP);
+				}
 				else if (VT_ActiveMask == VT_ID_MASK_PSET) VT_ShowMask(VT_ID_MASK_PRODUCT);
 				else
 				{
@@ -3330,11 +3556,24 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else VT_Message("Next run: step 1");
 				break;
 			case VT_KEY_CAL_SAVE:
-			{
-				const char* error = TC_CalSave();
-				VT_Message(error != nullptr ? error : "Meter cal saved");
+				if (VT_ActiveMask == VT_ID_MASK_PRESSURE)
+				{
+					// VT_Pressure_Design.md § 3.7: the staged values, all or nothing
+					const char* error = TC_SetPressure(VT_PrEdit[VT_PR_RAW1], VT_PrEdit[VT_PR_KPA1], VT_PrEdit[VT_PR_RAW2],
+						VT_PrEdit[VT_PR_KPA2], VT_PrEdit[VT_PR_ZERO], VT_PrEdit[VT_PR_MAX]);
+					if (error == nullptr) VT_PressureLoadEdit();	// shows what is stored now
+					VT_Message(error != nullptr ? error : "Pressure saved");
+				}
+				else
+				{
+					const char* error = TC_CalSave();
+					VT_Message(error != nullptr ? error : "Meter cal saved");
+				}
 				break;
-			}
+			case VT_KEY_PRESSURE:
+				VT_PressureLoadEdit();
+				VT_ShowMask(VT_ID_MASK_PRESSURE);
+				break;
 			case VT_KEY_PSETUP:
 				VT_StopHold();
 				VT_ForgetSettingsSent();	// this product's values
@@ -3441,6 +3680,34 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_ALARM_BUTTON)
 	{
 		TC_SilenceAlarms();			// § 28 Q6: every product now in alarm, until back in band
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && (event.objectID == VT_ID_PR_USE1 || event.objectID == VT_ID_PR_USE2
+		|| event.objectID == VT_ID_PR_USE0))
+	{
+		// VT_Pressure_Design.md § 3.7: the live raw reading into point 1, point 2 or the zero, staged like a typed value
+		if (!TC_PressureSensor()) VT_Message("No pressure reading");
+		else
+		{
+			uint8_t f = VT_PR_ZERO;
+			const char* what = "Zero";
+			if (event.objectID == VT_ID_PR_USE1)
+			{
+				f = VT_PR_RAW1;
+				what = "Point 1";
+			}
+			else if (event.objectID == VT_ID_PR_USE2)
+			{
+				f = VT_PR_RAW2;
+				what = "Point 2";
+			}
+			VT_PrEdit[f] = static_cast<float>(PressureReading);
+			VT_PrEdited = true;
+			VT_SentPr[f] = VT_UNSENT;
+			char text[VT_MESSAGE_LENGTH + 1];
+			snprintf(text, sizeof(text), "%s reading %u: press Save", what, (unsigned)PressureReading);
+			VT_Message(text);
+		}
 		VT_LastScan = millis() - VT_SCAN_MS;
 	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_P_TANK_BTN)
@@ -3559,6 +3826,22 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	{
 		TC_SetUnitsMode(static_cast<uint8_t>(event.value));	// § 26 V6; every page follows on its next scan
 		VT_SentSUnits = VT_UNSENT;
+	}
+	else if (event.objectID == VT_ID_S_PUNIT || event.objectID == VT_ID_S_PUNIT_VAR)
+	{
+		TC_SetPressureUnit(static_cast<uint8_t>(event.value));	// VT_Pressure_Design.md § 3.6, saved at once as Units
+		VT_SentSPUnit = VT_UNSENT;
+	}
+	else if ((event.objectID >= VT_ID_PR_INPUT_BASE && event.objectID < VT_ID_PR_INPUT_BASE + VT_PR_FIELDS) ||
+		(event.objectID >= VT_ID_PR_VAR_BASE && event.objectID < VT_ID_PR_VAR_BASE + VT_PR_FIELDS))
+	{
+		// § 3.7: staged until Save; pressures come in tenths of the display unit, kept in kPa
+		uint8_t f = static_cast<uint8_t>((event.objectID >= VT_ID_PR_VAR_BASE) ? event.objectID - VT_ID_PR_VAR_BASE : event.objectID - VT_ID_PR_INPUT_BASE);
+		bool raw = (f == VT_PR_RAW1 || f == VT_PR_RAW2 || f == VT_PR_ZERO);
+		VT_PrEdit[f] = raw ? static_cast<float>(event.value) : event.value * 0.1f * VT_PressureFactor();
+		VT_PrEdited = true;
+		VT_SentPr[f] = VT_UNSENT;
+		VT_Message("Press Save to keep");
 	}
 	else
 	{

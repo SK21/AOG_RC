@@ -724,8 +724,13 @@ void CANBus_HandleMaxPressure(const CAN_message_t& msg) {
 	// Matches UDP PGN 32505: buf[0]=ModID, buf[1]=MaxLo, buf[2]=MaxHi (0xFFFF=disabled)
 	uint8_t modId = msg.buf[0] & 0x0F;
 	if (modId == MDL.ID) {
+#if ISOBUS_ENABLED && ISOBUS_VT
+		// VT_Pressure_Design.md § 3.3: the board's own max (set on the VT) owns the gate
+		Serial.println(F("0xFF10 ignored: the pressure max is set on the VT"));
+#else
 		MDL.MaxPressureReading = msg.buf[1] | (msg.buf[2] << 8);
 		SaveData();
+#endif
 	}
 }
 

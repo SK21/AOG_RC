@@ -349,8 +349,13 @@ void ReadPGNs(byte data[], uint16_t len)
 			// module-level PGN: data[2] is the raw module ID (like 32700/32401/32403), not Mod/Sen packed
 			if (GoodCRC(data, PGNlength) && data[2] == MDL.ID)
 			{
+#if ISOBUS_ENABLED && ISOBUS_VT
+				// VT_Pressure_Design.md § 3.3: the board's own max (set on the VT) owns the gate
+				Serial.println(F("32505 ignored: the pressure max is set on the VT"));
+#else
 				MDL.MaxPressureReading = data[3] | data[4] << 8;
 				SaveData();
+#endif
 			}
 		}
 		break;

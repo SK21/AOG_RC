@@ -78,7 +78,8 @@ const uint16_t TC_DDI_TOTAL_AREA = 116;				// Total Area, m2
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
 const int TCsettingsAddr = 1024;		// after the sensors (253 + 6 x 124 = 997); nothing after it
-const uint16_t TCsettingsID = 0x5450;	// change when TCsettings changes shape (0x544F: no fan limits, loaded, limits off
+const uint16_t TCsettingsID = 0x5451;	// change when TCsettings changes shape (0x5450: no pressure, loaded, pressure
+										// fields as defaults (VT_Pressure_Design.md); 0x544F: no fan limits, loaded, limits off
 										// (Fan_Monitor_Design.md); 0x544E: no product enable / note tone,
 										// loaded, those fields as defaults); (0x5444: one rate; 0x5445: no meter cal;
 										// 0x5446: no control type; 0x5447: 2 bins, no operator rate / VR / mode;
@@ -90,6 +91,20 @@ const uint16_t TCsettingsID = 0x5450;	// change when TCsettings changes shape (0
 const uint16_t TCsettingsID_CM = 0x544C;
 const uint16_t TCsettingsID_NoEnable = 0x544E;
 const uint16_t TCsettingsID_NoFan = 0x544F;
+const uint16_t TCsettingsID_NoPress = 0x5450;
+// pressure (VT_Pressure_Design.md § 3.1): the unit setting, the internal unit is kPa
+const uint8_t TC_PRESS_AUTO = 0;
+const uint8_t TC_PRESS_PSI = 1;
+const uint8_t TC_PRESS_KPA = 2;
+const uint8_t TC_PRESS_BAR = 3;
+const uint8_t TC_PRESS_UNITS = 4;
+const float TC_MaxPressKpa = 100000.0f;	// any calibration point or the max (1000 bar)
+const float TC_MaxPressRaw = 65535.0f;
+const uint8_t TC_PRESS_ALARM_NONE = 0;
+const uint8_t TC_PRESS_ALARM_HIGH = 1;		// the gate is relieving
+const uint8_t TC_PRESS_ALARM_LATCHED = 2;	// latched until master off
+bool TC_PressSilenced = false;				// the bar pressed: silent until the next trip or the latch
+uint8_t TC_PressAlarmLast = TC_PRESS_ALARM_NONE;
 const uint16_t TC_MaxFanRPM = 20000;
 const uint16_t TC_MaxSectionWidthMm = 20000;
 const uint16_t TC_DefaultSectionWidthMm = 500;
@@ -197,6 +212,14 @@ struct TCsettings
 	// Fan_Monitor_Design.md (0x5450): a fan's alarm limits, rpm; 0 = that limit off
 	uint16_t FanLowRPM[TCmaxRates] = { 0 };
 	uint16_t FanHighRPM[TCmaxRates] = { 0 };
+	// VT_Pressure_Design.md (0x5451): calibration as RC's (two points raw -> kPa, a zero reading), the gate's max, the unit
+	float PressRaw1 = 0.0f;
+	float PressKpa1 = 0.0f;
+	float PressRaw2 = 0.0f;
+	float PressKpa2 = 0.0f;
+	float PressZero = 0.0f;			// raw reading below which the pressure is 0
+	float PressMaxKpa = 0.0f;		// gate threshold, 0 = gate off
+	uint8_t PressUnit = TC_PRESS_AUTO;
 };
 
 TCsettings TCset;
@@ -312,9 +335,22 @@ void TC_LoadSettings()
 	bool fromCm = (Stored.Identifier == TCsettingsID_CM);	// § 27 M2: the cm record, same shape: kept, widths x 10
 	bool fromNoEnable = (Stored.Identifier == TCsettingsID_NoEnable);	// the same record without the fields at its end
 	bool fromNoFan = (Stored.Identifier == TCsettingsID_NoFan) || fromNoEnable;	// ...without the fan limits
-	if ((Stored.Identifier == TCsettingsID || fromCm || fromNoEnable || fromNoFan) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
+	bool fromNoPress = (Stored.Identifier == TCsettingsID_NoPress) || fromNoFan || fromCm;	// ...without the pressure fields
+	if ((Stored.Identifier == TCsettingsID || fromCm || fromNoEnable || fromNoFan || fromNoPress) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
 	{
 		TCset = Stored;
+		if (fromNoPress)
+		{
+			// VT_Pressure_Design.md D2: the settings are kept, the pressure fields start as defaults (gate off)
+			TCsettings Defaults;
+			TCset.PressRaw1 = Defaults.PressRaw1;
+			TCset.PressKpa1 = Defaults.PressKpa1;
+			TCset.PressRaw2 = Defaults.PressRaw2;
+			TCset.PressKpa2 = Defaults.PressKpa2;
+			TCset.PressZero = Defaults.PressZero;
+			TCset.PressMaxKpa = Defaults.PressMaxKpa;
+			TCset.PressUnit = Defaults.PressUnit;
+		}
 		if (fromNoEnable)
 		{
 			// Rx_HandBack_vs_OffMap_Design.md § 7.3 / 7.8: every product enabled, notes as the default
@@ -386,6 +422,17 @@ void TC_LoadSettings()
 		TC_IgnoreRequestUntil[r] = 0;
 	}
 	if (!(TCset.CalSpeedKmh >= TC_CalMinSpeed && TCset.CalSpeedKmh <= TC_CalMaxSpeed)) TCset.CalSpeedKmh = 8.0f;	// also NaN
+	// VT_Pressure_Design.md: out of range (also NaN) -> 0
+	if (!(TCset.PressRaw1 >= 0.0f && TCset.PressRaw1 <= TC_MaxPressRaw)) TCset.PressRaw1 = 0.0f;
+	if (!(TCset.PressRaw2 >= 0.0f && TCset.PressRaw2 <= TC_MaxPressRaw)) TCset.PressRaw2 = 0.0f;
+	if (!(TCset.PressZero >= 0.0f && TCset.PressZero <= TC_MaxPressRaw)) TCset.PressZero = 0.0f;
+	if (!(TCset.PressKpa1 >= 0.0f && TCset.PressKpa1 <= TC_MaxPressKpa)) TCset.PressKpa1 = 0.0f;
+	if (!(TCset.PressKpa2 >= 0.0f && TCset.PressKpa2 <= TC_MaxPressKpa)) TCset.PressKpa2 = 0.0f;
+	if (!(TCset.PressMaxKpa >= 0.0f && TCset.PressMaxKpa <= TC_MaxPressKpa)) TCset.PressMaxKpa = 0.0f;
+	if (TCset.PressUnit >= TC_PRESS_UNITS) TCset.PressUnit = TC_PRESS_AUTO;
+#if ISOBUS_VT
+	TC_ApplyPressureMax();	// § 3.3: the board's own threshold (LoadData ran first)
+#endif
 	if (fromCm)
 	{
 		TC_SaveSettings();		// written once as the mm record
@@ -1403,7 +1450,146 @@ void TC_SilenceAlarms()
 	{
 		if (TC_AlarmKind[r] != TC_ALARM_NONE) TC_AlarmSilenced[r] = true;
 	}
+#if ISOBUS_VT
+	if (TC_PressureAlarm() != TC_PRESS_ALARM_NONE) TC_PressSilenced = true;	// VT_Pressure_Design.md § 3.8: sound only
+#endif
 }
+
+#if ISOBUS_VT
+// ---- pressure (VT_Pressure_Design.md): the board owns the calibration, the gate's max and the unit ----
+
+// the line through the two points (RC's Props.PressureReading): false = no calibration
+bool TC_PressureLine(float& M, float& B)
+{
+	bool Result = false;
+	float dRaw = TCset.PressRaw2 - TCset.PressRaw1;
+	float dKpa = TCset.PressKpa2 - TCset.PressKpa1;
+	if (dRaw != 0.0f && dKpa > 0.0f)
+	{
+		M = dKpa / dRaw;
+		B = TCset.PressKpa2 - M * TCset.PressRaw2;
+		Result = (M > 0.0f);
+	}
+	return Result;
+}
+
+// a pressure source: the ADS1115 (fresh) or the module's analog pin. Stale ADS = no reading (fails open, as the gate)
+bool TC_PressureSensor()
+{
+	bool Result = false;
+	if (ADSfound) Result = ADSFresh();
+	else Result = (MDL.PressurePin != NC);
+	return Result;
+}
+
+// the pressure in kPa, as RC shows it: raw 0 or below the zero reading = 0, never below 0. False = no reading
+// (no sensor, stale) or no calibration
+bool TC_PressureKpa(float& Kpa)
+{
+	bool Result = false;
+	Kpa = 0.0f;
+	float M = 0.0f;
+	float B = 0.0f;
+	if (TC_PressureSensor() && TC_PressureLine(M, B))
+	{
+		Result = true;
+		float raw = static_cast<float>(PressureReading);
+		if (PressureReading > 0 && raw >= TCset.PressZero)
+		{
+			Kpa = M * raw + B;
+			if (Kpa < 0.0f) Kpa = 0.0f;
+		}
+	}
+	return Result;
+}
+
+// § 3.3: the gate's raw threshold from the max and the calibration (RC's PGN32505.RawThreshold); 0xFFFF = off.
+// RAM only: the board's own value replaces RC's at every boot, so RC's stored 32505 never comes back.
+void TC_ApplyPressureMax()
+{
+	uint16_t Raw = 0xFFFF;
+	float M = 0.0f;
+	float B = 0.0f;
+	if (TCset.PressMaxKpa > 0.0f && TC_PressureLine(M, B))
+	{
+		float reading = (TCset.PressMaxKpa - B) / M;
+		if (reading > 0.0f)
+		{
+			if (reading >= 65535.0f) reading = 65534.0f;	// above any reading: never 0xFFFF (off)
+			Raw = static_cast<uint16_t>(reading + 0.5f);
+		}
+	}
+	if (Raw != MDL.MaxPressureReading)
+	{
+		MDL.MaxPressureReading = Raw;
+		Serial.print(F("TC: pressure gate "));
+		if (Raw == 0xFFFF) Serial.println(F("off"));
+		else
+		{
+			Serial.print(F("raw "));
+			Serial.println(Raw);
+		}
+	}
+}
+
+// the VT's Pressure page Save (§ 3.7): every value checked first, nothing changed when one is refused
+const char* TC_SetPressure(float Raw1, float Kpa1, float Raw2, float Kpa2, float Zero, float MaxKpa)
+{
+	const char* Result = nullptr;
+	if (Raw1 < 0.0f || Raw1 > TC_MaxPressRaw || Raw2 < 0.0f || Raw2 > TC_MaxPressRaw || Zero < 0.0f || Zero > TC_MaxPressRaw) Result = "Reading out of range";
+	else if (Kpa1 < 0.0f || Kpa1 > TC_MaxPressKpa || Kpa2 < 0.0f || Kpa2 > TC_MaxPressKpa || MaxKpa < 0.0f || MaxKpa > TC_MaxPressKpa) Result = "Pressure out of range";
+	else if ((Raw1 != Raw2 || Kpa1 != Kpa2) && (Raw2 <= Raw1 || Kpa2 <= Kpa1)) Result = "Point 2 must be above point 1";
+	else if (MaxKpa > 0.0f && (Raw2 <= Raw1 || Kpa2 <= Kpa1)) Result = "Max needs a calibration";
+	else
+	{
+		TCset.PressRaw1 = Raw1;
+		TCset.PressKpa1 = Kpa1;
+		TCset.PressRaw2 = Raw2;
+		TCset.PressKpa2 = Kpa2;
+		TCset.PressZero = Zero;
+		TCset.PressMaxKpa = MaxKpa;
+		TC_SaveSettings();
+		TC_ApplyPressureMax();
+		Serial.println(F("TC: pressure settings saved"));
+	}
+	return Result;
+}
+
+void TC_SetPressureUnit(uint8_t Unit)
+{
+	if (Unit < TC_PRESS_UNITS && Unit != TCset.PressUnit)
+	{
+		TCset.PressUnit = Unit;
+		TC_SaveSettings();
+	}
+}
+
+// § 3.8: the gate's alarm, only with the gate on (a max set)
+uint8_t TC_PressureAlarm()
+{
+	uint8_t Result = TC_PRESS_ALARM_NONE;
+	if (MDL.MaxPressureReading != 0xFFFF)
+	{
+		if (PressureGateLatched) Result = TC_PRESS_ALARM_LATCHED;
+		else if (PressureGateActive) Result = TC_PRESS_ALARM_HIGH;
+	}
+	return Result;
+}
+
+// every scan: a new trip or the latch sounds again; cleared, it re-arms
+void TC_UpdatePressureAlarm()
+{
+	uint8_t Now = TC_PressureAlarm();
+	if (Now != TC_PressAlarmLast)
+	{
+		if (Now != TC_PRESS_ALARM_NONE) TC_PressSilenced = false;	// none -> high, or high -> latched
+		if (Now == TC_PRESS_ALARM_HIGH) Serial.println(F("TC: pressure high"));
+		else if (Now == TC_PRESS_ALARM_LATCHED) Serial.println(F("TC: pressure latched, master off to reset"));
+		else Serial.println(F("TC: pressure alarm cleared"));
+		TC_PressAlarmLast = Now;
+	}
+}
+#endif
 
 // serial L (bench)
 void TC_PrintAlarms()
@@ -3066,6 +3252,31 @@ void TC_PrintStatus()
 	Serial.print(F(", in use: "));
 	Serial.print(VT_AreaImperial() ? F("ac, ") : F("ha, "));
 	Serial.println(VT_DistanceImperial() ? F("mph, in, ft") : F("km/h, cm, m"));
+	// VT_Pressure_Design.md § 3.9
+	float kpa = 0.0f;
+	Serial.print(F("  pressure: raw "));
+	Serial.print(PressureReading);
+	Serial.print(F(", "));
+	if (TC_PressureKpa(kpa))
+	{
+		Serial.print(kpa, 1);
+		Serial.print(F(" kPa"));
+	}
+	else
+	{
+		Serial.print(F("no reading"));
+	}
+	Serial.print(F(", max "));
+	if (MDL.MaxPressureReading == 0xFFFF) Serial.print(F("off"));
+	else
+	{
+		Serial.print(TCset.PressMaxKpa, 0);
+		Serial.print(F(" kPa (raw "));
+		Serial.print(MDL.MaxPressureReading);
+		Serial.print(F(")"));
+	}
+	Serial.print(F(", gate "));
+	Serial.println(PressureGateLatched ? F("latched") : (PressureGateActive ? F("active") : F("idle")));
 #endif
 	if (TC_CalActive)
 	{
