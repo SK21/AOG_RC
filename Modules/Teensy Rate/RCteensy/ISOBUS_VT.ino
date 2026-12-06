@@ -181,17 +181,21 @@ const uint16_t VT_ID_SECTION_CONTAINER_BASE = 2300;	// + s
 const uint16_t VT_ID_SECTION_RECT_BASE = 2320;		// + s
 const uint16_t VT_ID_SECTION_FILL_BASE = 2340;		// + s
 const uint16_t VT_ID_SECTION_BUTTON_BASE = 2360;	// + s: touch switches the section on / off (batch 15b)
+const uint16_t VT_ID_SECTION_LABEL_BASE = 2380;	// + s: its number "1"-"16", on the button (user 2026-12-06)
 const uint8_t VT_KEYCODE_SECTION_BASE = 40;			// its key code: 40 + s
+// section buttons (user 2026-12-06): 28 px wide every 29 px, the row centred for the section count
+const uint16_t VT_SECTION_WIDTH = 28;
+const uint16_t VT_SECTION_PITCH = 29;
+const int16_t VT_SECTION_Y = 350;
 const uint16_t VT_ID_SPEED_LABEL = 2400;
 const uint16_t VT_ID_SPEED = 2401;
 const uint16_t VT_ID_SPEED_VAR = 2402;
 const uint16_t VT_ID_SPEED_UNIT = 2403;
-const uint16_t VT_ID_SPEED_SOURCE = 2404;
 const uint16_t VT_ID_WIDTH_LABEL = 2405;
 const uint16_t VT_ID_WIDTH = 2406;
 const uint16_t VT_ID_WIDTH_VAR = 2407;
 const uint16_t VT_ID_WIDTH_UNIT = 2408;
-const uint16_t VT_ID_PRESSURE = 2409;		// VT_Pressure_Design.md § 3.5: "250 kPa" in the title row, right; blank with no reading
+const uint16_t VT_ID_PRESSURE = 2409;		// VT_Pressure_Design.md § 3.5: "250 kPa" bottom right, on the speed / width line; blank with no reading
 
 // Pressure page (VT_Pressure_Design.md § 3.7, Setup's Press key): staged values, Save keeps them
 const uint16_t VT_ID_MASK_PRESSURE = 1015;
@@ -528,6 +532,14 @@ bool VT_KeyHasState(uint8_t k)
 const uint8_t VT_ROWS = 6;
 const uint8_t VT_SECTIONS = 16;
 const uint16_t VT_MASK_SIZE = 480;
+
+// x of section s on the run page with `count` sections shown: the row centred (user 2026-12-06)
+int16_t VT_SectionX(uint8_t count, uint8_t s)
+{
+	int16_t rowWidth = static_cast<int16_t>(VT_SECTION_PITCH * count - (VT_SECTION_PITCH - VT_SECTION_WIDTH));
+	int16_t start = (static_cast<int16_t>(VT_MASK_SIZE) - rowWidth) / 2;
+	return static_cast<int16_t>(start + VT_SECTION_PITCH * s);
+}
 const uint16_t VT_DESIGNATOR_HEIGHT = 80;
 const uint32_t VT_SCAN_MS = 500;
 const uint8_t VT_SCAN_BUDGET = 24;			// single-frame sends per scan (CAN transmit queue is 64)
@@ -547,6 +559,7 @@ uint32_t VT_SentActual[VT_ROWS];
 uint32_t VT_SentRowShown[VT_ROWS];
 uint32_t VT_SentSectionShown[VT_SECTIONS];
 uint32_t VT_SentSectionColour[VT_SECTIONS];
+uint32_t VT_SentSectionX[VT_SECTIONS];		// its x on the run page (centred row); the pool starts at the 16-section x
 uint32_t VT_SentSpeed;
 uint32_t VT_SentWidth;
 uint32_t VT_SentPTarget;
@@ -688,8 +701,7 @@ enum VT_Slot : uint8_t
 	VT_SLOT_DESIGNATOR = 0,
 	VT_SLOT_UNIT_BASE,							// + r
 	VT_SLOT_STATE_BASE = VT_SLOT_UNIT_BASE + VT_ROWS,	// + r
-	VT_SLOT_SPEED_SOURCE = VT_SLOT_STATE_BASE + VT_ROWS,
-	VT_SLOT_MESSAGE,
+	VT_SLOT_MESSAGE = VT_SLOT_STATE_BASE + VT_ROWS,
 	VT_SLOT_P_TITLE,
 	VT_SLOT_P_TARGET_UNIT,
 	VT_SLOT_P_ACTUAL_UNIT,
@@ -1494,22 +1506,22 @@ FLASHMEM void VT_BuildPool()
 	w.OutputString(VT_ID_ALARM_TEXT, VT_MASK_SIZE - 12, 16, VT_ID_FONT_BUTTON, VT_MESSAGE_LENGTH, "");	// white on red
 
 	// data mask children
-	const uint8_t MaskCount = 1 + 5 + VT_ROWS + VT_SECTIONS + 8 + 1;	// title, heads, rows, sections, speed / width line + message bar, pressure (number variables are not children)
+	const uint8_t MaskCount = 1 + 5 + VT_ROWS + VT_SECTIONS + 7 + 1;	// title, heads, rows, sections, speed / width line + message bar, pressure (number variables are not children)
 	VT_Child mask[MaskCount];
 	uint8_t n = 0;
 	mask[n++] = { VT_ID_TITLE, 0, 10 };		// centred; the module is on the working set button; the keys show master, Rx and auto (§ 19)
-	mask[n++] = { VT_ID_PRESSURE, VT_MASK_SIZE - 96 - 4, 15 };	// VT_Pressure_Design.md § 3.5: right of the title
+	// VT_Pressure_Design.md § 3.5: bottom right, centred on the speed / width line (20 px high vs 16)
+	mask[n++] = { VT_ID_PRESSURE, VT_MASK_SIZE - 96 - 4, 408 };
 	const int16_t HeadX[5] = { 5, 122, 202, 290, 384 };
 	for (uint8_t i = 0; i < 5; i++) mask[n++] = { static_cast<uint16_t>(VT_ID_HEAD_BASE + i), HeadX[i], 55 };
 	for (uint8_t r = 0; r < VT_ROWS; r++) mask[n++] = { VT_RowID(r, VT_ROW_CONTAINER), 0, static_cast<int16_t>(78 + 45 * r) };
-	for (uint8_t s = 0; s < VT_SECTIONS; s++) mask[n++] = { static_cast<uint16_t>(VT_ID_SECTION_CONTAINER_BASE + s), static_cast<int16_t>(16 + 28 * s), 350 };
+	for (uint8_t s = 0; s < VT_SECTIONS; s++) mask[n++] = { static_cast<uint16_t>(VT_ID_SECTION_CONTAINER_BASE + s), VT_SectionX(VT_SECTIONS, s), VT_SECTION_Y };
 	mask[n++] = { VT_ID_SPEED_LABEL, 5, 410 };
 	mask[n++] = { VT_ID_SPEED, 50, 410 };
 	mask[n++] = { VT_ID_SPEED_UNIT, 115, 410 };
-	mask[n++] = { VT_ID_SPEED_SOURCE, 160, 410 };
-	mask[n++] = { VT_ID_WIDTH_LABEL, 300, 410 };
-	mask[n++] = { VT_ID_WIDTH, 345, 410 };
-	mask[n++] = { VT_ID_WIDTH_UNIT, 410, 410 };
+	mask[n++] = { VT_ID_WIDTH_LABEL, 175, 410 };	// no speed source text (user 2026-12-06): "No speed source" goes in the message bar
+	mask[n++] = { VT_ID_WIDTH, 220, 410 };
+	mask[n++] = { VT_ID_WIDTH_UNIT, 285, 410 };
 	mask[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK, VT_ID_SKM_RUN, mask, n);
 
@@ -1554,11 +1566,15 @@ FLASHMEM void VT_BuildPool()
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
 		const VT_Child sec[] = { { static_cast<uint16_t>(VT_ID_SECTION_BUTTON_BASE + s), 0, 0 } };
-		w.Container(VT_ID_SECTION_CONTAINER_BASE + s, 26, 40, sec, 1);
-		// no VT border (§ 21.13): the coloured block fills the button, its 1 px black line is the outline
-		w.Button(VT_ID_SECTION_BUTTON_BASE + s, 26, 40, VT_KEYCODE_SECTION_BASE + s, VT_ID_SECTION_RECT_BASE + s, 0, 0);
-		w.Rectangle(VT_ID_SECTION_RECT_BASE + s, 26, 40, VT_ID_LINE_BLACK, VT_ID_SECTION_FILL_BASE + s);
+		w.Container(VT_ID_SECTION_CONTAINER_BASE + s, VT_SECTION_WIDTH, 40, sec, 1);
+		// no VT border (§ 21.13): the coloured block fills the button (drawn first, the button's frame), its 1 px black
+		// line is the outline; the number on top, centred (transparent, so a touch on it is the button's)
+		w.Button(VT_ID_SECTION_BUTTON_BASE + s, VT_SECTION_WIDTH, 40, VT_KEYCODE_SECTION_BASE + s, VT_ID_SECTION_LABEL_BASE + s, 0, 0, VT_ID_SECTION_RECT_BASE + s);
+		w.Rectangle(VT_ID_SECTION_RECT_BASE + s, VT_SECTION_WIDTH, 40, VT_ID_LINE_BLACK, VT_ID_SECTION_FILL_BASE + s);
 		w.FillAttributes(VT_ID_SECTION_FILL_BASE + s, VT_GREY);
+		char number[3];
+		snprintf(number, sizeof(number), "%u", s + 1);
+		w.OutputString(VT_ID_SECTION_LABEL_BASE + s, VT_SECTION_WIDTH, 40, VT_ID_FONT_SMALL, strlen(number), number, VT_CENTRE_MIDDLE);
 	}
 
 	// footer
@@ -1566,7 +1582,6 @@ FLASHMEM void VT_BuildPool()
 	w.OutputNumber(VT_ID_SPEED, 60, 16, VT_ID_FONT_SMALL, VT_ID_SPEED_VAR);
 	w.NumberVariable(VT_ID_SPEED_VAR);
 	w.OutputString(VT_ID_SPEED_UNIT, 40, 16, VT_ID_FONT_SMALL, 4, "km/h");
-	w.OutputString(VT_ID_SPEED_SOURCE, 120, 16, VT_ID_FONT_SMALL, 14, "");
 	w.OutputString(VT_ID_WIDTH_LABEL, 45, 16, VT_ID_FONT_SMALL, 5, "Width");
 	w.OutputNumber(VT_ID_WIDTH, 60, 16, VT_ID_FONT_SMALL, VT_ID_WIDTH_VAR);
 	w.NumberVariable(VT_ID_WIDTH_VAR);
@@ -1974,7 +1989,6 @@ FLASHMEM void VT_InitSlots()
 		VT_SetSlot(VT_SLOT_UNIT_BASE + r, VT_RowID(r, VT_ROW_UNIT), 11);
 		VT_SetSlot(VT_SLOT_STATE_BASE + r, VT_RowID(r, VT_ROW_STATE), 8);
 	}
-	VT_SetSlot(VT_SLOT_SPEED_SOURCE, VT_ID_SPEED_SOURCE, 14);
 	VT_SetSlot(VT_SLOT_MESSAGE, VT_ID_MESSAGE, VT_MESSAGE_LENGTH);
 	VT_SetSlot(VT_SLOT_P_TITLE, VT_ID_P_TITLE, TC_NameLength);
 	VT_Str[VT_SLOT_P_TITLE].Centred = true;
@@ -2157,6 +2171,7 @@ void VT_ForgetSent()
 	{
 		VT_SentSectionShown[s] = VT_UNSENT;
 		VT_SentSectionColour[s] = VT_UNSENT;
+		VT_SentSectionX[s] = VT_UNSENT;
 	}
 	VT_SentSpeed = VT_UNSENT;
 	VT_SentWidth = VT_UNSENT;
@@ -2448,21 +2463,6 @@ void VT_RowValues(uint8_t r, uint32_t& target, uint32_t& actual)
 	}
 }
 
-const char* VT_SpeedSourceText()
-{
-	const char* Result = "None";
-	if (SPEED_HasISOBUSSpeed())
-	{
-		if (ISOBUSspeedSource == SPEED_SOURCE_MACHINE_SELECTED) Result = "ISOBUS machine";
-		else if (ISOBUSspeedSource == SPEED_SOURCE_GROUND) Result = "ISOBUS ground";
-		else Result = "ISOBUS wheel";
-	}
-	else if (MDL.WheelSpeedPin != NC)
-	{
-		Result = "Wheel sensor";
-	}
-	return Result;
-}
 
 // one single-frame send if the value changed and the budget allows; true = budget left
 bool VT_SendNumber(uint16_t variable, uint32_t value, uint32_t& sent, uint8_t& budget)
@@ -2635,9 +2635,21 @@ void VT_ScanRun(uint8_t& budget)
 
 	// sections: red = switched off on the VT, green = output driven, grey = switched on, not driven (Q3 of § 17)
 	uint16_t driven = NewLo | (static_cast<uint16_t>(NewHi) << 8);
+	uint8_t sectionCount = (TCset.SectionCount < VT_SECTIONS) ? TCset.SectionCount : VT_SECTIONS;
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
-		bool shown = s < TCset.SectionCount;
+		bool shown = s < sectionCount;
+		if (shown)
+		{
+			// centred row (user 2026-12-06): moved before it shows, so it doesn't jump. Not sent = shown where it was;
+			// the next scan sends it (the budget is per scan)
+			uint32_t x = static_cast<uint32_t>(VT_SectionX(sectionCount, s));
+			if (x != VT_SentSectionX[s] && budget > 0)
+			{
+				budget--;
+				if (ISOBUSvt->send_change_child_position(VT_ID_SECTION_CONTAINER_BASE + s, VT_ID_MASK, static_cast<uint16_t>(x), static_cast<uint16_t>(VT_SECTION_Y))) VT_SentSectionX[s] = x;
+			}
+		}
 		VT_SendShown(VT_ID_SECTION_CONTAINER_BASE + s, shown, VT_SentSectionShown[s], budget);
 		if (shown)
 		{
@@ -3074,7 +3086,6 @@ void VT_Scan()
 	// designator, header and footer
 	snprintf(text, sizeof(text), "RC %u", MDL.ID);
 	VT_Want(VT_SLOT_DESIGNATOR, text);
-	VT_Want(VT_SLOT_SPEED_SOURCE, VT_SpeedSourceText());
 	// message bar (§ 21.15): a message for 4 s, else the No TC warning (TC down 10 s), else hidden
 	if (VT_MessageUntil != 0 && static_cast<int32_t>(millis() - VT_MessageUntil) >= 0) VT_MessageUntil = 0;
 	// F5: only after 10 s down in a row, so a boot connect or a DDOP re-upload (a units change) doesn't show it
@@ -3106,6 +3117,12 @@ void VT_Scan()
 	else if (noRateSince == 0) noRateSince = millis() | 1;
 	// signed: a start set to millis() | 1 can be 1 ms ahead, which unsigned reads as ~49 days (flashed the line)
 	bool noRate = (noRateSince != 0) && static_cast<int32_t>(millis() - noRateSince) >= static_cast<int32_t>(VT_NO_TC_RATE_AFTER_MS);
+	// No speed source (user 2026-12-06): master on, no ISOBUS speed (its 1 s timeout) and no wheel sensor pin, for
+	// VT_NO_TC_RATE_AFTER_MS in a row so a short gap in the speed messages doesn't flash it
+	static uint32_t noSpeedSince = 0;	// 0 = a source, or master off
+	if (!MasterOn || SPEED_HasISOBUSSpeed() || MDL.WheelSpeedPin != NC) noSpeedSince = 0;
+	else if (noSpeedSince == 0) noSpeedSince = millis() | 1;
+	bool noSpeed = (noSpeedSince != 0) && static_cast<int32_t>(millis() - noSpeedSince) >= static_cast<int32_t>(VT_NO_TC_RATE_AFTER_MS);
 	VT_UpdateNotes();	// Rx_HandBack_vs_OffMap_Design.md § 7.4: short notes (a message, shown first below)
 	// § 23 V4: on the product page the bar shows the product's status when nothing else is up
 	bool status = (VT_ActiveMask == VT_ID_MASK_PRODUCT);
@@ -3120,6 +3137,7 @@ void VT_Scan()
 		else snprintf(noRateText, sizeof(noRateText), "No Rx rate available: %s", name);
 		VT_Want(VT_SLOT_MESSAGE, noRateText);
 	}
+	else if (noSpeed) VT_Want(VT_SLOT_MESSAGE, "No speed source");
 	else if (status)
 	{
 		char statusText[VT_MESSAGE_LENGTH + 1];
@@ -3127,7 +3145,7 @@ void VT_Scan()
 		VT_Want(VT_SLOT_MESSAGE, statusText);
 	}
 	// F6: shown only once its new text is on the VT (no stale text); hidden at once; kept shown while its text changes
-	bool barWanted = (VT_MessageUntil != 0) || noTC || noRate || status;
+	bool barWanted = (VT_MessageUntil != 0) || noTC || noRate || noSpeed || status;
 	const VT_StringSlot& bar = VT_Str[VT_SLOT_MESSAGE];
 	bool textThere = bar.SentValid && (strcmp(bar.Want, bar.Sent) == 0);
 	bool barShown = (VT_SentMessageShown == 1);
