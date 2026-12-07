@@ -504,10 +504,11 @@ void LoadDefaults()
 	{
 		Sensor[i].BinPin = NC;
 		Sensor[i].BinInvert = false;
-		Sensor[i].MaxPWM = 255;
-		Sensor[i].MinPWM = 5;
-		Sensor[i].Kp = 45 / 100.0;	// Kp = 45 (KPdefault, app Props.cs) - matches uniform /100 decode (Receive.ino)
-		Sensor[i].Ki = 70 / 100.0;	// Ki = 70 (KIdefault) - matches uniform /100 decode (Receive.ino)
+		// RC's defaults (Props.cs); the VT's Reset key on the PID pages sets the same (ISOBUS_TC.ino TC_PidDefault)
+		Sensor[i].MaxPWM = 255;				// MaxPWMdefault 100 %
+		Sensor[i].MinPWM = 255 * 5 / 100;	// MinPWMdefault 5 %
+		Sensor[i].Kp = 40 / 100.0;	// Kp = 40 (KPdefault, app Props.cs) - matches uniform /100 decode (Receive.ino)
+		Sensor[i].Ki = 60 / 100.0;	// Ki = 60 (KIdefault) - matches uniform /100 decode (Receive.ino)
 		Sensor[i].Deadband = 0.015;			// DeadbandDefault 15 / 1000
 		Sensor[i].BrakePoint = 35;			// BrakePointDefault
 		Sensor[i].PIDslowAdjust = 60;		// PIDslowAdjustDefault
@@ -517,7 +518,7 @@ void LoadDefaults()
 		Sensor[i].TimedAdjust = 80;
 		Sensor[i].TimedPause = 400;
 		Sensor[i].PIDtime = 150;		// PIDtimeDefault
-		Sensor[i].PulseMin = 250;		// 4000 Hz
+		Sensor[i].PulseMin = 1000000 / 1500;	// PulseMaxHzDefault 1500 Hz
 		Sensor[i].PulseMax = 1000000;	// 1 Hz
 		Sensor[i].SampleWindow = 40;	// flow window: 40 centiseconds = 400 ms
 	}

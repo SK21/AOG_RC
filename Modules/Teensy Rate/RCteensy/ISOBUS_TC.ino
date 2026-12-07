@@ -1241,6 +1241,20 @@ const char* TC_SetAlarmBand(uint8_t r, uint32_t Percent)
 	return Result;
 }
 
+// the VT's Reset key on the More page: minimum and rate alarm back to the defaults. Density (the product's) and the
+// message tone (all products') are kept
+void TC_MoreDefaults(uint8_t r)
+{
+	if (r < TCmaxRates)
+	{
+		TCsettings Defaults;
+		TC_SetMinMode(r, Defaults.MinMode[r]);
+		TC_SetMinValue(r, Defaults.MinValue[r]);
+		TC_SetAlarm(r, Defaults.AlarmOn[r] == 1);
+		TC_SetAlarmBand(r, Defaults.AlarmBand[r]);
+	}
+}
+
 // checked only when the board applies the TC's rate in auto, with master and a section on, moving (Q1 1 km/h) and no
 // calibration open; manual (Q2), a fan or units not set: not checked. Not checked resets the timer and the silence.
 bool TC_AlarmChecked(uint8_t r)
@@ -1615,6 +1629,49 @@ uint32_t TC_PidGet(uint8_t r, uint8_t Field)
 	return Result;
 }
 
+// RC's defaults (Props.cs, the Control page's load defaults), in the units above
+const uint32_t TC_PidDefault[TC_PID_COUNT] = { 40, 60, 5, 100, 15, 250, 50, 80, 400, 35, 60, 25, 150, 10, 1500, 400 };
+
+// one field, in the units above, no checks
+void TC_PidStore(SensorConfig& s, uint8_t Field, uint32_t Value)
+{
+	switch (Field)
+	{
+	case TC_PID_KP: s.Kp = Value / 100.0f; break;
+	case TC_PID_KI: s.Ki = Value / 100.0f; break;
+	case TC_PID_MINPWM: s.MinPWM = (255.0 * Value / 100.0); break;
+	case TC_PID_MAXPWM: s.MaxPWM = (255.0 * Value / 100.0); break;
+	case TC_PID_DEADBAND: s.Deadband = Value / 1000.0f; break;
+	case TC_PID_MAXINT: s.MaxIntegral = Value / 10.0f; break;
+	case TC_PID_TMINSTART: s.TimedMinStart = Value / 100.0f; break;
+	case TC_PID_TADJUST: s.TimedAdjust = Value; break;
+	case TC_PID_TPAUSE: s.TimedPause = Value; break;
+	case TC_PID_BRAKE: s.BrakePoint = Value; break;
+	case TC_PID_SLOW: s.PIDslowAdjust = Value; break;
+	case TC_PID_SLEW: s.SlewRate = Value; break;
+	case TC_PID_TIME: s.PIDtime = Value; break;
+	case TC_PID_MINHZ: s.PulseMax = 10000000UL / Value; break;
+	case TC_PID_MAXHZ: s.PulseMin = 1000000UL / Value; break;
+	case TC_PID_WINDOW: s.SampleWindow = constrain(Value / 10, 5UL, 200UL); break;
+	}
+}
+
+// the VT's Reset key on the PID (fields 0-8) or PID 2 page (9-15): those fields back to RC's defaults, saved
+void TC_PidDefaults(uint8_t r, uint8_t First, uint8_t Last)
+{
+	if (r < TC_RateCount() && First <= Last && Last < TC_PID_COUNT)
+	{
+		for (uint8_t f = First; f <= Last; f++) TC_PidStore(Sensor[r], f, TC_PidDefault[f]);
+		SaveData();
+		Serial.print(F("TC: PID defaults product "));
+		Serial.print(r + 1);
+		Serial.print(F(", fields "));
+		Serial.print(First);
+		Serial.print(F("-"));
+		Serial.println(Last);
+	}
+}
+
 const char* TC_PidSet(uint8_t r, uint8_t Field, uint32_t Value)
 {
 	const char* Result = nullptr;
@@ -1623,26 +1680,7 @@ const char* TC_PidSet(uint8_t r, uint8_t Field, uint32_t Value)
 	else if (Field == TC_PID_MAXPWM && Value < TC_PidGet(r, TC_PID_MINPWM)) Result = "Max PWM below Min";
 	else
 	{
-		SensorConfig& s = Sensor[r];
-		switch (Field)
-		{
-		case TC_PID_KP: s.Kp = Value / 100.0f; break;
-		case TC_PID_KI: s.Ki = Value / 100.0f; break;
-		case TC_PID_MINPWM: s.MinPWM = (255.0 * Value / 100.0); break;
-		case TC_PID_MAXPWM: s.MaxPWM = (255.0 * Value / 100.0); break;
-		case TC_PID_DEADBAND: s.Deadband = Value / 1000.0f; break;
-		case TC_PID_MAXINT: s.MaxIntegral = Value / 10.0f; break;
-		case TC_PID_TMINSTART: s.TimedMinStart = Value / 100.0f; break;
-		case TC_PID_TADJUST: s.TimedAdjust = Value; break;
-		case TC_PID_TPAUSE: s.TimedPause = Value; break;
-		case TC_PID_BRAKE: s.BrakePoint = Value; break;
-		case TC_PID_SLOW: s.PIDslowAdjust = Value; break;
-		case TC_PID_SLEW: s.SlewRate = Value; break;
-		case TC_PID_TIME: s.PIDtime = Value; break;
-		case TC_PID_MINHZ: s.PulseMax = 10000000UL / Value; break;
-		case TC_PID_MAXHZ: s.PulseMin = 1000000UL / Value; break;
-		case TC_PID_WINDOW: s.SampleWindow = constrain(Value / 10, 5UL, 200UL); break;
-		}
+		TC_PidStore(Sensor[r], Field, Value);
 		SaveData();
 		Serial.print(F("TC: PID product "));
 		Serial.print(r + 1);

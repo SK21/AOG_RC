@@ -515,6 +515,7 @@ enum VT_Key : uint8_t
 	VT_KEY_SECTIONS,	// Setup page: the Sections page (§ 24 U1), labelled "Boom" ("Sections" doesn't fit a key)
 	VT_KEY_SAME,		// Sections page: every width = section 1's (§ 24 U3)
 	VT_KEY_PRESSURE,	// Setup page: the Pressure page (VT_Pressure_Design.md § 3.6); its Save is VT_KEY_CAL_SAVE
+	VT_KEY_RESET,		// PID, PID 2 and More pages: asks, then that page's settings back to the defaults
 	VT_KEY_COUNT
 };
 
@@ -648,6 +649,9 @@ uint16_t VT_CalReturnMask = VT_ID_MASK_SETUP;	// Back on the calibration overvie
 const uint8_t VT_CONFIRM_NONE = 0;
 const uint8_t VT_CONFIRM_RESET_QTY = 1;
 const uint8_t VT_CONFIRM_RESET_AREA = 2;
+const uint8_t VT_CONFIRM_DEFAULT_PID = 3;	// the Reset key: PID page (fields 0-8)
+const uint8_t VT_CONFIRM_DEFAULT_PID2 = 4;	// PID 2 page (9-15)
+const uint8_t VT_CONFIRM_DEFAULT_MORE = 5;	// More page (minimum, rate alarm)
 uint8_t VT_ConfirmAction = VT_CONFIRM_NONE;
 uint16_t VT_ConfirmReturnMask = VT_ID_MASK_TANK;
 uint8_t VT_Selected = 0;				// selected product (row)
@@ -1585,7 +1589,7 @@ FLASHMEM void VT_BuildPool()
 	// were cut off
 	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "Home", "Back", "Rx", "Auto\nRate", "Auto\nSec",
 		"Cal", "Start", "Lock", "Save", "Rate\nSetup", "PID", "PID 2", "Tank", "More", "Fill", "Reset\nQty", "Reset\nArea", "Yes", "No",
-		"Boom", "Same", "Press" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
+		"Boom", "Same", "Press", "Reset" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		// 12 x 16 (K1): the VT scales the 80 px key down to ~62 px, so 8 x 12 was too small; "Master" (6 x 12 = 72)
@@ -1620,6 +1624,7 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t PressureKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t SectionsKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_SAME, VT_ID_KEY_BASE + VT_KEY_BACK };	// § 24 U2
 	const uint16_t BackKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_BACK };
+	const uint16_t ResetKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_RESET, VT_ID_KEY_BASE + VT_KEY_BACK };	// PID, PID 2, More
 	const uint16_t SetKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_PID,
 		VT_ID_KEY_BASE + VT_KEY_PID2, VT_ID_KEY_BASE + VT_KEY_MORE, VT_ID_KEY_BASE + VT_KEY_BACK };	// More (§ 23 V6)
 	const uint16_t TankKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_FILL, VT_ID_KEY_BASE + VT_KEY_RESET_QTY,
@@ -1638,9 +1643,9 @@ FLASHMEM void VT_BuildPool()
 	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 6);
 	w.SoftKeyMask(VT_ID_SKM_TANK, TankKeys, 5);
-	w.SoftKeyMask(VT_ID_SKM_MORE, BackKeys, 2);
+	w.SoftKeyMask(VT_ID_SKM_MORE, ResetKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_CONFIRM, ConfirmKeys, 2);
-	w.SoftKeyMask(VT_ID_SKM_PID, BackKeys, 2);
+	w.SoftKeyMask(VT_ID_SKM_PID, ResetKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_CAL, CalKeys, 4);
 	w.SoftKeyMask(VT_ID_SKM_CALO, CalOKeys, 3);
 
@@ -3292,7 +3297,12 @@ void VT_Scan()
 	VT_Want(VT_SLOT_M_TITLE, tankTitle);
 	snprintf(tankTitle, sizeof(tankTitle), "for %s?", text);
 	VT_Want(VT_SLOT_Q_LINE2, tankTitle);
-	VT_Want(VT_SLOT_Q_LINE1, (VT_ConfirmAction == VT_CONFIRM_RESET_AREA) ? "Reset applied area" : "Reset applied quantity");
+	const char* question = "Reset applied quantity";
+	if (VT_ConfirmAction == VT_CONFIRM_RESET_AREA) question = "Reset applied area";
+	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_PID) question = "Reset PID to defaults";
+	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_PID2) question = "Reset PID 2 to defaults";
+	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_MORE) question = "Reset More to defaults";
+	VT_Want(VT_SLOT_Q_LINE1, question);
 
 	// setup page
 	snprintf(text, sizeof(text), "%u", MDL.ID);
@@ -3655,6 +3665,14 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_ConfirmReturnMask = VT_ActiveMask;
 				VT_ShowMask(VT_ID_MASK_CONFIRM);
 				break;
+			case VT_KEY_RESET:
+				// PID, PID 2 or More: the page it's on says which settings
+				if (VT_ActiveMask == VT_ID_MASK_PID) VT_ConfirmAction = VT_CONFIRM_DEFAULT_PID;
+				else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ConfirmAction = VT_CONFIRM_DEFAULT_PID2;
+				else VT_ConfirmAction = VT_CONFIRM_DEFAULT_MORE;
+				VT_ConfirmReturnMask = VT_ActiveMask;
+				VT_ShowMask(VT_ID_MASK_CONFIRM);
+				break;
 			case VT_KEY_YES:
 				if (VT_ConfirmAction == VT_CONFIRM_RESET_QTY)
 				{
@@ -3665,6 +3683,20 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				{
 					TC_ResetAppliedArea(r);
 					VT_Message("Applied area reset");
+				}
+				else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_PID || VT_ConfirmAction == VT_CONFIRM_DEFAULT_PID2)
+				{
+					uint8_t first = (VT_ConfirmAction == VT_CONFIRM_DEFAULT_PID) ? 0 : VT_PID_MAIN_LAST + 1;
+					uint8_t last = (VT_ConfirmAction == VT_CONFIRM_DEFAULT_PID) ? VT_PID_MAIN_LAST : VT_PID_FIELDS - 1;
+					TC_PidDefaults(r, first, last);
+					for (uint8_t f = first; f <= last; f++) VT_SentPid[f] = VT_UNSENT;
+					VT_Message("PID defaults set");
+				}
+				else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_MORE)
+				{
+					TC_MoreDefaults(r);
+					VT_ForgetSettingsSent();
+					VT_Message("Defaults set");
 				}
 				VT_ConfirmAction = VT_CONFIRM_NONE;
 				VT_SentTApplied = VT_UNSENT;
