@@ -478,8 +478,8 @@ namespace RateController.Forms
                 if (Props.ShowCoverageRemaining)
                 {
                     btnCoverage.Text = Core.Tls.ClipText(Lang.lgAreaRemain, 14);
-                    double RT = Prd.TargetRate();
-                    lbCoverageAmount.Text = (RT > 0 ? Prd.CurrentTankAmount / RT : 0).ToString("N1");
+                    // the rate the implement applies: its VT base rate while it runs its own, else the map rate
+                    lbCoverageAmount.Text = Prd.AreaRemainingRate(out double RT) ? (Prd.CurrentTankAmount / RT).ToString("N1") : "--";
                 }
                 else
                 {

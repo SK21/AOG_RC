@@ -1210,6 +1210,24 @@ namespace RateController.Classes
             return Result;
         }
 
+        /// <summary>The rate the area remaining divides the tank by, per coverage unit; false when not known. In ISOBUS mode
+        /// while the implement runs its own rate (the target shows "Implement"): its VT base rate, as the VT's Area left
+        /// (2026-12-06: RC divided by the map rate, 58 instead of 3.6). Otherwise TargetRate().</summary>
+        public bool AreaRemainingRate(out double Rate)
+        {
+            bool Result;
+            if (Props.IsobusMode && ImplementOwnRate())
+            {
+                Result = ImplementBaseRate(out Rate) && Rate > 0;
+            }
+            else
+            {
+                Rate = TargetRate();
+                Result = Rate > 0;
+            }
+            return Result;
+        }
+
         /// <summary>Metered units (what a module's flow cal counts) per litre, kg or seed of the product's ISO type:
         /// 1 / (quantity factor x density when on). 0 when the unit has no ISO type. Used for the implement's
         /// actuals (PGN 0xF5).</summary>
