@@ -146,7 +146,7 @@
             // pbAOGstatus
             //
             this.pbAOGstatus.Image = global::RateController.Properties.Resources.AOG_Off;
-            this.pbAOGstatus.Location = new System.Drawing.Point(12, 73);
+            this.pbAOGstatus.Location = new System.Drawing.Point(4, 73);
             this.pbAOGstatus.Name = "pbAOGstatus";
             this.pbAOGstatus.Size = new System.Drawing.Size(70, 29);
             this.pbAOGstatus.SizeMode = System.Windows.Forms.PictureBoxSizeMode.AutoSize;
@@ -449,7 +449,7 @@
             // pbTCstatus
             //
             this.pbTCstatus.Image = global::RateController.Properties.Resources.TC_Off;
-            this.pbTCstatus.Location = new System.Drawing.Point(86, 73);
+            this.pbTCstatus.Location = new System.Drawing.Point(78, 73);
             this.pbTCstatus.Name = "pbTCstatus";
             this.pbTCstatus.Size = new System.Drawing.Size(70, 29);
             this.pbTCstatus.SizeMode = System.Windows.Forms.PictureBoxSizeMode.AutoSize;

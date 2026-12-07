@@ -76,6 +76,7 @@ namespace RateController.Classes
         // implement reports (Group2_Step2_Recording_Design.md). [channel][actual DDI lo, hi][rate int32]
         // [total DDI lo, hi][total int32][elements][flags: bit 0 rate valid, bit 1 total valid]
         private const int ActualsFreshMs = 3000;
+        private DateTime cListReceived = DateTime.MinValue;    // the last implement list (0xF6), under ActualsLock
 
         // PGN 0xF6 from AOG-TaskController on the same socket: its implement list (RC_Isobus_Mode_Design.md § 10)
         public readonly clsImplementList ImplementList = new clsImplementList();
@@ -300,13 +301,15 @@ namespace RateController.Classes
             return Result;
         }
 
-        /// <summary>True while AOG-TaskController answers: a 0xF5 frame for any channel within 3 s (it sends one per
-        /// announced channel every 1 s, with or without elements). The main screen's TC indicator.</summary>
+        /// <summary>True while AOG-TaskController answers: a 0xF5 frame for any channel or an implement list (0xF6, every
+        /// 2 s, also with no implement) within 3 s. The main screen's TC indicator: it stays on while the implement is
+        /// away (e.g. the board restarting after a firmware load, 2026-12-06). An AOG-TC without 0xF6 lights it by 0xF5.</summary>
         public bool TCLinked()
         {
             bool Result = false;
             lock (ActualsLock)
             {
+                Result = (DateTime.Now - cListReceived).TotalMilliseconds < ActualsFreshMs;
                 for (int i = 0; i < RateProducts && !Result; i++)
                 {
                     Result = (DateTime.Now - Actuals[i].Received).TotalMilliseconds < ActualsFreshMs;
@@ -425,6 +428,7 @@ namespace RateController.Classes
                 Core.PgnLog.Add(PgnLink.TC, false, Data);
                 if (Data.Length > 3 && Data[3] == 0xF6)
                 {
+                    lock (ActualsLock) cListReceived = DateTime.Now;     // TCLinked: AOG-TC answers, implement or not
                     if (ImplementList.Parse(Data, out string Summary)) Core.PgnLog.Note(PgnLink.TC, Summary);
                 }
                 else
