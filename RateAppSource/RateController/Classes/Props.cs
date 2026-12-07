@@ -81,11 +81,11 @@ namespace RateController.Classes
             Lang.lgTramLeft,Lang.lgGeoStop,Lang.lgSwitch, Lang.lgNone,Lang.lgInvert_Master,Lang.lgBypass,Lang.lgFlowMaster,Lang.lgInvert_FlowMaster};
 
         private static string cActivityFileName = "";
-        private static string cAppDate = "29-Nov-2026";
+        private static string cAppDate = "06-Dec-2026";
         private static string cAppName = "RateController";
         private static SortedDictionary<string, string> cAppProps = new SortedDictionary<string, string>();
         private static string cAppPropsFileName = "";
-        private static string cAppVersion = "4.3.8";
+        private static string cAppVersion = "5.0.0";
         private static bool cCanEnabled = false;
         private static string cCanPort = "COM7";
         private static bool cCompactDisplay = false;
