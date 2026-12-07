@@ -35,6 +35,7 @@ namespace RateController.Classes
         private bool cFanOn;
         private double cHectaresPerMinute;
         private int cImplementAreaM2 = -1;      // ISOBUS: the implement's area at the last update, -1 = none yet
+        private readonly Stopwatch cImplementAreaWatch = new Stopwatch();     // ISOBUS: time since cImplementAreaM2
         private double cHours1;
         private double cHours2;
         private int cManualPWM;
@@ -1395,15 +1396,33 @@ namespace RateController.Classes
 
         // ISOBUS: the area the implement worked since the last update, ha, from its absolute area (0xF5). A drop is a
         // reset on the implement (e.g. the VT's Reset Area) and the first value after start or a relink is the base:
-        // both count 0. False without an area: the caller uses width x speed x time.
+        // both count 0. So does a rise the implement can't have worked since the last value (more than twice its width x
+        // speed x the time, plus 100 m2): a new base, e.g. its stored total arriving after a reconnect (2026-12-06: the
+        // area doubled, then tripled, after firmware loads). False without an area: the caller uses width x speed x time.
         private bool ImplementAreaIncrement(out double AreaHa)
         {
             bool Result = false;
             AreaHa = 0;
             if (Props.IsobusMode && TCsending() && Core.TCrate != null &&
-                Core.TCrate.ImplementWidthArea(cProductID, out _, out _, out int AreaM2, out bool AreaValid) && AreaValid)
+                Core.TCrate.ImplementWidthArea(cProductID, out double WidthM, out bool WidthValid, out int AreaM2, out bool AreaValid) && AreaValid)
             {
-                if (cImplementAreaM2 >= 0 && AreaM2 > cImplementAreaM2) AreaHa = (AreaM2 - cImplementAreaM2) / 10000.0;
+                if (cImplementAreaM2 >= 0 && AreaM2 > cImplementAreaM2)
+                {
+                    double RiseM2 = AreaM2 - cImplementAreaM2;
+                    double Seconds = cImplementAreaWatch.Elapsed.TotalSeconds;
+                    double MaxM2 = 2.0 * WidthM * (Props.Speed_KMH / 3.6) * Seconds + 100.0;
+                    if (WidthValid && WidthM > 0 && RiseM2 > MaxM2)
+                    {
+                        Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (cProductID + 1).ToString() + " area rose " +
+                            (RiseM2 / 10000.0).ToString("N3") + " ha in " + Seconds.ToString("N1") + " s, more than it can work: taken as the base, not counted");
+                    }
+                    else
+                    {
+                        AreaHa = RiseM2 / 10000.0;
+                    }
+                }
+                // the time counts from the last change: Update runs more often than the area comes (0xF5, 1 s)
+                if (AreaM2 != cImplementAreaM2) cImplementAreaWatch.Restart();
                 cImplementAreaM2 = AreaM2;
                 Result = true;
             }
