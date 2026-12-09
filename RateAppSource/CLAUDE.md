@@ -76,6 +76,16 @@ Each UDP PGN above maps to one or more 8-byte Proprietary-B frames (PF=0xFF):
 - Assign by MAC RC → module: 32508 → **0xFF19** (`[0]` new ID, `[1-6]` MAC).
 - The Teensy ISOBUS NAME identity number is the low 21 bits of its MAC, so two boards at the same ID still claim different addresses.
 
+### InnoMaker CAN adapter (Dec 8, 2026, `863b5699`; not yet tested on hardware)
+- `InnoMakerInterface` binds Innomaker's managed C# SDK (`InnoMakerUsb2CanLib.dll` + `LibUsbDotNet.LibUsbDotNet.dll`,
+  from the usb2can repo `C#-V1.3.0/Lib`, both MSIL, copied to output by the csproj) by reflection. The old native
+  `InnoMakerUsb2CanLib64.dll` is gone.
+- Every InnoMaker CAN port is its own USB device (an X2 = CAN0 + CAN1). `Props.InnoMakerDevice` (0-based, key
+  `InnoMakerDevice`) picks one; Menu > Comm shows Device CAN0-CAN3 in place of the COM port for InnoMaker.
+  `scanInnoMakerDevices` only lists; `UrbSetupDevice` opens the chosen port, so ports held by AgIsoVirtualTerminal /
+  AOG-TaskController are left alone. A port can be open in only one program.
+- Port numbers follow Windows' USB order; whether they stay fixed across replugs is an outstanding bench check.
+
 ### Board identity and new boards (ID 25)
 - Boards are identified by MAC. App: `PGN32403` is the board list keyed by MAC (`BoardsAt`, `AnyLiveAt`, `NewBoards`, `Accepted`, `Rejected`, `DuplicateID`); live = heard within 5 s.
 - **Old firmware is rejected from 32403 only:** shorter than 29 bytes, or InoID older than `MinInoDate`. Rejected wins over an updated board on the same ID. `PGN32401.Connected()` needs an accepted board; 32400 and 32500-32502 are ignored/blocked for a rejected ID. A board that sends no 32403 (e.g. an older Nano) never appears at all.
@@ -251,6 +261,7 @@ Note: the no-arg PID entry `SetPWM()` was renamed to `DoPID()` (disambiguates fr
 **Gateway Runtime Fix:**
 - InnoMaker DLLs required even when using SLCAN driver
 - Copied `InnoMakerUsb2CanLib.dll` and `InnoMakerUsb2CanLib64.dll` to RateControllerApp
+  (superseded Dec 8, 2026: the native DLLs were replaced by the managed SDK, see InnoMaker below)
 
 **CPU Usage Optimization Attempt:**
 - Gateway.cpp main loop: 1ms → 5ms sleep

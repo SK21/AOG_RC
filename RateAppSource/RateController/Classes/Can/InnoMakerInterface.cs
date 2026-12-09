@@ -27,8 +27,8 @@ namespace RateController.Classes.Can
     ///   syncSendInnoMakerDeviceBuf(device, bytes, length, timeout, transferOut)
     ///   syncGetInnoMakerDeviceBuf(device, bytes, size, transferIn, timeout)
     ///   UrbResetDevice(device) + closeInnoMakerDevice(device) on close
-    /// There is no explicit open call — scan opens the USB handles and
-    /// UrbSetupDevice starts the CAN channel.
+    /// scanInnoMakerDevices only lists the devices; UrbSetupDevice calls openInnoMakerDevice
+    /// itself and then starts the CAN channel, so there is no separate open call here.
     ///
     /// Host frame is the marshaled innomaker_host_frame (24 bytes):
     ///   [0-3]   echo_id   uint32 LE  (0xFFFFFFFF = received frame, else TX echo)
@@ -366,8 +366,15 @@ namespace RateController.Classes.Can
                 try
                 {
                     Array.Clear(buf, 0, buf.Length);
+                    int start = Environment.TickCount;
                     object result = InvokeBufMethod(_recvMethod, buf, RecvTimeoutMs);
-                    if (result is bool ok && !ok) continue;   // timeout — no frame
+                    if (result is bool ok && !ok)
+                    {
+                        // a timeout waits RecvTimeoutMs; a read that fails at once (adapter
+                        // unplugged) would otherwise spin this loop at full CPU
+                        if (unchecked(Environment.TickCount - start) < RecvTimeoutMs / 2) Thread.Sleep(RecvTimeoutMs);
+                        continue;
+                    }
                     if (!_running) break;
 
                     uint echoId = BitConverter.ToUInt32(buf, 0);
