@@ -90,6 +90,7 @@ namespace RateController.Classes
         private static string cCanPort = "COM7";
         private static bool cCompactDisplay = false;
         private static CanDriver cCurrentCanDriver = CanDriver.SLCAN;
+        private static int cInnoMakerDevice = 0;
         private static string cCurrentMenuName = "";
         private static int cCurrentProduct;
         private static string cDataFolder;
@@ -202,6 +203,23 @@ namespace RateController.Classes
             {
                 cCompactDisplay = value;
                 SetAppProp("CompactDisplay", cCompactDisplay.ToString());
+            }
+        }
+
+        // 0-based InnoMaker port: 0 = CAN0 (or a USB2CAN-Cable), 1 = CAN1 of an X2. Each port can be
+        // open in only one program, so with AgIsoVirtualTerminal on CAN0 and AOG-TaskController on CAN1,
+        // RC takes CAN1 while TC is closed.
+        public static int InnoMakerDevice
+        {
+            get { return cInnoMakerDevice; }
+            set
+            {
+                if (value < 0) value = 0;
+                if (cInnoMakerDevice != value)
+                {
+                    cInnoMakerDevice = value;
+                    SetAppProp("InnoMakerDevice", cInnoMakerDevice.ToString());
+                }
             }
         }
 
@@ -1437,6 +1455,7 @@ namespace RateController.Classes
             cShowCanDiagnostics = bool.TryParse(GetAppProp("CanDiagnostics"), out bool di) ? di : false;
             string port = GetAppProp("CanPort");
             cCanPort = string.IsNullOrEmpty(port) ? "COM7" : port;
+            cInnoMakerDevice = int.TryParse(GetAppProp("InnoMakerDevice"), out int imd) && imd >= 0 ? imd : 0;
             cMasterMaintained = bool.TryParse(GetAppProp("MasterMaintained"), out bool mm) ? mm : false;
             cLogPID = bool.TryParse(GetAppProp("LogPID"), out bool lp) ? lp : false;
         }

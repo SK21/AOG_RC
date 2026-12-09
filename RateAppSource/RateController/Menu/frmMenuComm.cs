@@ -150,8 +150,21 @@ namespace RateController.Menu
 
             if (cbComPort.SelectedItem != null)
             {
-                if (Props.CurrentCanDriver == CanDriver.SLCAN && Props.CanPort != cbComPort.SelectedItem.ToString()) CanSettingsChanged = true;
-                Props.CanPort = cbComPort.SelectedItem.ToString();
+                if (Props.CurrentCanDriver == CanDriver.InnoMaker)
+                {
+                    // the list shows CAN0, CAN1, ... for the InnoMaker device; the COM port stays as it was
+                    int Device = cbComPort.SelectedIndex;
+                    if (Device >= 0)
+                    {
+                        if (Props.InnoMakerDevice != Device) CanSettingsChanged = true;
+                        Props.InnoMakerDevice = Device;
+                    }
+                }
+                else if (Props.CurrentCanDriver == CanDriver.SLCAN)
+                {
+                    if (Props.CanPort != cbComPort.SelectedItem.ToString()) CanSettingsChanged = true;
+                    Props.CanPort = cbComPort.SelectedItem.ToString();
+                }
             }
 
             // driver / COM port changes only matter while CAN is in use; with Ethernet they're
@@ -1180,16 +1193,29 @@ namespace RateController.Menu
 
         private void rbAdapter1_CheckedChanged(object sender, EventArgs e)
         {
-            if (!Initializing)
+            if (!Initializing && ((RadioButton)sender).Checked)
             {
                 SetButtons(true);
-                gbxPort.Enabled = rbAdapter1.Checked; // enable for SLCAN
+                RefreshComPorts();
+                gbxPort.Enabled = rbAdapter1.Checked || rbAdapter2.Checked; // SLCAN: COM port, InnoMaker: device
             }
         }
+
+        // InnoMaker ports are separate USB devices: CAN0 (or a USB2CAN-Cable), CAN1 (the X2's second port), ...
+        private const int InnoMakerDeviceChoices = 4;
 
         private void RefreshComPorts()
         {
             cbComPort.Items.Clear();
+            if (rbAdapter2.Checked)
+            {
+                gbxPort.Text = "Device";
+                for (int i = 0; i < InnoMakerDeviceChoices; i++) cbComPort.Items.Add("CAN" + i.ToString());
+                cbComPort.SelectedIndex = Math.Min(Props.InnoMakerDevice, InnoMakerDeviceChoices - 1);
+                return;
+            }
+
+            gbxPort.Text = "Port";
             string[] ports = SerialPort.GetPortNames();
             Array.Sort(ports);
             foreach (string port in ports)
@@ -1401,7 +1427,7 @@ namespace RateController.Menu
                 }
 
                 RefreshComPorts();
-                gbxPort.Enabled = rbAdapter1.Checked; // enable for SLCAN
+                gbxPort.Enabled = rbAdapter1.Checked || rbAdapter2.Checked; // SLCAN: COM port, InnoMaker: device
             }
             catch (Exception ex)
             {

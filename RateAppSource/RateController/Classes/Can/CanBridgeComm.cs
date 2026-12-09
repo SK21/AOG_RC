@@ -65,7 +65,7 @@ namespace RateController.Classes.Can
                 switch (driver)
                 {
                     case CanDriver.InnoMaker:
-                        _can = new InnoMakerInterface();
+                        _can = new InnoMakerInterface(Props.InnoMakerDevice);
                         break;
                     case CanDriver.PCAN:
                         _can = new PcanInterface();
@@ -79,7 +79,7 @@ namespace RateController.Classes.Can
 
                 if (!_can.Open(port, 250000))
                 {
-                    Props.WriteErrorLog("CanBridgeComm: Failed to open CAN adapter: driver=" + driver + " port=" + port);
+                    Props.WriteErrorLog("CanBridgeComm: Failed to open CAN adapter: driver=" + driver + " port=" + PortText(driver, port));
                     _can.FrameReceived -= OnFrameReceived;
                     _can.Dispose();
                     _can = null;
@@ -93,13 +93,24 @@ namespace RateController.Classes.Can
                 _timeoutTimer.AutoReset = true;
                 _timeoutTimer.Enabled = true;
 
-                Props.WriteActivityLog("CAN Bridge started: driver=" + driver + " port=" + port, true, true);
+                Props.WriteActivityLog("CAN Bridge started: driver=" + driver + " port=" + PortText(driver, port), true, true);
                 return true;
             }
             catch (Exception ex)
             {
                 Props.WriteErrorLog("CanBridgeComm/Start: " + ex.Message);
                 return false;
+            }
+        }
+
+        // the COM port only applies to SLCAN; InnoMaker uses its device setting, PCAN is fixed to USBBUS1
+        private static string PortText(CanDriver driver, string port)
+        {
+            switch (driver)
+            {
+                case CanDriver.InnoMaker: return "CAN" + Props.InnoMakerDevice;
+                case CanDriver.PCAN: return "PCAN_USBBUS1";
+                default: return port;
             }
         }
 
