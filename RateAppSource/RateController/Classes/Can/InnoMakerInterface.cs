@@ -10,7 +10,7 @@ namespace RateController.Classes.Can
     /// <summary>
     /// CAN interface using the InnoMaker USB2CAN adapters (USB2CAN-Cable, USB2CAN-X2) via the
     /// vendor's managed SDK (InnoMakerUsb2CanLib.dll + LibUsbDotNet.LibUsbDotNet.dll, both in the
-    /// app directory, from the usb2can repo "For Windows/C#-V1.3.0/Lib"). The SDK is bound by
+    /// folder RateController.exe runs from, from the usb2can repo "For Windows/C#-V1.3.0/Lib"). The SDK is bound by
     /// reflection at runtime so the application builds and runs without the DLLs — Open() fails
     /// with a logged message if they are missing.
     ///
@@ -128,15 +128,17 @@ namespace RateController.Classes.Can
             }
         }
 
-        /// <summary>Load InnoMakerUsb2CanLib.dll from the application directory.</summary>
+        /// <summary>Load InnoMakerUsb2CanLib.dll from the folder RateController.exe runs from
+        /// (not Props.ApplicationFolder, which is the data folder's Application subfolder).</summary>
         private bool LoadSdk()
         {
-            string dllPath = Path.Combine(Props.ApplicationFolder, "InnoMakerUsb2CanLib.dll");
+            string exeFolder = AppDomain.CurrentDomain.BaseDirectory;
+            string dllPath = Path.Combine(exeFolder, "InnoMakerUsb2CanLib.dll");
             if (!File.Exists(dllPath))
             {
                 Props.WriteErrorLog("InnoMakerInterface/Open: InnoMakerUsb2CanLib.dll not found in " +
-                    Props.ApplicationFolder + ". Copy InnoMakerUsb2CanLib.dll and LibUsbDotNet.LibUsbDotNet.dll " +
-                    "from the InnoMaker USB2CAN C# SDK (C#-V1.3.0/Lib) into the application folder.");
+                    exeFolder + ". Copy InnoMakerUsb2CanLib.dll and LibUsbDotNet.LibUsbDotNet.dll " +
+                    "from the InnoMaker USB2CAN C# SDK (C#-V1.3.0/Lib) into the folder RateController.exe runs from.");
                 return false;
             }
 
