@@ -3353,5 +3353,77 @@ namespace RateController.Language {
                 return ResourceManager.GetString("lgRxAdvCheckAssign", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to shares RC control with another product on the module: it&apos;s on its default rate..
+        /// </summary>
+        internal static string lgRxShared {
+            get {
+                return ResourceManager.GetString("lgRxShared", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to shares RC control with another product on the module: it keeps the last rate..
+        /// </summary>
+        internal static string lgRxSharedHeld {
+            get {
+                return ResourceManager.GetString("lgRxSharedHeld", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to the module didn&apos;t let go of RC control: it&apos;s on its default rate..
+        /// </summary>
+        internal static string lgRxNotReleased {
+            get {
+                return ResourceManager.GetString("lgRxNotReleased", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to the module didn&apos;t let go of RC control: it keeps the last rate..
+        /// </summary>
+        internal static string lgRxNotReleasedHeld {
+            get {
+                return ResourceManager.GetString("lgRxNotReleasedHeld", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to the module can&apos;t turn RC&apos;s rate off: it keeps the last rate..
+        /// </summary>
+        internal static string lgRxLastRate {
+            get {
+                return ResourceManager.GetString("lgRxLastRate", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The module turns RC&apos;s rate on and off for these products together. Turn VR off for all of them and it will use its own rate setting..
+        /// </summary>
+        internal static string lgRxAdvShared {
+            get {
+                return ResourceManager.GetString("lgRxAdvShared", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Turn RC control off on the module&apos;s screen..
+        /// </summary>
+        internal static string lgRxAdvNotReleased {
+            get {
+                return ResourceManager.GetString("lgRxAdvNotReleased", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Set its rate on the module&apos;s screen..
+        /// </summary>
+        internal static string lgRxAdvLastRate {
+            get {
+                return ResourceManager.GetString("lgRxAdvLastRate", resourceCulture);
+            }
+        }
     }
 }

@@ -105,6 +105,20 @@ namespace RateController.Classes
             public int DefaultRaw = -1; // data bytes 24-27 of a 28-byte frame: the implement's default rate (VT base rate), -1 = not known
             public float DvpScale;      // data bytes 29-32 of a 34+ byte frame: the rate DVP's scale (shown = raw x scale), 0 = none
             public string DvpText = ""; // data byte 33 = length, then the DVP's unit text ("US Gal/ac"); "" = none
+            public bool HasStates;      // a 35 + n byte frame: States below is valid (an older AOG-TC sends 34 + n)
+            public byte States;         // data byte 34 + n: StateBits, each set while at least one element is in that case
+        }
+
+        /// <summary>Bits of the 0xF5 states byte (data byte 34 + n, after the DVP text; AOG-TC docs/PROTOCOL.md
+        /// "Prescription states").</summary>
+        public static class StateBits
+        {
+            public const byte Shared = 0x01;        // wants its own rate, but shares the implement's switch with an element on RC's rate
+            public const byte NotReleased = 0x02;   // the implement answered 1 or 2 to 158 = 0: it keeps RC control
+            public const byte HeldRate = 0x04;      // a shared / not released element has no default rate: it keeps the last rate
+            public const byte LastRate = 0x08;      // an element without 158 and without a default rate keeps the last rate
+            public const byte ShareKept = 0x10;     // part 2 (shares), not used yet
+            public const byte Confirming = 0x20;    // a 158 command waits for its answer: the 158 bits may predate it
         }
 
         public clsTaskControllerRate()
@@ -289,14 +303,16 @@ namespace RateController.Classes
             return Result;
         }
 
-        /// <summary>True while the product has VR on (the global VR) and is in case 1-6.</summary>
+        /// <summary>True while the product has VR on and is in case 1-6, or is in case 7-9 (the implement isn't on its own
+        /// rate although this product's VR asks for it) whatever VR is.</summary>
         public bool RxCaseOn(int ProductID)
         {
             bool Result = false;
             if (ProductID >= 0 && ProductID < RateProducts && Sending[ProductID])
             {
                 clsProduct Prd = Core.Products.Item(ProductID);
-                Result = Prd.VariableRate() && Prd.RxCase() != RxCases.None;
+                RxCases Case = Prd.RxCase();
+                Result = (Prd.VariableRate() && Case != RxCases.None) || Case >= RxCases.Shared;
             }
             return Result;
         }
@@ -332,9 +348,9 @@ namespace RateController.Classes
                     RxCases Case = Prd.RxCase();
                     if (Case != RxCases.None)
                     {
-                        Result.Add(new string[] { (i + 1).ToString() + ". " + Prd.ProductName + ": " + clsProduct.RxCaseText(Case),
+                        Result.Add(new string[] { (i + 1).ToString() + ". " + Prd.ProductName + ": " + clsProduct.RxCaseText(Case, Prd.RxHeldRate()),
                             clsProduct.RxCaseAdvice(Case) });
-                        if (Case <= RxCases.NoReply) CanAskAgain = true;
+                        if (Case <= RxCases.NoReply) CanAskAgain = true;   // not 7-9: Ask again only sends 158 = 1
                     }
                 }
             }
@@ -402,6 +418,27 @@ namespace RateController.Classes
                 }
             }
             return Fresh;
+        }
+
+        /// <summary>The 0xF5 states byte for a product (StateBits). False, with 0, when the frame isn't fresh, has no
+        /// elements, or comes from an AOG-TaskController without the byte.</summary>
+        public bool ImplementStates(int ProductID, out byte States)
+        {
+            bool Result = false;
+            States = 0;
+            if (ProductID >= 0 && ProductID < RateProducts)
+            {
+                lock (ActualsLock)
+                {
+                    TCActuals A = Actuals[ProductID];
+                    if (A.HasStates && A.Elements > 0 && (DateTime.Now - A.Received).TotalMilliseconds < ActualsFreshMs)
+                    {
+                        States = A.States;
+                        Result = true;
+                    }
+                }
+            }
+            return Result;
         }
 
         /// <summary>True in the first seconds after RC starts: no 0xF5 yet is normal, not "no TC".</summary>
@@ -498,6 +535,8 @@ namespace RateController.Classes
                         // 34 + n byte frame: the rate DVP (Units_Plan.md § 11), scale then the text
                         A.DvpScale = 0;
                         A.DvpText = "";
+                        A.HasStates = false;
+                        A.States = 0;
                         if (Data[4] >= 34 && Data.Length >= 40)
                         {
                             int TextLength = Math.Min(Data[38], (byte)32);
@@ -505,6 +544,12 @@ namespace RateController.Classes
                             {
                                 A.DvpScale = BitConverter.ToSingle(Data, 34);
                                 A.DvpText = System.Text.Encoding.ASCII.GetString(Data, 39, TextLength).Trim();
+                            }
+                            // 35 + n byte frame: the states byte right after the DVP text (data byte 34 + n)
+                            if (Data[4] >= 35 + TextLength && Data.Length >= 41 + TextLength)
+                            {
+                                A.HasStates = true;
+                                A.States = Data[39 + TextLength];
                             }
                         }
                         A.Received = DateTime.Now;

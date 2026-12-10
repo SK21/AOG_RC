@@ -15,7 +15,11 @@ namespace RateController.Classes
         Error = 3,          // the implement reports 158 = 2
         NoReply = 4,        // no reply from the implement after AOG-TC's resends
         NoTC = 5,           // no 0xF5 from AOG-TaskController for 3 s
-        NoMatch = 6         // AOG-TaskController is running, but no implement element is matched to the channel
+        NoMatch = 6,        // AOG-TaskController is running, but no implement element is matched to the channel
+        // 7-9: this product asks for the module's own rate, but the module isn't on it (0xF5 states byte), whatever VR is
+        Shared = 7,         // its 158 is shared with a product on RC's rate: on its default rate, or the last rate
+        NotReleased = 8,    // the module answered 158 = 0 with 1 or 2: it keeps RC control (default or last rate)
+        LastRate = 9        // no 158 and no default rate: the module keeps RC's last rate
     }
 
     public class clsProduct
@@ -1248,7 +1252,8 @@ namespace RateController.Classes
         // total in metered units (TotalValid false when the implement reports none).
         // Step 3: the request for prescription control (VR on, a channel announced with VR on, or Ask again) and
         // whether the implement has reported 158 = 1 since, which tells "turned off" (case 1) from "refused" (case 2)
-        private const double RxPendingSeconds = 5;     // AOG-TC's confirm with resends takes about 4 s
+        private const double RxPendingSeconds = 5;     // an AOG-TC without the states byte: its confirm with resends takes about 4 s
+        private const double RxFrameSeconds = 1.5;     // with the states byte: a 0xF5 built before AOG-TC had the request
         private DateTime cRxRequestTime = DateTime.MinValue;
         private bool cRxSeen1;
 
@@ -1274,7 +1279,9 @@ namespace RateController.Classes
 
         /// <summary>Why this ISOBUS product isn't on RC's rate (cases 1-6), or None. Cases 1-4 only with RC's rate
         /// (RcRate: VR on, and on the map in ISOBUS mode: a hand-back RC chose isn't a refusal);
-        /// 5 and 6 whatever VR is. An old 15-byte 0xF5, or a channel without DDI 158, gives none of 1-4.</summary>
+        /// 5 and 6 whatever VR is. An old 15-byte 0xF5, or a channel without DDI 158, gives none of 1-4. 7-9 (from the 0xF5
+        /// states byte, whatever VR is): the module isn't on its own rate although this product asks for it. While a 158
+        /// command waits for its answer (states bit 5) no case 1-4 is shown.</summary>
         public RxCases RxCase()
         {
             RxCases Result = RxCases.None;
@@ -1290,40 +1297,79 @@ namespace RateController.Classes
                 {
                     Result = RxCases.NoMatch;
                 }
-                else if (RcRate() && Extended && Has158)
+                else
                 {
-                    if (NoReply)
+                    // the states byte (AOG-TC with shared 158 groups): Confirming = a 158 command waits for its answer,
+                    // so the 158 bits may predate it; an older AOG-TC sends none, and the RxPendingSeconds guess is used
+                    bool HasStates = Core.TCrate.ImplementStates(cProductID, out byte States);
+                    bool Confirming = HasStates && (States & clsTaskControllerRate.StateBits.Confirming) != 0;
+                    double SinceRequest = (DateTime.Now - cRxRequestTime).TotalSeconds;
+                    bool Pending = HasStates ? (Confirming || SinceRequest < RxFrameSeconds) : SinceRequest < RxPendingSeconds;
+
+                    if (RcRate() && Extended && Has158)
                     {
-                        Result = RxCases.NoReply;
-                    }
-                    else if (State == 2)
-                    {
-                        Result = RxCases.Error;
-                    }
-                    else if (State == 0)    // 3 = not installed (e.g. disabled on our VT): not in use, no Rx case
-                                            // (Rx_HandBack_vs_OffMap_Design.md § 7.3; a refusal 2026-12-02 to 12-04)
-                    {
-                        if (cRxSeen1)
+                        if (Confirming)
                         {
-                            Result = RxCases.TurnedOff;
+                            // waiting for the module's answer
                         }
-                        else if ((DateTime.Now - cRxRequestTime).TotalSeconds >= RxPendingSeconds)
+                        else if (NoReply)
                         {
-                            Result = RxCases.Refused;
+                            Result = RxCases.NoReply;
                         }
-                        // else: the request is still being confirmed
+                        else if (State == 2)
+                        {
+                            Result = RxCases.Error;
+                        }
+                        else if (State == 0)    // 3 = not installed (e.g. disabled on our VT): not in use, no Rx case
+                        {
+                            if (cRxSeen1)
+                            {
+                                Result = RxCases.TurnedOff;
+                            }
+                            else if (!Pending)
+                            {
+                                Result = RxCases.Refused;
+                            }
+                        }
+                    }
+
+                    if (Result == RxCases.None && HasStates)
+                    {
+                        if ((States & clsTaskControllerRate.StateBits.NotReleased) != 0)
+                        {
+                            Result = RxCases.NotReleased;
+                        }
+                        else if ((States & clsTaskControllerRate.StateBits.LastRate) != 0)
+                        {
+                            Result = RxCases.LastRate;
+                        }
+                        else if ((States & clsTaskControllerRate.StateBits.Shared) != 0)
+                        {
+                            Result = RxCases.Shared;
+                        }
                     }
                 }
             }
             return Result;
         }
 
-        /// <summary>The dialog / popup text for an Rx case; "" for None.</summary>
-        public static string RxCaseText(RxCases Case)
+        /// <summary>True when a shared or not-released product's module keeps the last rate (no default rate known).</summary>
+        public bool RxHeldRate()
+        {
+            return Core.TCrate != null && Core.TCrate.ImplementStates(cProductID, out byte States)
+                && (States & clsTaskControllerRate.StateBits.HeldRate) != 0;
+        }
+
+        /// <summary>The dialog / popup text for an Rx case; "" for None. HeldRate: cases 7 and 8 keep the last rate
+        /// instead of the default rate.</summary>
+        public static string RxCaseText(RxCases Case, bool HeldRate = false)
         {
             string Result;
             switch (Case)
             {
+                case RxCases.Shared: Result = HeldRate ? Lang.lgRxSharedHeld : Lang.lgRxShared; break;
+                case RxCases.NotReleased: Result = HeldRate ? Lang.lgRxNotReleasedHeld : Lang.lgRxNotReleased; break;
+                case RxCases.LastRate: Result = Lang.lgRxLastRate; break;
                 case RxCases.TurnedOff: Result = Lang.lgRxTurnedOff; break;
                 case RxCases.Refused: Result = Lang.lgRxRefused; break;
                 case RxCases.Error: Result = Lang.lgRxError; break;
@@ -1347,6 +1393,9 @@ namespace RateController.Classes
                 case RxCases.NoReply: Result = Lang.lgRxAdvCheckConnected; break;
                 case RxCases.NoTC: Result = Lang.lgRxAdvCheckTC; break;
                 case RxCases.NoMatch: Result = Lang.lgRxAdvCheckAssign; break;
+                case RxCases.Shared: Result = Lang.lgRxAdvShared; break;
+                case RxCases.NotReleased: Result = Lang.lgRxAdvNotReleased; break;
+                case RxCases.LastRate: Result = Lang.lgRxAdvLastRate; break;
                 default: Result = ""; break;
             }
             return Result;
@@ -1361,7 +1410,7 @@ namespace RateController.Classes
             if (Core.TCrate != null && Core.TCrate.Announced(cProductID))
             {
                 RxCases Case = RxCase();
-                Result = !RcRate() || (Case >= RxCases.TurnedOff && Case <= RxCases.NoReply);
+                Result = !RcRate() || (Case >= RxCases.TurnedOff && Case <= RxCases.NoReply) || Case >= RxCases.Shared;
             }
             return Result;
         }

@@ -1170,7 +1170,7 @@ The module stops controlling until the update is done.</value>
     <value>Variable rate not reaching the module</value>
   </data>
   <data name="lgRxIntro" xml:space="preserve">
-    <value>VR is on, but these products aren't getting RC's map rate:</value>
+    <value>These products aren't on the rate RC asks for:</value>
   </data>
   <data name="lgRxTurnedOff" xml:space="preserve">
     <value>the module turned it off.</value>
@@ -1225,5 +1225,29 @@ The module stops controlling until the update is done.</value>
   </data>
   <data name="lgRxAdvCheckAssign" xml:space="preserve">
     <value>Check that the module is connected and assigned (Assign page or VT).</value>
+  </data>
+  <data name="lgRxShared" xml:space="preserve">
+    <value>shares RC control with another product on the module: it&apos;s on its default rate.</value>
+  </data>
+  <data name="lgRxSharedHeld" xml:space="preserve">
+    <value>shares RC control with another product on the module: it keeps the last rate.</value>
+  </data>
+  <data name="lgRxNotReleased" xml:space="preserve">
+    <value>the module didn&apos;t let go of RC control: it&apos;s on its default rate.</value>
+  </data>
+  <data name="lgRxNotReleasedHeld" xml:space="preserve">
+    <value>the module didn&apos;t let go of RC control: it keeps the last rate.</value>
+  </data>
+  <data name="lgRxLastRate" xml:space="preserve">
+    <value>the module can&apos;t turn RC&apos;s rate off: it keeps the last rate.</value>
+  </data>
+  <data name="lgRxAdvShared" xml:space="preserve">
+    <value>The module turns RC&apos;s rate on and off for these products together. Turn VR off for all of them and it will use its own rate setting.</value>
+  </data>
+  <data name="lgRxAdvNotReleased" xml:space="preserve">
+    <value>Turn RC control off on the module&apos;s screen.</value>
+  </data>
+  <data name="lgRxAdvLastRate" xml:space="preserve">
+    <value>Set its rate on the module&apos;s screen.</value>
   </data>
 </root>
