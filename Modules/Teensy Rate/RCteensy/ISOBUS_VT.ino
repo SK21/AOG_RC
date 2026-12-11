@@ -15,7 +15,8 @@
 //   flow as RC's; keys PID, PID 2, Back (to the product page). PID and PID 2: Back (to the settings).
 //   RC's 32502 is ignored in this build.
 // - Setup: firmware, module, description; keys Cal (calibration, § 20), Boom (§ 24, the Sections page: section count and
-//   widths, the board being the authority for any TC; Same sets every width to section 1's).
+//   widths, the board being the authority for any TC; Same sets every width to section 1's), Press (pressure), Relays
+//   (ISOBUS_Relay_Types_Design.md: each relay's type and section, Save / Renumber / Reset).
 // The keys call ISOBUS_TC.ino (TC_SetMaster, TC_SetVrOff, TC_SetAuto, TC_ToggleAutoAll,
 // TC_SetAutoSections, TC_SetSectionSwitch, TC_SetManualPWM, TC_SetOperatorRate); a refused key shows
 // a message for 4 s in the message bar at the bottom (§ 21.15), which also warns while the TC isn't connected.
@@ -225,6 +226,29 @@ const uint8_t VT_PR_ZERO = 4;
 const uint8_t VT_PR_MAX = 5;
 const uint8_t VT_PR_FIELDS = 6;
 const uint8_t VT_PR_LINES = 8;					// Reading, the 6 fields, Now
+
+// Relays page (ISOBUS_Relay_Types_Design.md § 4.3, Setup's Relays key): relays 1-8 at x 5, 9-16 at x 250, a row
+// every 40 from y 108, as the Sections page. Row i: its number, the type list and (Section / Inv Sec only) the
+// section number, in container 4010 + i. Staged values: Save keeps them.
+const uint16_t VT_ID_MASK_RELAYS = 1016;
+const uint16_t VT_ID_SKM_RELAYS = 1116;
+const uint16_t VT_ID_RL_ITEM_BASE = 4000;		// 4000-4007 the type list's items (VT_RL_TYPES)
+const uint16_t VT_ID_RL_CONTAINER_BASE = 4010;	// + i
+const uint16_t VT_ID_RL_NUMBER_BASE = 4030;		// + i, "1"-"16"
+const uint16_t VT_ID_RL_TYPE_BASE = 4050;		// + i, input list
+const uint16_t VT_ID_RL_TYPE_VAR_BASE = 4070;	// + i
+const uint16_t VT_ID_RL_SEC_CONTAINER_BASE = 4090;	// + i, the section input and its frame: hidden for other types
+const uint16_t VT_ID_RL_SEC_BASE = 4110;		// + i, input number 1-16
+const uint16_t VT_ID_RL_SEC_VAR_BASE = 4130;	// + i
+const uint16_t VT_ID_RL_TITLE = 4150;
+const uint16_t VT_ID_RL_HEAD_BASE = 4151;		// 4151-4152 "Relay  Type  Section" over each column
+const uint16_t VT_ID_RL_NOTE = 4153;			// "No Section relay: 7-8" (small font), blank when every section has one
+const uint16_t VT_ID_FRAME_SEC = 4154;			// the section inputs' frame, 44 x 28
+const uint8_t VT_RL_TYPES = 8;
+const uint8_t VT_RL_NOTE_LENGTH = 56;			// 8 px a character in 470
+// the list's order -> the stored type (RC's RelayTypes values, TC_RLY_*)
+const uint8_t VT_RlTypeOfIndex[VT_RL_TYPES] = { TC_RLY_SECTION, TC_RLY_MASTER, TC_RLY_BYPASS, TC_RLY_SLAVE,
+	TC_RLY_INV_SECTION, TC_RLY_INV_MASTER, TC_RLY_POWER, TC_RLY_NONE };
 
 // product page: label k at 2500 + k, value objects below
 const uint16_t VT_ID_P_TITLE = 2490;
@@ -515,7 +539,9 @@ enum VT_Key : uint8_t
 	VT_KEY_SECTIONS,	// Setup page: the Sections page (§ 24 U1), labelled "Boom" ("Sections" doesn't fit a key)
 	VT_KEY_SAME,		// Sections page: every width = section 1's (§ 24 U3)
 	VT_KEY_PRESSURE,	// Setup page: the Pressure page (VT_Pressure_Design.md § 3.6); its Save is VT_KEY_CAL_SAVE
-	VT_KEY_RESET,		// PID, PID 2 and More pages: asks, then that page's settings back to the defaults
+	VT_KEY_RESET,		// PID, PID 2, More and Relays pages: asks, then that page's settings back to the defaults
+	VT_KEY_RELAYS,		// Setup page: the Relays page (ISOBUS_Relay_Types_Design.md); its Save is VT_KEY_CAL_SAVE
+	VT_KEY_RENUMBER,	// Relays page: as RC's Renumber, from the row changed last
 	VT_KEY_COUNT
 };
 
@@ -589,6 +615,14 @@ uint32_t VT_SentPrReading;		// Pressure page (§ 3.7)
 uint32_t VT_SentPr[VT_PR_FIELDS];
 float VT_PrEdit[VT_PR_FIELDS];	// the page's staged values: raw readings, and pressures in kPa; Save keeps them
 bool VT_PrEdited = false;		// a staged value differs from the stored one
+// Relays page: the staged types and sections (stored values, TC_RLY_* and 0-based), Save keeps them
+uint8_t VT_RlType[TC_RELAYS];
+uint8_t VT_RlSection[TC_RELAYS];
+bool VT_RlEdited = false;
+uint8_t VT_RlLastRow = 0;		// the row changed last: Renumber starts there (RC's current row)
+uint32_t VT_SentRlType[TC_RELAYS];
+uint32_t VT_SentRlSec[TC_RELAYS];
+uint32_t VT_SentRlSecShown[TC_RELAYS];
 uint32_t VT_SentWShown[VT_SECTIONS];
 uint32_t VT_SentWWidth[VT_SECTIONS];
 uint32_t VT_SentKeyColour[VT_KEY_COUNT];
@@ -652,6 +686,7 @@ const uint8_t VT_CONFIRM_RESET_AREA = 2;
 const uint8_t VT_CONFIRM_DEFAULT_PID = 3;	// the Reset key: PID page (fields 0-8)
 const uint8_t VT_CONFIRM_DEFAULT_PID2 = 4;	// PID 2 page (9-15)
 const uint8_t VT_CONFIRM_DEFAULT_MORE = 5;	// More page (minimum, rate alarm)
+const uint8_t VT_CONFIRM_DEFAULT_RELAYS = 6;	// Relays page: staged as RC's Reset (all Section, relay n = section n)
 uint8_t VT_ConfirmAction = VT_CONFIRM_NONE;
 uint16_t VT_ConfirmReturnMask = VT_ID_MASK_TANK;
 uint8_t VT_Selected = 0;				// selected product (row)
@@ -753,6 +788,7 @@ enum VT_Slot : uint8_t
 	VT_SLOT_PRESSURE,			// VT_Pressure_Design.md: run page "250 kPa"
 	VT_SLOT_PR_UNIT,			// Pressure page: the unit beside the pressure inputs
 	VT_SLOT_PR_NOW,				// Pressure page: the live pressure
+	VT_SLOT_RL_NOTE,			// Relays page: sections with no Section relay
 	VT_SLOT_COUNT
 };
 
@@ -1434,6 +1470,60 @@ FLASHMEM void VT_BuildPressure()
 	w.OutputString(VT_ID_PR_NOW, 120, 20, VT_ID_FONT_NORMAL, 10, "");
 }
 
+// ISOBUS_Relay_Types_Design.md § 4.3: the Relays page (Setup's Relays key), laid out as the Sections page. Row i at
+// x 5 (1-8) or 250 (9-16), y 108 + 40 (i % 8): number (30, right-aligned), type list (110, in the 110 x 28 input
+// frame), the section input (44) in its own container, shown for Section and Inv Sec only. The note under the rows.
+FLASHMEM void VT_BuildRelays()
+{
+	VT_Writer w(VT_Pool);
+	VT_Child page[1 + 4 + TC_RELAYS + 2];
+	uint8_t n = 0;
+	page[n++] = { VT_ID_RL_TITLE, 0, 8 };
+	for (uint8_t c = 0; c < 2; c++)
+	{
+		int16_t x = (c == 0) ? 5 : 250;
+		page[n++] = { VT_ID_RL_HEAD_BASE + 0, static_cast<int16_t>(x + 37), 88 };	// "Type"
+		page[n++] = { VT_ID_RL_HEAD_BASE + 1, static_cast<int16_t>(x + 155), 88 };	// "Section"
+	}
+	for (uint8_t i = 0; i < TC_RELAYS; i++)
+	{
+		int16_t x = (i < 8) ? 5 : 250;
+		int16_t y = 108 + 40 * (i % 8) - VT_FRAME;		// the container starts 2 px higher, for the inputs' frames
+		page[n++] = { static_cast<uint16_t>(VT_ID_RL_CONTAINER_BASE + i), x, y };
+	}
+	page[n++] = { VT_ID_RL_NOTE, 5, 428 };
+	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
+	w.DataMask(VT_ID_MASK_RELAYS, VT_ID_SKM_RELAYS, page, n);
+	w.OutputString(VT_ID_RL_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 6, "Relays", VT_CENTRE_MIDDLE);
+	w.OutputString(VT_ID_RL_HEAD_BASE + 0, 110, 16, VT_ID_FONT_SMALL, 4, "Type");
+	w.OutputString(VT_ID_RL_HEAD_BASE + 1, 64, 16, VT_ID_FONT_SMALL, 7, "Section");
+	w.OutputString(VT_ID_RL_NOTE, 470, 16, VT_ID_FONT_SMALL, VT_RL_NOTE_LENGTH, "");
+	w.Rectangle(VT_ID_FRAME_SEC, 44 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, VT_ID_LINE_INPUT, VT_ID_FILL_INPUT);
+	const char* Items[VT_RL_TYPES] = { "Section", "Master", "Bypass", "Slave", "Inv Sec", "Inv Mast", "Power", "None" };	// VT_RlTypeOfIndex order
+	for (uint8_t k = 0; k < VT_RL_TYPES; k++) w.OutputString(VT_ID_RL_ITEM_BASE + k, 110, 24, VT_ID_FONT_NORMAL, strlen(Items[k]), Items[k], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	for (uint8_t i = 0; i < TC_RELAYS; i++)
+	{
+		const VT_Child row[] = {
+			{ static_cast<uint16_t>(VT_ID_RL_NUMBER_BASE + i), 0, 6 + VT_FRAME },
+			{ VT_ID_FRAME_28, 35, 0 },
+			{ static_cast<uint16_t>(VT_ID_RL_TYPE_BASE + i), 35 + VT_FRAME, VT_FRAME },
+			{ static_cast<uint16_t>(VT_ID_RL_SEC_CONTAINER_BASE + i), 155, 0 } };
+		w.Container(VT_ID_RL_CONTAINER_BASE + i, 155 + 44 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, row, 4);
+		char number[3];
+		snprintf(number, sizeof(number), "%u", i + 1);
+		w.OutputString(VT_ID_RL_NUMBER_BASE + i, 30, 20, VT_ID_FONT_NORMAL, 2, number, VT_RIGHT_MIDDLE);
+		w.InputList(VT_ID_RL_TYPE_BASE + i, 110, 28, VT_ID_RL_TYPE_VAR_BASE + i, VT_ID_RL_ITEM_BASE, VT_RL_TYPES);
+		w.NumberVariable(VT_ID_RL_TYPE_VAR_BASE + i);
+		const VT_Child sec[] = {
+			{ VT_ID_FRAME_SEC, 0, 0 },
+			{ static_cast<uint16_t>(VT_ID_RL_SEC_BASE + i), VT_FRAME, VT_FRAME } };
+		// hidden in the pool: the scan shows it for Section and Inv Sec rows
+		w.Container(VT_ID_RL_SEC_CONTAINER_BASE + i, 44 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, sec, 2, true);
+		w.InputNumber(VT_ID_RL_SEC_BASE + i, 44, 28, VT_ID_FONT_NORMAL, VT_ID_RL_SEC_VAR_BASE + i, 1, TCmaxSections, 1.0f, 0);
+		w.NumberVariable(VT_ID_RL_SEC_VAR_BASE + i);
+	}
+}
+
 // Layout (design § 3): header y 0-50, column heads y 55, rows y 78 + 45 r, sections y 350,
 // speed and width y 410, message bar y 450-480 (§ 21.15). Text widths: 12 px a character in the normal font, 8 in the small one.
 FLASHMEM void VT_BuildPool()
@@ -1589,7 +1679,7 @@ FLASHMEM void VT_BuildPool()
 	// were cut off
 	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "Home", "Back", "Rx", "Auto\nRate", "Auto\nSec",
 		"Cal", "Start", "Lock", "Save", "Rate\nSetup", "PID", "PID 2", "Tank", "More", "Fill", "Reset\nQty", "Reset\nArea", "Yes", "No",
-		"Boom", "Same", "Press", "Reset" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
+		"Boom", "Same", "Press", "Reset", "Relays", "Re-\nnumber" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		// 12 x 16 (K1): the VT scales the 80 px key down to ~62 px, so 8 x 12 was too small; "Master" (6 x 12 = 72)
@@ -1619,7 +1709,10 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_RX,
 		VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_TANK, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// + / - are buttons beside PWM output (§ 21.18 P1); Tank (§ 23)
 	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_SECTIONS,
-		VT_ID_KEY_BASE + VT_KEY_PRESSURE };	// § 24 U1, VT_Pressure_Design.md § 3.6
+		VT_ID_KEY_BASE + VT_KEY_PRESSURE, VT_ID_KEY_BASE + VT_KEY_RELAYS };	// § 24 U1, VT_Pressure_Design.md § 3.6, ISOBUS_Relay_Types_Design.md
+	// ISOBUS_Relay_Types_Design.md § 4.3: as the Pressure page, Save keeps the staged values, Home or Back drops them
+	const uint16_t RelaysKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_RENUMBER,
+		VT_ID_KEY_BASE + VT_KEY_RESET, VT_ID_KEY_BASE + VT_KEY_BACK };
 	// VT_Pressure_Design.md § 3.7: Save keeps the staged values; Home or Back without Save drops them
 	const uint16_t PressureKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t SectionsKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_SAME, VT_ID_KEY_BASE + VT_KEY_BACK };	// § 24 U2
@@ -1638,7 +1731,8 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t FanKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// Fan_Monitor_Design.md
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT_FAN, FanKeys, 2);
 	w.SoftKeyMask(VT_ID_SKM_PSET_FAN, BackKeys, 2);		// a fan's settings: no Cal, PID, PID 2 or More
-	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 4);
+	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 5);
+	w.SoftKeyMask(VT_ID_SKM_RELAYS, RelaysKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_PRESSURE, PressureKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 6);
@@ -1973,6 +2067,7 @@ FLASHMEM void VT_BuildPool()
 	VT_BuildProductSettings();
 	VT_BuildSections();
 	VT_BuildPressure();		// VT_Pressure_Design.md § 3.7
+	VT_BuildRelays();		// ISOBUS_Relay_Types_Design.md § 4.3
 
 	snprintf(VT_Label, sizeof(VT_Label), "RC%05lX", (unsigned long)(VT_CRC32(VT_Pool) & 0xFFFFF));
 }
@@ -2065,6 +2160,7 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_PRESSURE, VT_ID_PRESSURE, 8);
 	VT_SetSlot(VT_SLOT_PR_UNIT, VT_ID_PR_UNIT, 3);
 	VT_SetSlot(VT_SLOT_PR_NOW, VT_ID_PR_NOW, 10);
+	VT_SetSlot(VT_SLOT_RL_NOTE, VT_ID_RL_NOTE, VT_RL_NOTE_LENGTH);
 }
 
 // text longer than the slot's string is cut to it (a centred one would otherwise pad wrongly)
@@ -2097,6 +2193,17 @@ void VT_ForgetPressureSent()
 	VT_SentSPUnit = VT_UNSENT;
 	VT_SentPrReading = VT_UNSENT;
 	for (uint8_t f = 0; f < VT_PR_FIELDS; f++) VT_SentPr[f] = VT_UNSENT;
+}
+
+// the Relays page's values are sent again (opened, Reset, Renumber or Save)
+void VT_ForgetRelaysSent()
+{
+	for (uint8_t i = 0; i < TC_RELAYS; i++)
+	{
+		VT_SentRlType[i] = VT_UNSENT;
+		VT_SentRlSec[i] = VT_UNSENT;
+		VT_SentRlSecShown[i] = VT_UNSENT;
+	}
 }
 
 // the Sections page's values are sent again (opened, or a refused change shows the value kept)
@@ -2148,6 +2255,7 @@ void VT_ForgetSent()
 	VT_SentSUnits = VT_UNSENT;
 	VT_ForgetSectionsSent();
 	VT_ForgetPressureSent();
+	VT_ForgetRelaysSent();
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		VT_SentKeyColour[k] = VT_UNSENT;
@@ -2658,7 +2766,7 @@ void VT_SendSectionX(uint16_t mask, uint8_t s, uint32_t x, uint32_t& sent, uint8
 void VT_ScanFooter(uint8_t& budget)
 {
 	// sections: red = switched off on the VT, green = output driven, grey = switched on, not driven (Q3 of § 17)
-	uint16_t driven = NewLo | (static_cast<uint16_t>(NewHi) << 8);
+	uint16_t driven = TC_DrivenLo | (static_cast<uint16_t>(TC_DrivenHi) << 8);	// sections, not relays (ISOBUS_Relay_Types_Design.md)
 	uint8_t sectionCount = (TCset.SectionCount < VT_SECTIONS) ? TCset.SectionCount : VT_SECTIONS;
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
@@ -2780,6 +2888,68 @@ void VT_PressureLoadEdit()
 	VT_PrEdit[VT_PR_MAX] = TCset.PressMaxKpa;
 	VT_PrEdited = false;
 	VT_ForgetPressureSent();
+}
+
+// ISOBUS_Relay_Types_Design.md § 4.3: the page opens with the stored relays staged
+void VT_RelaysLoadEdit()
+{
+	memcpy(VT_RlType, TCset.RelayType, sizeof(VT_RlType));
+	memcpy(VT_RlSection, TCset.RelaySection, sizeof(VT_RlSection));
+	VT_RlEdited = false;
+	VT_RlLastRow = 0;
+	VT_ForgetRelaysSent();
+}
+
+// the list index of a stored type (None for one not in the list)
+uint8_t VT_RlIndexOfType(uint8_t Type)
+{
+	uint8_t Result = VT_RL_TYPES - 1;
+	for (uint8_t k = 0; k < VT_RL_TYPES; k++)
+	{
+		if (VT_RlTypeOfIndex[k] == Type) Result = k;
+	}
+	return Result;
+}
+
+// written out (not one line) so Visual Micro makes its prototype
+bool VT_RlUsesSection(uint8_t Type)
+{
+	bool Result = (Type == TC_RLY_SECTION || Type == TC_RLY_INV_SECTION);
+	return Result;
+}
+
+// the staged relays: each row's type, its section input shown for Section / Inv Sec, and the note of sections in use
+// with no Section relay (48 sends at most: two scans)
+void VT_ScanRelays(uint8_t& budget)
+{
+	uint16_t covered = 0;
+	for (uint8_t i = 0; i < TC_RELAYS; i++)
+	{
+		bool uses = VT_RlUsesSection(VT_RlType[i]);
+		VT_SendNumber(VT_ID_RL_TYPE_VAR_BASE + i, VT_RlIndexOfType(VT_RlType[i]), VT_SentRlType[i], budget);
+		VT_SendShown(VT_ID_RL_SEC_CONTAINER_BASE + i, uses, VT_SentRlSecShown[i], budget);
+		if (uses) VT_SendNumber(VT_ID_RL_SEC_VAR_BASE + i, VT_RlSection[i] + 1u, VT_SentRlSec[i], budget);
+		if (VT_RlType[i] == TC_RLY_SECTION && VT_RlSection[i] < TCmaxSections) covered |= static_cast<uint16_t>(1U << VT_RlSection[i]);
+	}
+	// "No Section relay: 3, 7-8": runs of missing sections, within the section count
+	char note[VT_RL_NOTE_LENGTH + 1] = "";
+	size_t len = 0;
+	uint8_t count = (TCset.SectionCount <= TCmaxSections) ? TCset.SectionCount : TCmaxSections;
+	uint8_t s = 0;
+	while (s < count)
+	{
+		if (bitRead(covered, s)) s++;
+		else
+		{
+			uint8_t first = s;
+			while (s < count && !bitRead(covered, s)) s++;
+			const char* lead = (len == 0) ? "No Section relay: " : ", ";
+			if (s - first == 1) len += snprintf(note + len, sizeof(note) - len, "%s%u", lead, first + 1);
+			else len += snprintf(note + len, sizeof(note) - len, "%s%u-%u", lead, first + 1, s);
+			if (len >= sizeof(note)) len = sizeof(note) - 1;
+		}
+	}
+	VT_Want(VT_SLOT_RL_NOTE, (len == 0) ? " " : note);	// " ": an empty text is never sent (VT_SendOneString), so the old note would stay
 }
 
 // § 24 U2: the Sections page: the count, sections past it hidden, the widths (33 sends at most: two scans)
@@ -3296,12 +3466,14 @@ void VT_Scan()
 	snprintf(tankTitle, sizeof(tankTitle), "%s: More", text);	// § 28 Q4
 	VT_Want(VT_SLOT_M_TITLE, tankTitle);
 	snprintf(tankTitle, sizeof(tankTitle), "for %s?", text);
+	if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_RELAYS) snprintf(tankTitle, sizeof(tankTitle), "all to Section?");	// no product
 	VT_Want(VT_SLOT_Q_LINE2, tankTitle);
 	const char* question = "Reset applied quantity";
 	if (VT_ConfirmAction == VT_CONFIRM_RESET_AREA) question = "Reset applied area";
 	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_PID) question = "Reset PID to defaults";
 	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_PID2) question = "Reset PID 2 to defaults";
 	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_MORE) question = "Reset More to defaults";
+	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_RELAYS) question = "Reset relays";
 	VT_Want(VT_SLOT_Q_LINE1, question);
 
 	// setup page
@@ -3369,6 +3541,7 @@ void VT_Scan()
 		VT_SendNumber(VT_ID_S_PUNIT_VAR, TCset.PressUnit, VT_SentSPUnit, budget);	// VT_Pressure_Design.md § 3.6
 	}
 	else if (VT_ActiveMask == VT_ID_MASK_PRESSURE) VT_ScanPressure(budget);
+	else if (VT_ActiveMask == VT_ID_MASK_RELAYS) VT_ScanRelays(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PID) VT_ScanPid(0, VT_PID_MAIN_LAST, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ScanPid(VT_PID_MAIN_LAST + 1, VT_PID_FIELDS - 1, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_CALO) VT_ScanCalOverview(budget);
@@ -3478,6 +3651,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else
 				{
 					if (VT_ActiveMask == VT_ID_MASK_PRESSURE && VT_PrEdited) VT_Message("Pressure: not saved");	// § 3.7
+					if (VT_ActiveMask == VT_ID_MASK_RELAYS && VT_RlEdited) VT_Message("Relays: not saved");
 					VT_ShowMask(VT_ID_MASK);
 				}
 				break;
@@ -3552,6 +3726,11 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					if (VT_PrEdited) VT_Message("Pressure: not saved");	// VT_Pressure_Design.md § 3.7: no Save = dropped
 					VT_ShowMask(VT_ID_MASK_SETUP);
 				}
+				else if (VT_ActiveMask == VT_ID_MASK_RELAYS)
+				{
+					if (VT_RlEdited) VT_Message("Relays: not saved");	// no Save = dropped, as the Pressure page
+					VT_ShowMask(VT_ID_MASK_SETUP);
+				}
 				else if (VT_ActiveMask == VT_ID_MASK_PSET) VT_ShowMask(VT_ID_MASK_PRODUCT);
 				else
 				{
@@ -3604,6 +3783,13 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					if (error == nullptr) VT_PressureLoadEdit();	// shows what is stored now
 					VT_Message(error != nullptr ? error : "Pressure saved");
 				}
+				else if (VT_ActiveMask == VT_ID_MASK_RELAYS)
+				{
+					// ISOBUS_Relay_Types_Design.md § 4.3: every relay at once; refused with master on
+					const char* error = TC_SetRelays(VT_RlType, VT_RlSection);
+					if (error == nullptr) VT_RelaysLoadEdit();	// shows what is stored now
+					VT_Message(error != nullptr ? error : "Relays saved");
+				}
 				else
 				{
 					const char* error = TC_CalSave();
@@ -3614,6 +3800,21 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_PressureLoadEdit();
 				VT_ShowMask(VT_ID_MASK_PRESSURE);
 				break;
+			case VT_KEY_RELAYS:
+				VT_RelaysLoadEdit();
+				VT_ShowMask(VT_ID_MASK_RELAYS);
+				break;
+			case VT_KEY_RENUMBER:
+			{
+				// as RC's Renumber, from the row changed last (RC's current row); staged until Save
+				TC_RenumberRelays(VT_RlType, VT_RlSection, VT_RlLastRow);
+				VT_RlEdited = true;
+				VT_ForgetRelaysSent();
+				char text[VT_MESSAGE_LENGTH + 1];
+				snprintf(text, sizeof(text), "Renumbered from relay %u: Save", VT_RlLastRow + 1);
+				VT_Message(text);
+				break;
+			}
 			case VT_KEY_PSETUP:
 				VT_StopHold();
 				VT_ForgetSettingsSent();	// this product's values
@@ -3669,6 +3870,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				// PID, PID 2 or More: the page it's on says which settings
 				if (VT_ActiveMask == VT_ID_MASK_PID) VT_ConfirmAction = VT_CONFIRM_DEFAULT_PID;
 				else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ConfirmAction = VT_CONFIRM_DEFAULT_PID2;
+				else if (VT_ActiveMask == VT_ID_MASK_RELAYS) VT_ConfirmAction = VT_CONFIRM_DEFAULT_RELAYS;
 				else VT_ConfirmAction = VT_CONFIRM_DEFAULT_MORE;
 				VT_ConfirmReturnMask = VT_ActiveMask;
 				VT_ShowMask(VT_ID_MASK_CONFIRM);
@@ -3697,6 +3899,19 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					TC_MoreDefaults(r);
 					VT_ForgetSettingsSent();
 					VT_Message("Defaults set");
+				}
+				else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_RELAYS)
+				{
+					// RC's Reset: all Section, relay n = section n; staged, Save keeps it
+					for (uint8_t i = 0; i < TC_RELAYS; i++)
+					{
+						VT_RlType[i] = TC_RLY_SECTION;
+						VT_RlSection[i] = i;
+					}
+					VT_RlEdited = true;
+					VT_RlLastRow = 0;
+					VT_ForgetRelaysSent();
+					VT_Message("Defaults: press Save to keep");
 				}
 				VT_ConfirmAction = VT_CONFIRM_NONE;
 				VT_SentTApplied = VT_UNSENT;
@@ -3912,6 +4127,37 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 		VT_PrEdited = true;
 		VT_SentPr[f] = VT_UNSENT;
 		VT_Message("Press Save to keep");
+	}
+	else if ((event.objectID >= VT_ID_RL_TYPE_BASE && event.objectID < VT_ID_RL_TYPE_BASE + TC_RELAYS) ||
+		(event.objectID >= VT_ID_RL_TYPE_VAR_BASE && event.objectID < VT_ID_RL_TYPE_VAR_BASE + TC_RELAYS))
+	{
+		// ISOBUS_Relay_Types_Design.md § 4.3: a relay's type (list index), staged until Save
+		uint8_t i = static_cast<uint8_t>((event.objectID >= VT_ID_RL_TYPE_VAR_BASE) ? event.objectID - VT_ID_RL_TYPE_VAR_BASE : event.objectID - VT_ID_RL_TYPE_BASE);
+		if (event.value < VT_RL_TYPES)
+		{
+			VT_RlType[i] = VT_RlTypeOfIndex[event.value];
+			VT_RlEdited = true;
+			VT_RlLastRow = i;
+			VT_Message("Press Save to keep");
+		}
+		VT_SentRlType[i] = VT_UNSENT;
+		VT_SentRlSecShown[i] = VT_UNSENT;
+		VT_SentRlSec[i] = VT_UNSENT;
+	}
+	else if ((event.objectID >= VT_ID_RL_SEC_BASE && event.objectID < VT_ID_RL_SEC_BASE + TC_RELAYS) ||
+		(event.objectID >= VT_ID_RL_SEC_VAR_BASE && event.objectID < VT_ID_RL_SEC_VAR_BASE + TC_RELAYS))
+	{
+		// a Section / Inv Sec relay's section, 1-16, staged until Save
+		uint8_t i = static_cast<uint8_t>((event.objectID >= VT_ID_RL_SEC_VAR_BASE) ? event.objectID - VT_ID_RL_SEC_VAR_BASE : event.objectID - VT_ID_RL_SEC_BASE);
+		if (event.value >= 1 && event.value <= TCmaxSections)
+		{
+			VT_RlSection[i] = static_cast<uint8_t>(event.value - 1);
+			VT_RlEdited = true;
+			VT_RlLastRow = i;
+			VT_Message("Press Save to keep");
+		}
+		else VT_Message("Section 1 to 16");
+		VT_SentRlSec[i] = VT_UNSENT;
 	}
 	else
 	{

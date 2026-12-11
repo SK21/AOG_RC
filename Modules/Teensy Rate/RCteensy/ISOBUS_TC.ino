@@ -73,7 +73,8 @@ const uint16_t TC_DDI_TOTAL_AREA = 116;				// Total Area, m2
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
 const int TCsettingsAddr = 1024;		// after the sensors (253 + 6 x 124 = 997); nothing after it
-const uint16_t TCsettingsID = 0x5451;	// change when TCsettings changes shape (0x5450: no pressure, loaded, pressure
+const uint16_t TCsettingsID = 0x5452;	// change when TCsettings changes shape (0x5451: no relay types, loaded, relays as
+										// defaults (ISOBUS_Relay_Types_Design.md); 0x5450: no pressure, loaded, pressure
 										// fields as defaults (VT_Pressure_Design.md); 0x544F: no fan limits, loaded, limits off
 										// (Fan_Monitor_Design.md); 0x544E: no product enable / note tone,
 										// loaded, those fields as defaults); (0x5444: one rate; 0x5445: no meter cal;
@@ -87,6 +88,17 @@ const uint16_t TCsettingsID_CM = 0x544C;
 const uint16_t TCsettingsID_NoEnable = 0x544E;
 const uint16_t TCsettingsID_NoFan = 0x544F;
 const uint16_t TCsettingsID_NoPress = 0x5450;
+const uint16_t TCsettingsID_NoRelay = 0x5451;
+// relay types (ISOBUS_Relay_Types_Design.md § 3): RC's RelayTypes values (Props.cs), the ones the board offers
+const uint8_t TC_RLY_SECTION = 0;		// its section on
+const uint8_t TC_RLY_SLAVE = 1;			// any section on
+const uint8_t TC_RLY_MASTER = 2;		// master on
+const uint8_t TC_RLY_POWER = 3;			// always
+const uint8_t TC_RLY_INV_SECTION = 4;	// its section off
+const uint8_t TC_RLY_NONE = 11;			// never
+const uint8_t TC_RLY_INV_MASTER = 12;	// master off
+const uint8_t TC_RLY_BYPASS = 13;		// no section on
+const uint8_t TC_RELAYS = 16;
 // pressure (VT_Pressure_Design.md § 3.1): the unit setting, the internal unit is kPa
 const uint8_t TC_PRESS_AUTO = 0;
 const uint8_t TC_PRESS_PSI = 1;
@@ -209,9 +221,71 @@ struct TCsettings
 	float PressZero = 0.0f;			// raw reading below which the pressure is 0
 	float PressMaxKpa = 0.0f;		// gate threshold, 0 = gate off
 	uint8_t PressUnit = TC_PRESS_AUTO;
+	// ISOBUS_Relay_Types_Design.md (0x5452): each relay's type (TC_RLY_*) and its section (0-based, Section and
+	// Invert_Section only; as RC's clsRelay.SectionID). Defaults: all Section, relay n = section n (the board before)
+	uint8_t RelayType[TC_RELAYS] = { 0 };
+	uint8_t RelaySection[TC_RELAYS] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
 };
 
 TCsettings TCset;
+
+// the sections actually driven (ISOBUS_Relay_Types_Design.md § 4.2): set by CheckRelays (Relays.ino), 0 on comm loss.
+// The relay outputs (NewLo / NewHi) also carry master, bypass ... relays, so section reports and checks use these.
+uint8_t TC_DrivenLo = 0;
+uint8_t TC_DrivenHi = 0;
+
+bool TC_RelayTypeValid(uint8_t Type)
+{
+	bool Result = (Type == TC_RLY_SECTION || Type == TC_RLY_SLAVE || Type == TC_RLY_MASTER || Type == TC_RLY_POWER
+		|| Type == TC_RLY_INV_SECTION || Type == TC_RLY_NONE || Type == TC_RLY_INV_MASTER || Type == TC_RLY_BYPASS);
+	return Result;
+}
+
+// § 3: each relay from its type, master and the section bits (bit s = section s on; 0 with master off). Sections
+// past the count are never on: a Section relay there stays off, an Invert_Section relay on.
+void TC_RelayOutputs(bool Master, uint16_t Sections, uint8_t& Lo, uint8_t& Hi)
+{
+	uint16_t Out = 0;
+	bool AnyOn = (Sections != 0);
+	for (uint8_t i = 0; i < TC_RELAYS; i++)
+	{
+		bool SectionOn = (TCset.RelaySection[i] < TCmaxSections) && bitRead(Sections, TCset.RelaySection[i]);
+		bool On = false;
+		switch (TCset.RelayType[i])
+		{
+		case TC_RLY_SECTION: On = SectionOn; break;
+		case TC_RLY_SLAVE: On = AnyOn; break;
+		case TC_RLY_MASTER: On = Master; break;
+		case TC_RLY_POWER: On = true; break;
+		case TC_RLY_INV_SECTION: On = !SectionOn; break;
+		case TC_RLY_INV_MASTER: On = !Master; break;
+		case TC_RLY_BYPASS: On = !AnyOn; break;
+		default: On = false; break;		// None
+		}
+		if (On) Out |= static_cast<uint16_t>(1U << i);
+	}
+	Lo = Out & 0xFF;
+	Hi = (Out >> 8) & 0xFF;
+}
+
+// as RC's Renumber (clsRelays.Renumber): from relay Start, every Section and Invert_Section relay gets the next
+// section in relay order, starting at relay Start's own; one past section 16 becomes None. Works on the page's
+// staged copies.
+void TC_RenumberRelays(uint8_t* Types, uint8_t* Sections, uint8_t Start)
+{
+	if (Start < TC_RELAYS)
+	{
+		uint8_t Current = (Sections[Start] < TCmaxSections) ? Sections[Start] : 0;
+		for (uint8_t i = Start; i < TC_RELAYS; i++)
+		{
+			if (Types[i] == TC_RLY_SECTION || Types[i] == TC_RLY_INV_SECTION)
+			{
+				if (Current < TCmaxSections) Sections[i] = Current++;
+				else Types[i] = TC_RLY_NONE;
+			}
+		}
+	}
+}
 
 // the product is enabled on the VT (Rx_HandBack_vs_OffMap_Design.md § 7.3): disabled reports 158 = 3 (not installed), ignores TC setpoints and
 // applies nothing. Written out (not one line) so Visual Micro makes its prototype.
@@ -246,8 +320,6 @@ uint8_t TC_AlarmKind[TCmaxRates];		// the alarm raised: none, low or high
 bool TC_AlarmSilenced[TCmaxRates];		// the bar pressed: silent until back in band
 uint32_t TC_AlarmLast = 0;
 
-extern uint8_t NewLo;	// Relays.ino: outputs actually driven (that file comes later in the build)
-extern uint8_t NewHi;
 
 std::shared_ptr<isobus::TaskControllerClient> ISOBUStc;
 std::shared_ptr<isobus::PartneredControlFunction> ISOBUStcPartner;	// the TC (also addressed by the master message)
@@ -325,9 +397,17 @@ void TC_LoadSettings()
 	bool fromNoEnable = (Stored.Identifier == TCsettingsID_NoEnable);	// the same record without the fields at its end
 	bool fromNoFan = (Stored.Identifier == TCsettingsID_NoFan) || fromNoEnable;	// ...without the fan limits
 	bool fromNoPress = (Stored.Identifier == TCsettingsID_NoPress) || fromNoFan || fromCm;	// ...without the pressure fields
-	if ((Stored.Identifier == TCsettingsID || fromCm || fromNoEnable || fromNoFan || fromNoPress) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
+	bool fromNoRelay = (Stored.Identifier == TCsettingsID_NoRelay) || fromNoPress;	// ...without the relay types
+	if ((Stored.Identifier == TCsettingsID || fromCm || fromNoEnable || fromNoFan || fromNoPress || fromNoRelay) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
 	{
 		TCset = Stored;
+		if (fromNoRelay)
+		{
+			// ISOBUS_Relay_Types_Design.md § 4.1: the settings are kept, the relays start as before (relay n = section n)
+			TCsettings Defaults;
+			memcpy(TCset.RelayType, Defaults.RelayType, sizeof(TCset.RelayType));
+			memcpy(TCset.RelaySection, Defaults.RelaySection, sizeof(TCset.RelaySection));
+		}
 		if (fromNoPress)
 		{
 			// VT_Pressure_Design.md D2: the settings are kept, the pressure fields start as defaults (gate off)
@@ -417,6 +497,11 @@ void TC_LoadSettings()
 	if (!(TCset.PressKpa2 >= 0.0f && TCset.PressKpa2 <= TC_MaxPressKpa)) TCset.PressKpa2 = 0.0f;
 	if (!(TCset.PressMaxKpa >= 0.0f && TCset.PressMaxKpa <= TC_MaxPressKpa)) TCset.PressMaxKpa = 0.0f;
 	if (TCset.PressUnit >= TC_PRESS_UNITS) TCset.PressUnit = TC_PRESS_AUTO;
+	for (uint8_t i = 0; i < TC_RELAYS; i++)
+	{
+		if (!TC_RelayTypeValid(TCset.RelayType[i])) TCset.RelayType[i] = TC_RLY_SECTION;
+		if (TCset.RelaySection[i] >= TCmaxSections) TCset.RelaySection[i] = i;
+	}
 	TC_ApplyPressureMax();	// § 3.3: the board's own threshold (LoadData ran first)
 	if (fromCm)
 	{
@@ -1259,7 +1344,7 @@ void TC_MoreDefaults(uint8_t r)
 // calibration open; manual (Q2), a fan or units not set: not checked. Not checked resets the timer and the silence.
 bool TC_AlarmChecked(uint8_t r)
 {
-	return TCset.AlarmOn[r] == 1 && MasterOn && (NewLo | NewHi) != 0
+	return TCset.AlarmOn[r] == 1 && MasterOn && (TC_DrivenLo | TC_DrivenHi) != 0
 		&& SPEED_GetKmh() >= TC_AlarmMinKmh && !TC_CalActive && AutoOn[r]
 		&& Sensor[r].ControlType != Fan_ct && TCset.UnitsPerISO[r] > 0.0f && TC_ProductOn(r);
 }
@@ -2057,6 +2142,37 @@ const char* TC_SetAllWidths(uint16_t Mm)
 	return Result;
 }
 
+// ISOBUS_Relay_Types_Design.md § 4.3: the Relays page's Save, every relay's type and section at once. Refused with
+// master on or during a calibration run (as the sections); the outputs follow on the next CheckRelays.
+const char* TC_SetRelays(const uint8_t* Types, const uint8_t* Sections)
+{
+	const char* Result = TC_SectionEditRefused();
+	if (Result == nullptr)
+	{
+		for (uint8_t i = 0; i < TC_RELAYS && Result == nullptr; i++)
+		{
+			if (!TC_RelayTypeValid(Types[i])) Result = "Unknown relay type";
+			else if (Sections[i] >= TCmaxSections) Result = "Section 1 to 16";
+		}
+		if (Result == nullptr)
+		{
+			memcpy(TCset.RelayType, Types, sizeof(TCset.RelayType));
+			memcpy(TCset.RelaySection, Sections, sizeof(TCset.RelaySection));
+			TC_SaveSettings();
+			Serial.print(F("TC: relays"));
+			for (uint8_t i = 0; i < TC_RELAYS; i++)
+			{
+				Serial.print(' ');
+				Serial.print(TCset.RelayType[i]);
+				Serial.print('/');
+				Serial.print(TCset.RelaySection[i] + 1);
+			}
+			Serial.println();
+		}
+	}
+	return Result;
+}
+
 // Auto Sec: AOG's section control (true) or manual sections
 bool TC_SetAutoSections(bool On)
 {
@@ -2630,17 +2746,17 @@ uint32_t TC_EncodeWorkState(uint8_t lo, uint8_t hi)
 	return value;
 }
 
-// NewLo/NewHi (Relays.ino) are the outputs actually driven
+// TC_DrivenLo/Hi (set in Relays.ino) are the sections actually driven; the relay outputs also carry master, bypass ...
 void TC_ReportActualSectionState(bool force)
 {
 	if (TC_ProcessDataReady())
 	{
-		const bool changed = (NewLo != TC_LastReportedActualLo) || (NewHi != TC_LastReportedActualHi);
+		const bool changed = (TC_DrivenLo != TC_LastReportedActualLo) || (TC_DrivenHi != TC_LastReportedActualHi);
 		const uint32_t since = millis() - TC_LastActualSectionReport;
 		if (force || (since >= 250 && (changed || since >= 2000)))
 		{
-			TC_LastReportedActualLo = NewLo;
-			TC_LastReportedActualHi = NewHi;
+			TC_LastReportedActualLo = TC_DrivenLo;
+			TC_LastReportedActualHi = TC_DrivenHi;
 			TC_LastActualSectionReport = millis();
 			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualCondensedWorkState1_16));
 			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, TC_DDI_ACTUAL_WIDTH);	// the width changes with the sections
@@ -2682,7 +2798,7 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			Result = true;
 			if (DDI == static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualCondensedWorkState1_16))
 			{
-				value = static_cast<std::int32_t>(TC_EncodeWorkState(NewLo, NewHi));
+				value = static_cast<std::int32_t>(TC_EncodeWorkState(TC_DrivenLo, TC_DrivenHi));
 			}
 			else if (DDI == static_cast<std::uint16_t>(isobus::DataDescriptionIndex::SetpointCondensedWorkState1_16))
 			{
