@@ -58,7 +58,7 @@ namespace RateController.Classes.Isobus
             {
                 string Assign = Mode == AssignMode.Source ? "Source " + Source : Mode.ToString();
                 string Implement = ImplementName != "" ? ImplementName : "Implement " + ImplementNumber;
-                string[] RxText = { "off", "starting", "active", "refused", "fallback" };
+                string[] RxText = { "off", "starting", "active", "refused", "fallback", "default", "blocked", "not released" };   // AOG-TC RxState 0-7
                 string Rx = RxState < RxText.Length ? RxText[RxState] : RxState.ToString();
                 return Implement + " / " + Designator + " (DDI " + DDI + ") " + Assign + (Share < 100 ? " " + Share + "%" : "")
                     + " -> " + (Resolved > 0 ? "ch" + Resolved : "none") + ", Rx " + Rx + (Applying ? ", applying" : "")
