@@ -324,6 +324,15 @@ namespace RateController.Classes
         public bool EnableProdDensity
         { get { return cEnableProdDensity; } set { cEnableProdDensity = value; } }
 
+        /// <summary>Density applies: on, set, and the quantity is mass (lb, kg, t, or an Other unit of mass type).
+        /// An Other unit with no type counts too, so an older profile keeps working. As the ISOBUS firmware's
+        /// TC_QtyIsMass: with a volume unit the meter is already volumetric, seeds are counted.</summary>
+        public bool DensityActive()
+        {
+            ushort DDI = QuantityDDI;
+            return cEnableProdDensity && cProdDensity > 0 && (DDI == 6 || DDI == 0);
+        }
+
         public bool EraseAccumulatedUnits { get; set; }
 
         // fan started by the operator from the main screen. Not saved: a fan is stopped
@@ -676,7 +685,7 @@ namespace RateController.Classes
             if (ProductOn() && Coverage > 0)
             {
                 double V = (cUnitsApplied / Coverage);
-                if (cEnableProdDensity && cProdDensity > 0) V *= cProdDensity;
+                if (DensityActive()) V *= cProdDensity;
                 return V;
             }
             else
@@ -705,7 +714,7 @@ namespace RateController.Classes
             if (ProductOn())
             {
                 double V = RateApplied();
-                if (cEnableProdDensity && cProdDensity > 0) V *= cProdDensity;
+                if (DensityActive()) V *= cProdDensity;
                 return V;
             }
             else
@@ -1241,7 +1250,7 @@ namespace RateController.Classes
             if (cControlType != ControlTypeEnum.Fan && QuantityDDI != 0 && QuantityFactor > 0)
             {
                 double PerMetered = QuantityFactor;     // litres, kg or seeds in one quantity unit
-                if (cEnableProdDensity && cProdDensity > 0) PerMetered *= cProdDensity;
+                if (DensityActive()) PerMetered *= cProdDensity;
                 Result = 1.0 / PerMetered;
             }
             return Result;
@@ -1585,7 +1594,7 @@ namespace RateController.Classes
             }
 
             // added this back in to change from lb/min to ft^3/min, Moved from PGN32614.
-            if (cEnableProdDensity && cProdDensity > 0) { Result /= cProdDensity; }
+            if (DensityActive()) { Result /= cProdDensity; }
 
             return Result;
         }
@@ -1629,14 +1638,14 @@ namespace RateController.Classes
         public double UnitsApplied()
         {
             double Result = cUnitsApplied;
-            if (cEnableProdDensity && cProdDensity > 0) Result *= cProdDensity;
+            if (DensityActive()) Result *= cProdDensity;
             return Result;
         }
 
         public double UnitsApplied2()
         {
             double Result = cUnitsApplied2;
-            if (cEnableProdDensity && cProdDensity > 0) Result *= cProdDensity;
+            if (DensityActive()) Result *= cProdDensity;
             return Result;
         }
 
@@ -1834,7 +1843,11 @@ namespace RateController.Classes
                 cUnitsApplied += NewApplied;
                 cUnitsApplied2 += NewApplied;
 
-                CurrentTankAmount = CurrentTankAmount - NewApplied;
+                // the tank is set and shown in the quantity unit: metered units x density (as the ISOBUS firmware's
+                // TC_PulsesToQuantity); applied stays metered, UnitsApplied() converts it
+                double Drawn = NewApplied;
+                if (DensityActive()) Drawn *= cProdDensity;
+                CurrentTankAmount = CurrentTankAmount - Drawn;
             }
             else
             {

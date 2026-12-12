@@ -36,6 +36,7 @@
             this.LabProdDensity = new System.Windows.Forms.Label();
             this.CbUseProdDensity = new System.Windows.Forms.CheckBox();
             this.ProdDensity = new System.Windows.Forms.TextBox();
+            this.lbDensityUnit = new System.Windows.Forms.Label();
             this.lbSensorCounts = new System.Windows.Forms.Label();
             this.AreaUnits = new System.Windows.Forms.ComboBox();
             this.tbVolumeUnits = new System.Windows.Forms.ComboBox();
@@ -154,6 +155,16 @@
             this.ProdDensity.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
             this.ProdDensity.TextChanged += new System.EventHandler(this.tbProduct_TextChanged);
             this.ProdDensity.Enter += new System.EventHandler(this.ProdDensity_Enter);
+            //
+            // lbDensityUnit
+            //
+            this.lbDensityUnit.AutoSize = true;
+            this.lbDensityUnit.Font = new System.Drawing.Font("Tahoma", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbDensityUnit.Location = new System.Drawing.Point(346, 279);
+            this.lbDensityUnit.Name = "lbDensityUnit";
+            this.lbDensityUnit.Size = new System.Drawing.Size(42, 16);
+            this.lbDensityUnit.TabIndex = 196;
+            this.lbDensityUnit.Text = "lb/ft³";
             // 
             // lbSensorCounts
             // 
@@ -439,6 +450,7 @@
             this.pnlMain.Controls.Add(this.CbUseProdDensity);
             this.pnlMain.Controls.Add(this.lbBaseRateDes);
             this.pnlMain.Controls.Add(this.ProdDensity);
+            this.pnlMain.Controls.Add(this.lbDensityUnit);
             this.pnlMain.Controls.Add(this.tbAltRate);
             this.pnlMain.Controls.Add(this.lbSensorCounts);
             this.pnlMain.Controls.Add(this.AreaUnits);
@@ -567,6 +579,7 @@
         private System.Windows.Forms.Label LabProdDensity;
         private System.Windows.Forms.CheckBox CbUseProdDensity;
         private System.Windows.Forms.TextBox ProdDensity;
+        private System.Windows.Forms.Label lbDensityUnit;
         private System.Windows.Forms.Label lbSensorCounts;
         private System.Windows.Forms.ComboBox AreaUnits;
         private System.Windows.Forms.ComboBox tbVolumeUnits;

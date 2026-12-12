@@ -16,6 +16,7 @@ namespace RateController.Menu
         private ushort OtherDDI;            // the Other unit being edited, saved with the product
         private double OtherFactor;
         private string OtherName = "";
+        private double DensityStored;       // the density as stored (quantity units per metered unit); kg is shown x 1000
         private int QuantityIndex = -1;     // the unit chosen before Other, put back if its dialog is cancelled
         private int AreaIndex = -1;         // the coverage before minute/hour was picked on an ISOBUS product, put back
         private bool AreaReverting;         // AreaIndex is being put back: not an edit
@@ -113,7 +114,7 @@ namespace RateController.Menu
                     // set rate by product
                     MainMenu.CurrentProduct.EnableProdDensity = CbUseProdDensity.Checked;
                     if (double.TryParse(lbBaseRate.Text, out double bs)) MainMenu.CurrentProduct.RateSet = bs;
-                    if (double.TryParse(ProdDensity.Text, out double de)) MainMenu.CurrentProduct.ProdDensity = de;
+                    MainMenu.CurrentProduct.ProdDensity = DensityStored;     // kg/m³ shown, stored per litre
                     if (double.TryParse(FlowCal.Text, out double fc)) MainMenu.CurrentProduct.MeterCal = fc;
                     MainMenu.CurrentProduct.CoverageUnits = Convert.ToByte(AreaUnits.SelectedIndex);
 
@@ -157,15 +158,7 @@ namespace RateController.Menu
 
         private void CbUseProdDensity_CheckedChanged(object sender, EventArgs e)
         {
-            if (CbUseProdDensity.Checked)
-            {
-                ProdDensity.Enabled = true;
-            }
-            else
-            {
-                ProdDensity.Enabled = false;
-            }
-
+            ProdDensity.Enabled = CbUseProdDensity.Checked && DensityAllowed();
             SetButtons(true);
         }
 
@@ -341,17 +334,66 @@ namespace RateController.Menu
         {
             if (!FromClosedList())
             {
-                double tempD;
-                double.TryParse(ProdDensity.Text, out tempD);
-                using (var form = new FormNumeric(0, 10000, tempD))
+                double Factor = DensityShownFactor();
+                using (var form = new FormNumeric(0, 10000 * Factor, DensityStored * Factor))
                 {
                     var result = form.ShowDialog();
                     if (result == DialogResult.OK)
                     {
-                        ProdDensity.Text = form.ReturnValue.ToString();
+                        DensityStored = form.ReturnValue / Factor;
+                        ProdDensity.Text = (DensityStored * Factor).ToString(DensityFormat());
                     }
                 }
             }
+        }
+
+        // density applies to mass units only (clsProduct.DensityActive, the firmware's TC_QtyIsMass); an Other unit
+        // of mass type or with no type too
+        private bool DensityAllowed()
+        {
+            QuantityUnits Unit = (QuantityUnits)tbVolumeUnits.SelectedIndex;
+            bool Result = Unit == QuantityUnits.Lbs || Unit == QuantityUnits.Kg || Unit == QuantityUnits.Tonnes;
+            if (Unit == QuantityUnits.Other) Result = OtherDDI == 6 || OtherDDI == 0;
+            return Result;
+        }
+
+        // as the firmware's density inputs: lb/ft³, kg/m³ (stored per litre, shown x 1000), t/m³
+        private double DensityShownFactor()
+        {
+            return (QuantityUnits)tbVolumeUnits.SelectedIndex == QuantityUnits.Kg ? 1000.0 : 1.0;
+        }
+
+        private string DensityUnitText()
+        {
+            switch ((QuantityUnits)tbVolumeUnits.SelectedIndex)
+            {
+                case QuantityUnits.Lbs: return "lb/ft³";
+                case QuantityUnits.Kg: return "kg/m³";
+                case QuantityUnits.Tonnes: return "t/m³";
+                default: return "";      // Other: no fixed meter unit
+            }
+        }
+
+        private string DensityFormat()
+        {
+            switch ((QuantityUnits)tbVolumeUnits.SelectedIndex)
+            {
+                case QuantityUnits.Kg: return "N0";
+                case QuantityUnits.Tonnes: return "N3";
+                default: return "N1";
+            }
+        }
+
+        // greyed for a non-mass unit (the stored setting is kept); the value shown in the unit's density unit
+        private void SetDensityRow()
+        {
+            bool Allowed = DensityAllowed();
+            LabProdDensity.Enabled = Allowed;
+            CbUseProdDensity.Enabled = Allowed;
+            ProdDensity.Enabled = Allowed && CbUseProdDensity.Checked;
+            lbDensityUnit.Enabled = Allowed;
+            lbDensityUnit.Text = DensityUnitText();
+            ProdDensity.Text = (DensityStored * DensityShownFactor()).ToString(DensityFormat());
         }
 
         private void SetButtons(bool Edited)
@@ -464,6 +506,7 @@ namespace RateController.Menu
 
         private void tbVolumeUnits_SelectedIndexChanged(object sender, EventArgs e)
         {
+            SetDensityRow();
             SetCantSend();
             SetButtons(true);
         }
@@ -483,6 +526,7 @@ namespace RateController.Menu
                         OtherFactor = frm.UnitFactor;
                         QuantityIndex = (int)QuantityUnits.Other;
                         SetOtherText();
+                        SetDensityRow();
                         SetCantSend();
                         SetButtons(true);
                     }
@@ -647,8 +691,8 @@ namespace RateController.Menu
                 AreaIndex = AreaUnits.SelectedIndex;
                 AreaUnits.Invalidate();     // minute / hour grey or not, for this product
                 CbUseProdDensity.Checked = MainMenu.CurrentProduct.EnableProdDensity;
-                if (!CbUseProdDensity.Checked) CbUseProdDensity_CheckedChanged(CbUseProdDensity, EventArgs.Empty);
-                ProdDensity.Text = MainMenu.CurrentProduct.ProdDensity.ToString("N1");
+                DensityStored = MainMenu.CurrentProduct.ProdDensity;
+                SetDensityRow();
                 tbAltRate.Text = MainMenu.CurrentProduct.RateAlt.ToString("N0");
                 ValveType.SelectedIndex = ConvertControlType(MainMenu.CurrentProduct.ControlType);
                 SetCantSend();

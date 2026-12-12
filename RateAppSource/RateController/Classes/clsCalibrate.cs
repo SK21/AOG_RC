@@ -265,7 +265,11 @@ namespace RateController.Classes
             {
                 // Meter Cal = PPM/UPM
                 // = pulses/amount in same time frame
-                NewMeterCal = cPulseCount / cMeasuredAmount;
+                // the catch is weighed in the quantity unit; with density the cal is per metered unit
+                // (catch / density), as the ISOBUS firmware's TC_CalNewCal
+                double Metered = cMeasuredAmount;
+                if (cProduct.DensityActive()) Metered /= cProduct.ProdDensity;
+                NewMeterCal = cPulseCount / Metered;
             }
         }
 
@@ -313,7 +317,9 @@ namespace RateController.Classes
                     // Expected Amount
                     if (TestingRate && cMeterCal > 0)
                     {
+                        // in the quantity unit, as the catch is weighed (TC_CalExpected)
                         cExpectedAmount = (cPulseCount / cMeterCal);
+                        if (cProduct.DensityActive()) cExpectedAmount *= cProduct.ProdDensity;
                     }
                     else
                     {

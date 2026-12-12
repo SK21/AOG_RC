@@ -184,7 +184,7 @@ namespace RateController.Classes
                         if (Prd.ProductOn())
                         {
                             Applied = Prd.RateApplied();
-                            if (Prd.EnableProdDensity && Prd.ProdDensity > 0) Applied *= Prd.ProdDensity;
+                            if (Prd.DensityActive()) Applied *= Prd.ProdDensity;
                         }
 
                         // too low?
