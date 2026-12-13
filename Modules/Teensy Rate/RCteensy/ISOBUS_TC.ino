@@ -73,7 +73,8 @@ const uint16_t TC_DDI_TOTAL_AREA = 116;				// Total Area, m2
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
 const int TCsettingsAddr = 1024;		// after the sensors (253 + 6 x 124 = 997); nothing after it
-const uint16_t TCsettingsID = 0x5452;	// change when TCsettings changes shape (0x5451: no relay types, loaded, relays as
+const uint16_t TCsettingsID = 0x5453;	// change when TCsettings changes shape (0x5452: no prime, loaded, prime fields as
+										// defaults (Prime_Isobus_Design.md); 0x5451: no relay types, loaded, relays as
 										// defaults (ISOBUS_Relay_Types_Design.md); 0x5450: no pressure, loaded, pressure
 										// fields as defaults (VT_Pressure_Design.md); 0x544F: no fan limits, loaded, limits off
 										// (Fan_Monitor_Design.md); 0x544E: no product enable / note tone,
@@ -89,6 +90,12 @@ const uint16_t TCsettingsID_NoEnable = 0x544E;
 const uint16_t TCsettingsID_NoFan = 0x544F;
 const uint16_t TCsettingsID_NoPress = 0x5450;
 const uint16_t TCsettingsID_NoRelay = 0x5451;
+const uint16_t TCsettingsID_NoPrime = 0x5452;	// Prime_Isobus_Design.md T1: loaded, the prime fields as defaults
+// prime settings' limits (Prime_Isobus_Design.md § 3; RC's Props limits, the speed as the calibration speed)
+const uint8_t TC_PrimeMaxPct = 100;
+const uint16_t TC_PrimeMaxTimeS = 300;
+const float TC_PrimeMinEndKmh = 0.3f;
+const float TC_PrimeMaxEndKmh = 5.0f;
 // relay types (ISOBUS_Relay_Types_Design.md § 3): RC's RelayTypes values (Props.cs), the ones the board offers
 const uint8_t TC_RLY_SECTION = 0;		// its section on
 const uint8_t TC_RLY_SLAVE = 1;			// any section on
@@ -225,6 +232,13 @@ struct TCsettings
 	// Invert_Section only; as RC's clsRelay.SectionID). Defaults: all Section, relay n = section n (the board before)
 	uint8_t RelayType[TC_RELAYS] = { 0 };
 	uint8_t RelaySection[TC_RELAYS] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 };
+	// Prime_Isobus_Design.md (0x5453): set on the VT's Prime page only (D1), one set for every bin (D2)
+	uint8_t PrimeRatePct = 100;			// % of the rate at the prime speed (RC's PrimeRatePct)
+	uint8_t PrimeEndOnMove = 0;			// 1 = prime ends once moving (RC's PrimeEndOnMovement)
+	uint8_t PrimeShowButton = 1;		// 1 = the Prime button shows on the run and product pages (§ 4a)
+	uint16_t PrimeTimeS = 20;			// on time, s (RC's PrimeTime); with end on movement, counted only while stopped
+	float PrimeSpeedKmh = 8.0f;			// stand-in speed while stopped (RC: the sim speed)
+	float PrimeEndSpeedKmh = 0.8f;		// moving from this speed (RC's PrimeEndSpeed)
 };
 
 TCsettings TCset;
@@ -398,9 +412,21 @@ void TC_LoadSettings()
 	bool fromNoFan = (Stored.Identifier == TCsettingsID_NoFan) || fromNoEnable;	// ...without the fan limits
 	bool fromNoPress = (Stored.Identifier == TCsettingsID_NoPress) || fromNoFan || fromCm;	// ...without the pressure fields
 	bool fromNoRelay = (Stored.Identifier == TCsettingsID_NoRelay) || fromNoPress;	// ...without the relay types
-	if ((Stored.Identifier == TCsettingsID || fromCm || fromNoEnable || fromNoFan || fromNoPress || fromNoRelay) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
+	bool fromNoPrime = (Stored.Identifier == TCsettingsID_NoPrime) || fromNoRelay;	// ...without the prime fields
+	if ((Stored.Identifier == TCsettingsID || fromCm || fromNoEnable || fromNoFan || fromNoPress || fromNoRelay || fromNoPrime) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
 	{
 		TCset = Stored;
+		if (fromNoPrime)
+		{
+			// Prime_Isobus_Design.md T1: the settings are kept, prime starts with the defaults
+			TCsettings Defaults;
+			TCset.PrimeRatePct = Defaults.PrimeRatePct;
+			TCset.PrimeEndOnMove = Defaults.PrimeEndOnMove;
+			TCset.PrimeShowButton = Defaults.PrimeShowButton;
+			TCset.PrimeTimeS = Defaults.PrimeTimeS;
+			TCset.PrimeSpeedKmh = Defaults.PrimeSpeedKmh;
+			TCset.PrimeEndSpeedKmh = Defaults.PrimeEndSpeedKmh;
+		}
 		if (fromNoRelay)
 		{
 			// ISOBUS_Relay_Types_Design.md § 4.1: the settings are kept, the relays start as before (relay n = section n)
@@ -489,6 +515,13 @@ void TC_LoadSettings()
 		TC_IgnoreRequestUntil[r] = 0;
 	}
 	if (!(TCset.CalSpeedKmh >= TC_CalMinSpeed && TCset.CalSpeedKmh <= TC_CalMaxSpeed)) TCset.CalSpeedKmh = 8.0f;	// also NaN
+	// Prime_Isobus_Design.md T1: out of range (also NaN) -> the default
+	if (TCset.PrimeRatePct > TC_PrimeMaxPct) TCset.PrimeRatePct = 100;
+	if (TCset.PrimeEndOnMove > 1) TCset.PrimeEndOnMove = 0;
+	if (TCset.PrimeShowButton > 1) TCset.PrimeShowButton = 1;
+	if (TCset.PrimeTimeS > TC_PrimeMaxTimeS) TCset.PrimeTimeS = 20;
+	if (!(TCset.PrimeSpeedKmh >= TC_CalMinSpeed && TCset.PrimeSpeedKmh <= TC_CalMaxSpeed)) TCset.PrimeSpeedKmh = 8.0f;
+	if (!(TCset.PrimeEndSpeedKmh >= TC_PrimeMinEndKmh && TCset.PrimeEndSpeedKmh <= TC_PrimeMaxEndKmh)) TCset.PrimeEndSpeedKmh = 0.8f;
 	// VT_Pressure_Design.md: out of range (also NaN) -> 0
 	if (!(TCset.PressRaw1 >= 0.0f && TCset.PressRaw1 <= TC_MaxPressRaw)) TCset.PressRaw1 = 0.0f;
 	if (!(TCset.PressRaw2 >= 0.0f && TCset.PressRaw2 <= TC_MaxPressRaw)) TCset.PressRaw2 = 0.0f;
@@ -511,10 +544,24 @@ void TC_LoadSettings()
 }
 
 // the implement's work state for the TC (DDI 141) and AOG (master message): master, but not a calibration run,
-// which turns master on inside the board only (§ 20 C10)
+// which turns master on inside the board only (§ 20 C10), and not priming (Prime_Isobus_Design.md § 10: AOG-TC
+// warned "turn on section Auto" when sections worked with AOG asking none)
+extern bool TC_PrimeOn;
 bool TC_WorkStateOn()
 {
-	return MasterOn && !TC_CalRunning;
+	return MasterOn && !TC_CalRunning && !TC_PrimeOn;
+}
+
+// the sections reported to the TC as actually on (DDI 161, and the width, DDI 67): the driven ones, none while
+// priming (§ 10). The relays, the rates and the VT keep the driven ones.
+uint8_t TC_ReportedLo()
+{
+	return TC_PrimeOn ? 0 : TC_DrivenLo;
+}
+
+uint8_t TC_ReportedHi()
+{
+	return TC_PrimeOn ? 0 : TC_DrivenHi;
 }
 
 // the bins: the module's sensors, at most TCmaxRates
@@ -2045,6 +2092,231 @@ void TC_SwitchedSections(byte& Lo, byte& Hi)
 	Hi = TC_SectionHi & static_cast<byte>((~TC_SectionSwitchOff >> 8) & 0xFF);
 }
 
+// ---- prime (Prime_Isobus_Design.md): the board primes on its own, under any TC ----
+const uint8_t TC_PRIME_END_NONE = 0;
+const uint8_t TC_PRIME_END_TIME = 1;
+const uint8_t TC_PRIME_END_MOVING = 2;
+const uint8_t TC_PRIME_END_MASTER = 3;
+const uint8_t TC_PRIME_END_CAL = 4;
+const uint8_t TC_PRIME_END_BUTTON = 5;
+// arming (Prime_Isobus_Design.md § 9): Prime with master off arms it, master on starts it; one shot, 30 s
+const uint8_t TC_PRIME_DISARM_TIME = 6;
+const uint8_t TC_PRIME_DISARM_BUTTON = 7;
+const uint8_t TC_PRIME_DISARM_CAL = 8;
+const uint8_t TC_PRIME_NOT_STARTED = 9;		// master came on while armed, the start was refused (TC_PrimeRefusal says why)
+const uint32_t TC_PrimeArmMs = 30000;
+bool TC_PrimeArmed = false;
+uint32_t TC_PrimeArmedAt = 0;
+const char* TC_PrimeRefusal = "";
+const float TC_PrimeStoppedKmh = 0.1f;		// below this the machine is stopped (RC's StartPrime / Props.Speed_KMH)
+const uint32_t TC_PrimeMovingMs = 1000;		// moving this long ends prime (RC: 5 ticks of 200 ms)
+bool TC_PrimeOn = false;
+uint32_t TC_PrimeLastTick = 0;
+uint32_t TC_PrimeCountedMs = 0;				// on time used; with end on movement, only while stopped (RC's TimerCount)
+uint32_t TC_PrimeMovingFor = 0;				// at or above the end speed this long (RC's MovingTicks)
+uint8_t TC_PrimeEndReason = TC_PRIME_END_NONE;	// why it ended last, until the VT takes it (TC_PrimeTakeEndReason)
+
+// the sections prime turns on (P1): every one not switched off on the VT, whatever the TC says
+uint16_t TC_PrimeSections()
+{
+	uint16_t all = (TCset.SectionCount >= 16) ? 0xFFFF : static_cast<uint16_t>((1U << TCset.SectionCount) - 1);
+	return all & static_cast<uint16_t>(~TC_SectionSwitchOff);
+}
+
+// the Prime button (§ 4): nullptr = started, else why not
+const char* TC_StartPrime()
+{
+	const char* Result = nullptr;
+	if (!MasterOn) Result = "Master off";
+	else if (TC_CalRunning) Result = "Stop calibration first";
+	else if (SPEED_GetKmh() >= TC_PrimeStoppedKmh) Result = "Moving";
+	else if (TC_PrimeSections() == 0) Result = "No sections on";
+	else
+	{
+		TC_PrimeOn = true;
+		TC_PrimeLastTick = millis();
+		TC_PrimeCountedMs = 0;
+		TC_PrimeMovingFor = 0;
+		TC_PrimeEndReason = TC_PRIME_END_NONE;
+		Serial.println(F("TC: prime on"));
+	}
+	return Result;
+}
+
+void TC_StopPrime(uint8_t reason)
+{
+	if (TC_PrimeOn)
+	{
+		TC_PrimeOn = false;
+		TC_PrimeEndReason = reason;
+		Serial.print(F("TC: prime off, reason "));
+		Serial.println(reason);
+	}
+}
+
+// the Prime button (§ 4, § 9): priming -> stop; armed -> disarm; master off -> arm; master on -> start.
+// nullptr = done, else why not
+const char* TC_PressPrime()
+{
+	const char* Result = nullptr;
+	if (TC_PrimeOn)
+	{
+		TC_StopPrime(TC_PRIME_END_BUTTON);
+	}
+	else if (TC_PrimeArmed)
+	{
+		TC_PrimeArmed = false;
+		TC_PrimeEndReason = TC_PRIME_DISARM_BUTTON;
+		Serial.println(F("TC: prime disarmed"));
+	}
+	else if (!MasterOn)
+	{
+		// checked when master comes on (stopped, no calibration, a section on), not now
+		TC_PrimeArmed = true;
+		TC_PrimeArmedAt = millis();
+		TC_PrimeEndReason = TC_PRIME_END_NONE;
+		Serial.println(F("TC: prime armed, waiting for master"));
+	}
+	else
+	{
+		Result = TC_StartPrime();
+	}
+	return Result;
+}
+
+// seconds the arming has left, rounded up (the VT's text)
+uint16_t TC_PrimeArmSecondsLeft()
+{
+	uint32_t used = millis() - TC_PrimeArmedAt;
+	uint32_t left = (used < TC_PrimeArmMs) ? TC_PrimeArmMs - used : 0;
+	return static_cast<uint16_t>((left + 999) / 1000);
+}
+
+// from TC_Update, before the sections are gated: an armed prime starts on master on (§ 9); prime ends on master off,
+// a calibration run, time or movement (§ 4)
+void TC_PrimeUpdate()
+{
+	if (TC_PrimeArmed)
+	{
+		if (TC_CalRunning)
+		{
+			TC_PrimeArmed = false;
+			TC_PrimeEndReason = TC_PRIME_DISARM_CAL;
+		}
+		else if (MasterOn)
+		{
+			// any master on (the VT key or the work switch); one shot either way
+			TC_PrimeArmed = false;
+			const char* error = TC_StartPrime();
+			if (error != nullptr)
+			{
+				TC_PrimeRefusal = error;
+				TC_PrimeEndReason = TC_PRIME_NOT_STARTED;
+				Serial.print(F("TC: armed prime not started: "));
+				Serial.println(error);
+			}
+		}
+		else if (millis() - TC_PrimeArmedAt >= TC_PrimeArmMs)
+		{
+			TC_PrimeArmed = false;
+			TC_PrimeEndReason = TC_PRIME_DISARM_TIME;
+			Serial.println(F("TC: prime disarmed (30 s)"));
+		}
+	}
+	if (TC_PrimeOn)
+	{
+		uint32_t now = millis();
+		uint32_t elapsed = now - TC_PrimeLastTick;
+		TC_PrimeLastTick = now;
+		if (!MasterOn)
+		{
+			TC_StopPrime(TC_PRIME_END_MASTER);
+		}
+		else if (TC_CalRunning)
+		{
+			TC_StopPrime(TC_PRIME_END_CAL);
+		}
+		else
+		{
+			if (TCset.PrimeEndOnMove)
+			{
+				if (SPEED_GetKmh() >= TCset.PrimeEndSpeedKmh) TC_PrimeMovingFor += elapsed;
+				else TC_PrimeMovingFor = 0;
+			}
+			// ending on movement, the on time is the longest prime may run while stopped (as RC)
+			if (!TCset.PrimeEndOnMove || TC_PrimeMovingFor == 0) TC_PrimeCountedMs += elapsed;
+
+			if (TCset.PrimeEndOnMove && TC_PrimeMovingFor >= TC_PrimeMovingMs)
+			{
+				TC_StopPrime(TC_PRIME_END_MOVING);	// TC control carries on with master on
+			}
+			else if (TC_PrimeCountedMs >= static_cast<uint32_t>(TCset.PrimeTimeS) * 1000UL)
+			{
+				TC_StopPrime(TC_PRIME_END_TIME);
+			}
+		}
+	}
+}
+
+// seconds of on time left, rounded up (the VT's countdown)
+uint16_t TC_PrimeSecondsLeft()
+{
+	uint32_t total = static_cast<uint32_t>(TCset.PrimeTimeS) * 1000UL;
+	uint32_t left = (TC_PrimeCountedMs < total) ? total - TC_PrimeCountedMs : 0;
+	return static_cast<uint16_t>((left + 999) / 1000);
+}
+
+// why prime ended last, once (the VT's message); TC_PRIME_END_NONE when there is nothing new
+uint8_t TC_PrimeTakeEndReason()
+{
+	uint8_t Result = TC_PrimeEndReason;
+	TC_PrimeEndReason = TC_PRIME_END_NONE;
+	return Result;
+}
+
+// the speed a bin's target uses (T4): while priming and stopped the prime speed x prime % (RC's Props.Speed_KMH:
+// the rate is proportional to speed), else the real speed. Area, the actual rate and DDI 116 keep the real speed (D3).
+float TC_TargetSpeedKmh()
+{
+	float Result = SPEED_GetKmh();
+	if (TC_PrimeOn && Result < TC_PrimeStoppedKmh) Result = TCset.PrimeSpeedKmh * TCset.PrimeRatePct / 100.0f;
+	return Result;
+}
+
+// the Prime page's Save (Prime_Isobus_Design.md V4): all or nothing, not while priming
+const char* TC_SetPrime(uint8_t Pct, float SpeedKmh, uint16_t TimeS, uint8_t EndOnMove, float EndKmh, uint8_t Show)
+{
+	const char* Result = nullptr;
+	if (TC_PrimeOn) Result = "Stop prime first";
+	else if (Pct > TC_PrimeMaxPct) Result = "Rate % out of range";
+	else if (!(SpeedKmh >= TC_CalMinSpeed && SpeedKmh <= TC_CalMaxSpeed)) Result = "Speed out of range";
+	else if (TimeS > TC_PrimeMaxTimeS) Result = "Time out of range";
+	else if (!(EndKmh >= TC_PrimeMinEndKmh && EndKmh <= TC_PrimeMaxEndKmh)) Result = "End speed out of range";
+	else
+	{
+		TCset.PrimeRatePct = Pct;
+		TCset.PrimeSpeedKmh = SpeedKmh;
+		TCset.PrimeTimeS = TimeS;
+		TCset.PrimeEndOnMove = EndOnMove ? 1 : 0;
+		TCset.PrimeEndSpeedKmh = EndKmh;
+		TCset.PrimeShowButton = Show ? 1 : 0;
+		TC_SaveSettings();
+		Serial.println(F("TC: prime settings saved"));
+	}
+	return Result;
+}
+
+// the master and section switches gate the TC's sections; while priming, every section not switched off (T3)
+void TC_GateSections()
+{
+	byte SwLo, SwHi;
+	TC_SwitchedSections(SwLo, SwHi);
+	uint16_t on = TC_PrimeOn ? TC_PrimeSections() : static_cast<uint16_t>(SwLo | (static_cast<uint16_t>(SwHi) << 8));
+	if (!MasterOn) on = 0;
+	RelayLo = on & 0xFF;
+	RelayHi = (on >> 8) & 0xFF;
+}
+
 bool TC_SectionSwitchOn(uint8_t s)
 {
 	return (s < TCmaxSections) && !bitRead(TC_SectionSwitchOff, s);
@@ -2323,7 +2595,7 @@ float TC_ActiveWidthM()
 float TC_TargetUPM(uint8_t r)
 {
 	float Result = 0.0f;
-	float speedKmh = SPEED_GetKmh();
+	float speedKmh = TC_TargetSpeedKmh();	// the prime speed while priming and stopped (Prime_Isobus_Design.md T4)
 	float widthM = TC_ActiveWidthM();
 	float Rate = TC_EffectiveRate(r);
 	if (MasterOn && TC_ProductOn(r) && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
@@ -2339,7 +2611,7 @@ float TC_TargetUPM(uint8_t r)
 bool TC_MinActive(uint8_t r)
 {
 	bool Result = false;
-	float speedKmh = SPEED_GetKmh();
+	float speedKmh = TC_TargetSpeedKmh();	// as TC_TargetUPM
 	float widthM = TC_ActiveWidthM();
 	float Rate = TC_EffectiveRate(r);
 	if (r < TCmaxRates && MasterOn && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
@@ -2758,16 +3030,19 @@ uint32_t TC_EncodeWorkState(uint8_t lo, uint8_t hi)
 }
 
 // TC_DrivenLo/Hi (set in Relays.ino) are the sections actually driven; the relay outputs also carry master, bypass ...
+// Reported as TC_ReportedLo/Hi: none while priming (§ 10)
 void TC_ReportActualSectionState(bool force)
 {
 	if (TC_ProcessDataReady())
 	{
-		const bool changed = (TC_DrivenLo != TC_LastReportedActualLo) || (TC_DrivenHi != TC_LastReportedActualHi);
+		const uint8_t lo = TC_ReportedLo();
+		const uint8_t hi = TC_ReportedHi();
+		const bool changed = (lo != TC_LastReportedActualLo) || (hi != TC_LastReportedActualHi);
 		const uint32_t since = millis() - TC_LastActualSectionReport;
 		if (force || (since >= 250 && (changed || since >= 2000)))
 		{
-			TC_LastReportedActualLo = TC_DrivenLo;
-			TC_LastReportedActualHi = TC_DrivenHi;
+			TC_LastReportedActualLo = lo;
+			TC_LastReportedActualHi = hi;
 			TC_LastActualSectionReport = millis();
 			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualCondensedWorkState1_16));
 			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, TC_DDI_ACTUAL_WIDTH);	// the width changes with the sections
@@ -2790,10 +3065,7 @@ void TC_ApplyCondensedWorkState(int32_t value)
 	// the operator's master and section switches gate the TC's sections (TC_Update)
 	TC_SectionLo = Lo;
 	TC_SectionHi = Hi;
-	byte SwLo, SwHi;
-	TC_SwitchedSections(SwLo, SwHi);
-	RelayLo = MasterOn ? SwLo : 0;
-	RelayHi = MasterOn ? SwHi : 0;
+	TC_GateSections();		// while priming the sections stay on (Prime_Isobus_Design.md T3)
 	TC_RefreshCommandTime();
 	TC_ReportActualSectionState(true);
 }
@@ -2809,7 +3081,7 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			Result = true;
 			if (DDI == static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualCondensedWorkState1_16))
 			{
-				value = static_cast<std::int32_t>(TC_EncodeWorkState(TC_DrivenLo, TC_DrivenHi));
+				value = static_cast<std::int32_t>(TC_EncodeWorkState(TC_ReportedLo(), TC_ReportedHi()));	// none while priming (§ 10)
 			}
 			else if (DDI == static_cast<std::uint16_t>(isobus::DataDescriptionIndex::SetpointCondensedWorkState1_16))
 			{
@@ -2821,11 +3093,12 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			}
 			else if (DDI == static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualWorkState))
 			{
-				value = TC_WorkStateOn() ? 1 : 0;	// the implement's work state = master (both modes), 0 while calibrating
+				value = TC_WorkStateOn() ? 1 : 0;	// the implement's work state = master (both modes), 0 while calibrating or priming
 			}
 			else if (DDI == TC_DDI_ACTUAL_WIDTH)
 			{
-				value = static_cast<std::int32_t>(TC_ActiveWidthM() * 1000.0f + 0.5f);	// mm: the width the rates use
+				// mm: the width the rates use; 0 while priming, as its sections are reported off (§ 10)
+				value = TC_PrimeOn ? 0 : static_cast<std::int32_t>(TC_ActiveWidthM() * 1000.0f + 0.5f);
 			}
 			else
 			{
@@ -3278,6 +3551,38 @@ void TC_PrintStatus()
 	}
 	Serial.print(F(", gate "));
 	Serial.println(PressureGateLatched ? F("latched") : (PressureGateActive ? F("active") : F("idle")));
+	// Prime_Isobus_Design.md T1 / T5
+	Serial.print(F("  prime "));
+	if (TC_PrimeArmed)
+	{
+		Serial.print(F("armed ("));
+		Serial.print(TC_PrimeArmSecondsLeft());
+		Serial.print(F(" s), "));
+	}
+	else Serial.print(TC_PrimeOn ? F("on, ") : F("off, "));
+	if (TC_PrimeOn)
+	{
+		Serial.print(TC_PrimeSecondsLeft());
+		Serial.print(F(" s left, sections 0x"));
+		Serial.print(TC_PrimeSections(), HEX);
+		Serial.print(F(", target speed "));
+		Serial.print(TC_TargetSpeedKmh(), 2);
+		Serial.print(F(" km/h; "));
+	}
+	Serial.print(TCset.PrimeRatePct);
+	Serial.print(F(" % at "));
+	Serial.print(TCset.PrimeSpeedKmh, 1);
+	Serial.print(F(" km/h, "));
+	Serial.print(TCset.PrimeTimeS);
+	Serial.print(F(" s, end on movement "));
+	if (TCset.PrimeEndOnMove)
+	{
+		Serial.print(F("at "));
+		Serial.print(TCset.PrimeEndSpeedKmh, 1);
+		Serial.print(F(" km/h"));
+	}
+	else Serial.print(F("off"));
+	Serial.println(TCset.PrimeShowButton ? F(", button shown") : F(", button hidden"));
 	if (TC_CalActive)
 	{
 		Serial.print(F("  calibration open, test speed "));
@@ -3390,6 +3695,7 @@ void TC_PrintStatus()
 //   c           calibration run start / stop: each selected bin runs step 1 if not locked, else the catch test
 //   C<bin>      calibration lock on / off (locked: the next run is the catch test, so locking skips step 1)
 //   m<bin> <a>  calibration: the measured catch, L, kg or seeds (Save on the VT)
+//   P           prime: as the VT's Prime button (Prime_Isobus_Design.md T5 / § 9): stop, disarm, arm (master off) or start
 //   ?           status
 // Bench tools for the Group 2 step 3 tests (TC_RX_DDIS):
 //   r<bin>      refuse the next 158 = 1 (answer 0)
@@ -3415,6 +3721,16 @@ void TC_SerialCommands()
 				if (Cmd == 'M')
 				{
 					TC_SetMaster(!MasterOn);
+				}
+				else if (Cmd == 'P')
+				{
+					// as the VT's Prime button: stop, disarm, arm (master off) or start
+					const char* error = TC_PressPrime();
+					if (error != nullptr)
+					{
+						Serial.print(F("TC: prime refused: "));
+						Serial.println(error);
+					}
 				}
 				else if (Cmd == 'o' && BinOk)
 				{
@@ -3560,11 +3876,10 @@ void TC_Update()
 	}
 
 	// the operator's master and section switches gate the TC's sections (a switched-off section
-	// stops here at once, without waiting for AOG; also with an OEM TC)
-	byte SwLo, SwHi;
-	TC_SwitchedSections(SwLo, SwHi);
-	RelayLo = MasterOn ? SwLo : 0;
-	RelayHi = MasterOn ? SwHi : 0;
+	// stops here at once, without waiting for AOG; also with an OEM TC). Prime first: it may end here (master off,
+	// time, moving), and while it runs every section not switched off is on (Prime_Isobus_Design.md T2 / T3)
+	TC_PrimeUpdate();
+	TC_GateSections();
 
 	// manual drives only with master and a section on (Q1, D3: no application without the TC's sections)
 	bool CanApply = MasterOn && (RelayLo || RelayHi);

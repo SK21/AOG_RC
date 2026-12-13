@@ -90,6 +90,12 @@ const uint16_t VT_ID_FONT_LARGE = 101;		// 16 x 24
 const uint16_t VT_ID_FONT_SMALL = 102;		// 8 x 12
 const uint16_t VT_ID_FONT_DENSITY = 103;	// 12 x 16, the "Density" label: grey when disabled (§ 21.10)
 const uint16_t VT_ID_FONT_DENSITY_VALUE = 104;	// 12 x 16, the "Density value" label
+// 12 x 16, a value's label and unit, greyed with its disabled input while its switch is off (user 2026-12-13: greyed,
+// not hidden, as density)
+const uint16_t VT_ID_FONT_MINVALUE = 140;		// product settings: the minimum's value (minimum Off)
+const uint16_t VT_ID_FONT_BAND = 141;			// product settings: the rate alarm's band (alarm Off)
+const uint16_t VT_ID_FONT_PM_END = 142;			// Prime page: the end speed (end on movement Off)
+const uint16_t VT_ID_FONT_PRIME = 143;			// 12 x 16, the Prime button's label: white, black on yellow (armed, as the keys K3)
 const uint16_t VT_ID_FONT_BUTTON = 105;		// 12 x 16 white: text on a teal button face (§ 21.17)
 const uint16_t VT_ID_FONT_KEY = 106;		// 12 x 16 white: labels of the stateless (teal) soft keys (K1)
 // key fonts are used by keys only (K2a): AgIsoVirtualTerminal seems to scale a font object once, where first drawn,
@@ -196,7 +202,7 @@ const uint16_t VT_ID_WIDTH_LABEL = 2405;
 const uint16_t VT_ID_WIDTH = 2406;
 const uint16_t VT_ID_WIDTH_VAR = 2407;
 const uint16_t VT_ID_WIDTH_UNIT = 2408;
-const uint16_t VT_ID_PRESSURE = 2409;		// VT_Pressure_Design.md § 3.5: "250 kPa" bottom right, on the speed / width line; blank with no reading
+const uint16_t VT_ID_PRESSURE = 2409;		// VT_Pressure_Design.md § 3.5: "250 kPa" on the speed / width line, after the width (bottom right until 2026-12-13); blank with no reading
 
 // Pressure page (VT_Pressure_Design.md § 3.7, Setup's Press key): staged values, Save keeps them
 const uint16_t VT_ID_MASK_PRESSURE = 1015;
@@ -249,6 +255,48 @@ const uint8_t VT_RL_NOTE_LENGTH = 56;			// 8 px a character in 470
 // the list's order -> the stored type (RC's RelayTypes values, TC_RLY_*)
 const uint8_t VT_RlTypeOfIndex[VT_RL_TYPES] = { TC_RLY_SECTION, TC_RLY_MASTER, TC_RLY_BYPASS, TC_RLY_SLAVE,
 	TC_RLY_INV_SECTION, TC_RLY_INV_MASTER, TC_RLY_POWER, TC_RLY_NONE };
+
+// Prime page (Prime_Isobus_Design.md V4, Setup's Prime key): a line every 40 from y 60, as the Pressure page; staged
+// values, Save keeps them
+const uint16_t VT_ID_MASK_PRIME = 1017;
+const uint16_t VT_ID_SKM_PRIME = 1117;
+const uint16_t VT_ID_PM_TITLE = 4200;
+const uint16_t VT_ID_PM_LABEL_BASE = 4201;		// 4201-4206, VT_PM_LINES labels
+const uint16_t VT_ID_PM_INPUT_BASE = 4210;		// + field: inputs 4210-4213 (VT_PM_PCT ... VT_PM_END)
+const uint16_t VT_ID_PM_VAR_BASE = 4215;		// + field: their variables 4215-4218
+const uint16_t VT_ID_PM_UNIT_PCT = 4220;		// "%"
+const uint16_t VT_ID_PM_UNIT_TIME = 4221;		// "s"
+const uint16_t VT_ID_PM_UNIT_SPEED = 4222;		// "km/h" / "mph" beside the prime speed
+const uint16_t VT_ID_PM_UNIT_END = 4223;		// ... and the end speed
+const uint16_t VT_ID_PM_ENDMOVE = 4230;			// on / off button: end on movement
+const uint16_t VT_ID_PM_ENDMOVE_TEXT = 4231;
+const uint16_t VT_ID_PM_ENDMOVE_FILL = 4232;
+const uint16_t VT_ID_PM_ENDMOVE_FACE = 4233;
+const uint16_t VT_ID_PM_SHOW = 4234;			// on / off button: the Prime button shown
+const uint16_t VT_ID_PM_SHOW_TEXT = 4235;
+const uint16_t VT_ID_PM_SHOW_FILL = 4236;
+const uint16_t VT_ID_PM_SHOW_FACE = 4237;
+const uint8_t VT_KEYCODE_PM_ENDMOVE = 93;
+const uint8_t VT_KEYCODE_PM_SHOW = 94;
+const uint8_t VT_PM_PCT = 0;					// number fields, in page order
+const uint8_t VT_PM_SPEED = 1;
+const uint8_t VT_PM_TIME = 2;
+const uint8_t VT_PM_END = 3;
+const uint8_t VT_PM_FIELDS = 4;
+const uint8_t VT_PM_LINES = 6;					// rate, speed, time, end on movement, end speed, Prime button
+// the Prime button (§ 4a): in the footer the run and product pages share, between the width and the pressure
+const uint16_t VT_ID_PRIME_C = 4240;			// its container: hidden when the Prime page's switch is off
+const uint16_t VT_ID_PRIME_BTN = 4241;
+const uint16_t VT_ID_PRIME_LABEL = 4242;
+const uint16_t VT_ID_PRIME_FILL = 4243;			// teal, green while priming
+const uint16_t VT_ID_PRIME_FACE = 4244;
+const uint8_t VT_KEYCODE_PRIME = 92;
+const uint16_t VT_PRIME_WIDTH = 100;
+const uint16_t VT_PRIME_HEIGHT = 28;
+// bottom right on the speed / width line; the pressure moved into the gap after the width (user 2026-12-13: swapped)
+const int16_t VT_PRIME_X = 376;					// to 476 of the 480 mask, as the pressure was (480 - 96 - 4)
+const int16_t VT_PRIME_Y = 404;					// on the speed / width line (y 410, 16 high)
+const int16_t VT_PRESSURE_X = 262;				// 96 wide, right-aligned: 262-358 (the width unit ends at 249)
 
 // product page: label k at 2500 + k, value objects below
 const uint16_t VT_ID_P_TITLE = 2490;
@@ -444,7 +492,7 @@ const uint16_t VT_ID_SET_ALARM = 3490;			// button On / Off
 const uint16_t VT_ID_SET_ALARM_TEXT = 3491;
 const uint16_t VT_ID_SET_ALARM_FILL = 3492;
 const uint16_t VT_ID_SET_ALARM_FACE = 3493;
-const uint16_t VT_ID_SET_BAND_CONTAINER = 3494;	// hidden with the alarm off
+const uint16_t VT_ID_SET_BAND_CONTAINER = 3494;	// greyed with the alarm off (was hidden until 2026-12-13)
 const uint16_t VT_ID_SET_BAND = 3495;			// input number, whole %, 0-60
 const uint16_t VT_ID_SET_BAND_VAR = 3496;
 const uint16_t VT_ID_SET_BAND_UNIT = 3497;		// "%"
@@ -493,7 +541,7 @@ const uint16_t VT_ID_SET_DENSITY_VAR = 3429;
 const uint16_t VT_ID_SET_DENSITY_UNIT = 3430;
 const uint16_t VT_ID_SET_MINMODE = 3431;
 const uint16_t VT_ID_SET_MINMODE_VAR = 3432;
-const uint16_t VT_ID_SET_MINVALUE_CONTAINER = 3433;	// hidden with the minimum off
+const uint16_t VT_ID_SET_MINVALUE_CONTAINER = 3433;	// greyed with the minimum off (was hidden until 2026-12-13)
 const uint16_t VT_ID_SET_MINVALUE = 3434;		// input number, tenths of the product unit per minute or of km/h, mph
 const uint16_t VT_ID_SET_MINVALUE_VAR = 3435;
 const uint16_t VT_ID_SET_MINVALUE_UNIT = 3436;
@@ -553,6 +601,7 @@ enum VT_Key : uint8_t
 	VT_KEY_RESET,		// PID, PID 2, More and Relays pages: asks, then that page's settings back to the defaults
 	VT_KEY_RELAYS,		// Setup page: the Relays page (ISOBUS_Relay_Types_Design.md); its Save is VT_KEY_CAL_SAVE
 	VT_KEY_RENUMBER,	// Relays page: as RC's Renumber, from the row changed last
+	VT_KEY_PRIME,		// Setup page: the Prime page (Prime_Isobus_Design.md V5); its Save is VT_KEY_CAL_SAVE
 	VT_KEY_COUNT
 };
 
@@ -634,6 +683,19 @@ uint8_t VT_RlLastRow = 0;		// the row changed last: Renumber starts there (RC's 
 uint32_t VT_SentRlType[TC_RELAYS];
 uint32_t VT_SentRlSec[TC_RELAYS];
 uint32_t VT_SentRlSecShown[TC_RELAYS];
+// Prime page (Prime_Isobus_Design.md V4): the staged settings, Save keeps them; numbers as the page shows them
+float VT_PmEdit[VT_PM_FIELDS];	// %, km/h, s, km/h (stored units)
+uint8_t VT_PmEndOnMove = 0;
+uint8_t VT_PmShow = 1;
+bool VT_PmEdited = false;
+uint32_t VT_SentPm[VT_PM_FIELDS];
+uint32_t VT_SentPmEndMove;
+uint32_t VT_SentPmShow;
+uint32_t VT_SentPmEndEnabled;	// the end speed greyed while end on movement is Off (user 2026-12-13)
+uint32_t VT_SentPmEndColour;
+uint32_t VT_SentPrimeShown;		// the Prime button (§ 4a)
+uint32_t VT_SentPrimeColour;
+uint32_t VT_SentPrimeLabel;		// its label's colour (§ 9: black on yellow)
 uint32_t VT_SentWShown[VT_SECTIONS];
 uint32_t VT_SentWWidth[VT_SECTIONS];
 uint32_t VT_SentKeyColour[VT_KEY_COUNT];
@@ -663,7 +725,7 @@ const uint8_t VT_SET_SENT_DENSITY = 3;
 const uint8_t VT_SET_SENT_DENSITYON_ENABLED = 4;	// unused since the density button (its face goes grey instead)
 const uint8_t VT_SET_SENT_MINMODE = 5;
 const uint8_t VT_SET_SENT_MINVALUE = 6;
-const uint8_t VT_SET_SENT_MINVALUE_SHOWN = 7;
+const uint8_t VT_SET_SENT_MINVALUE_SHOWN = 7;		// since 2026-12-13: the min value input enabled (greyed, not hidden)
 const uint8_t VT_SET_SENT_DENSITY_ENABLED = 8;
 const uint8_t VT_SET_SENT_DENSITY_COLOUR = 9;
 const uint8_t VT_SET_SENT_DENSITY_VALUE_COLOUR = 10;
@@ -674,7 +736,7 @@ const uint8_t VT_SET_SENT_DENSITY_KG_ENABLED = 14;
 // 15 unused (was the tank size, now on the tank page: VT_SentTSize)
 const uint8_t VT_SET_SENT_ALARM = 16;			// § 28 V1
 const uint8_t VT_SET_SENT_BAND = 17;
-const uint8_t VT_SET_SENT_BAND_SHOWN = 18;
+const uint8_t VT_SET_SENT_BAND_SHOWN = 18;		// since 2026-12-13: the band input enabled (greyed, not hidden)
 const uint8_t VT_SET_SENT_ENABLED = 19;			// § 7.3
 const uint8_t VT_SET_SENT_TONE = 20;			// § 7.4, sent on the Setup page
 const uint8_t VT_SET_SENT_RATE_SHOWN = 21;		// Fan_Monitor_Design.md
@@ -682,7 +744,9 @@ const uint8_t VT_SET_SENT_FAN_SHOWN = 22;
 const uint8_t VT_SET_SENT_FAN_PPR = 23;
 const uint8_t VT_SET_SENT_FAN_LOW = 24;
 const uint8_t VT_SET_SENT_FAN_HIGH = 25;
-const uint8_t VT_SET_SENT_COUNT = 26;
+const uint8_t VT_SET_SENT_MINVALUE_COLOUR = 26;	// the min value's label and unit greyed
+const uint8_t VT_SET_SENT_BAND_COLOUR = 27;		// the band's label and unit greyed
+const uint8_t VT_SET_SENT_COUNT = 28;
 uint32_t VT_SentSet[VT_SET_SENT_COUNT];
 uint32_t VT_SentPid[VT_PID_FIELDS];
 uint32_t VT_SentPidTimedShown;
@@ -804,6 +868,10 @@ enum VT_Slot : uint8_t
 	VT_SLOT_SET_ALARM,
 	VT_SLOT_SET_ENABLED,
 	VT_SLOT_SET_TONE,
+	VT_SLOT_PM_ENDMOVE,			// Prime page: the on / off buttons' text (Prime_Isobus_Design.md V4)
+	VT_SLOT_PM_SHOW,
+	VT_SLOT_PM_SPEED_UNIT,		// Prime page: km/h / mph
+	VT_SLOT_PM_END_UNIT,
 	VT_SLOT_COUNT
 };
 
@@ -1222,6 +1290,7 @@ FLASHMEM void VT_BuildProductSettings()
 		uint16_t font = VT_ID_FONT_NORMAL;
 		if (k == VT_SET_LINE_DENSITY - 1) font = VT_ID_FONT_DENSITY;
 		else if (k == VT_SET_LINE_DENSITY) font = VT_ID_FONT_DENSITY_VALUE;
+		else if (k == VT_SET_LINE_MINVALUE) font = VT_ID_FONT_MINVALUE;	// greyed with the minimum Off
 		w.OutputString(VT_ID_SET_LABEL_BASE + k, 180, 20, font, strlen(SetLabel[k]), SetLabel[k]);
 	}
 	w.InputString(VT_ID_SET_NAME, 160, 28, VT_ID_FONT_NORMAL, TC_NameLength);
@@ -1275,11 +1344,11 @@ FLASHMEM void VT_BuildProductSettings()
 	w.Container(VT_ID_SET_MINVALUE_CONTAINER, VT_MASK_SIZE, 28 + 2 * VT_FRAME, minValue, 4);
 	w.InputNumber(VT_ID_SET_MINVALUE, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_MINVALUE_VAR, 0, 1000000UL, 0.1f, 1);	// 0 - 100,000 (TC_MaxMinValue)
 	w.NumberVariable(VT_ID_SET_MINVALUE_VAR);
-	w.OutputString(VT_ID_SET_MINVALUE_UNIT, 132, 20, VT_ID_FONT_NORMAL, 11, "");		// "Imp Gal/min" or km/h
+	w.OutputString(VT_ID_SET_MINVALUE_UNIT, 132, 20, VT_ID_FONT_MINVALUE, 11, "");		// "Imp Gal/min" or km/h
 
 	// § 28 V1: rate alarm. "±" is 0xB1 in the VT's ISO 8859-1 font
 	w.OutputString(VT_ID_SET_ALARM_LABEL, 180, 20, VT_ID_FONT_NORMAL, 10, "Rate alarm");
-	w.OutputString(VT_ID_SET_BAND_LABEL, 180, 20, VT_ID_FONT_NORMAL, 6, "Band \xB1");
+	w.OutputString(VT_ID_SET_BAND_LABEL, 180, 20, VT_ID_FONT_BAND, 6, "Band \xB1");	// greyed with the alarm Off
 	const VT_Child band[] = {
 		{ VT_ID_SET_BAND_LABEL, 5, 6 + VT_FRAME },
 		{ VT_ID_FRAME_28, 200 - VT_FRAME, 0 },
@@ -1288,7 +1357,7 @@ FLASHMEM void VT_BuildProductSettings()
 	w.Container(VT_ID_SET_BAND_CONTAINER, VT_MASK_SIZE, 28 + 2 * VT_FRAME, band, 4);
 	w.InputNumber(VT_ID_SET_BAND, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_BAND_VAR, 0, TC_MaxAlarmBand, 1.0f, 0);	// 0-60 %
 	w.NumberVariable(VT_ID_SET_BAND_VAR);
-	w.OutputString(VT_ID_SET_BAND_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
+	w.OutputString(VT_ID_SET_BAND_UNIT, 24, 20, VT_ID_FONT_BAND, 1, "%");
 	// § 7.3 / 7.4: product enable; note and refusal sound (on the Setup page)
 	w.OutputString(VT_ID_SET_ENABLED_LABEL, 180, 20, VT_ID_FONT_NORMAL, 7, "Product");
 	w.OutputString(VT_ID_SET_TONE_LABEL, 180, 20, VT_ID_FONT_NORMAL, 12, "Message beep");
@@ -1477,6 +1546,57 @@ FLASHMEM void VT_BuildPressure()
 	w.OutputString(VT_ID_PR_NOW, 120, 20, VT_ID_FONT_NORMAL, 10, "");
 }
 
+// Prime_Isobus_Design.md V4: the Prime page (Setup's Prime key), laid out as the Pressure page: a line every 40 from
+// y 60, label at x 5, value at x 220, unit at x 340. Speeds in tenths of km/h or mph (§ 26). The inputs and the two
+// on / off buttons hold staged values: Save (VT_KEY_CAL_SAVE) keeps them.
+FLASHMEM void VT_BuildPrime()
+{
+	VT_Writer w(VT_Pool);
+	const char* Label[VT_PM_LINES] = { "Prime rate", "Prime speed", "On time", "End on movement", "End speed", "Prime button" };
+	VT_Child page[1 + VT_PM_LINES + 2 * VT_PM_FIELDS + 4 + 2 + 1];
+	uint8_t n = 0;
+	page[n++] = { VT_ID_PM_TITLE, 0, 8 };
+	for (uint8_t k = 0; k < VT_PM_LINES; k++) page[n++] = { static_cast<uint16_t>(VT_ID_PM_LABEL_BASE + k), 5, static_cast<int16_t>(66 + 40 * k) };
+	// lines 0, 1, 2 and 4: the number inputs (frames § 21.12) and their units
+	const uint8_t FieldLine[VT_PM_FIELDS] = { 0, 1, 2, 4 };
+	const uint16_t FieldUnit[VT_PM_FIELDS] = { VT_ID_PM_UNIT_PCT, VT_ID_PM_UNIT_SPEED, VT_ID_PM_UNIT_TIME, VT_ID_PM_UNIT_END };
+	for (uint8_t f = 0; f < VT_PM_FIELDS; f++)
+	{
+		int16_t y = 60 + 40 * FieldLine[f];
+		page[n++] = { VT_ID_FRAME_28, 220 - VT_FRAME, static_cast<int16_t>(y - VT_FRAME) };
+		page[n++] = { static_cast<uint16_t>(VT_ID_PM_INPUT_BASE + f), 220, y };
+		page[n++] = { FieldUnit[f], 340, static_cast<int16_t>(y + 6) };
+	}
+	// lines 3 and 5: the on / off buttons (as the product settings' ones)
+	page[n++] = { VT_ID_PM_ENDMOVE, 220, 60 + 40 * 3 - 2 };
+	page[n++] = { VT_ID_PM_SHOW, 220, 60 + 40 * 5 - 2 };
+	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
+	w.DataMask(VT_ID_MASK_PRIME, VT_ID_SKM_PRIME, page, n);
+	w.OutputString(VT_ID_PM_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 12, "Primed Start", VT_CENTRE_MIDDLE);	// RC's page name (user 2026-12-13)
+	// the end speed's label and unit have their own font: greyed with its disabled input while end on movement is Off
+	for (uint8_t k = 0; k < VT_PM_LINES; k++) w.OutputString(VT_ID_PM_LABEL_BASE + k, 210, 20, (k == 4) ? VT_ID_FONT_PM_END : VT_ID_FONT_NORMAL, strlen(Label[k]), Label[k]);
+	// the VT keeps them in range; the board checks the km/h range on Save (the shown unit may be mph)
+	w.InputNumber(VT_ID_PM_INPUT_BASE + VT_PM_PCT, 110, 28, VT_ID_FONT_NORMAL, VT_ID_PM_VAR_BASE + VT_PM_PCT, 0, TC_PrimeMaxPct, 1.0f, 0);
+	w.InputNumber(VT_ID_PM_INPUT_BASE + VT_PM_SPEED, 110, 28, VT_ID_FONT_NORMAL, VT_ID_PM_VAR_BASE + VT_PM_SPEED, 1, 400, 0.1f, 1);
+	w.InputNumber(VT_ID_PM_INPUT_BASE + VT_PM_TIME, 110, 28, VT_ID_FONT_NORMAL, VT_ID_PM_VAR_BASE + VT_PM_TIME, 0, TC_PrimeMaxTimeS, 1.0f, 0);
+	w.InputNumber(VT_ID_PM_INPUT_BASE + VT_PM_END, 110, 28, VT_ID_FONT_NORMAL, VT_ID_PM_VAR_BASE + VT_PM_END, 1, 50, 0.1f, 1);
+	for (uint8_t f = 0; f < VT_PM_FIELDS; f++) w.NumberVariable(VT_ID_PM_VAR_BASE + f);
+	w.OutputString(VT_ID_PM_UNIT_PCT, 48, 20, VT_ID_FONT_NORMAL, 1, "%");
+	w.OutputString(VT_ID_PM_UNIT_TIME, 48, 20, VT_ID_FONT_NORMAL, 1, "s");
+	w.OutputString(VT_ID_PM_UNIT_SPEED, 60, 20, VT_ID_FONT_NORMAL, 4, "km/h");
+	w.OutputString(VT_ID_PM_UNIT_END, 60, 20, VT_ID_FONT_PM_END, 4, "km/h");
+	const uint16_t Toggles[2][5] = {
+		{ VT_ID_PM_ENDMOVE, VT_ID_PM_ENDMOVE_TEXT, VT_ID_PM_ENDMOVE_FILL, VT_ID_PM_ENDMOVE_FACE, VT_KEYCODE_PM_ENDMOVE },
+		{ VT_ID_PM_SHOW, VT_ID_PM_SHOW_TEXT, VT_ID_PM_SHOW_FILL, VT_ID_PM_SHOW_FACE, VT_KEYCODE_PM_SHOW } };
+	for (uint8_t i = 0; i < 2; i++)
+	{
+		w.FillAttributes(Toggles[i][2], VT_TEAL);
+		w.Rectangle(Toggles[i][3], VT_TOGGLE_WIDTH, VT_TOGGLE_HEIGHT, VT_ID_LINE_EDGE, Toggles[i][2], VT_SUPPRESS_TOP_LEFT);
+		w.Button(Toggles[i][0], VT_TOGGLE_WIDTH, VT_TOGGLE_HEIGHT, static_cast<uint8_t>(Toggles[i][4]), Toggles[i][1], 12, 6, Toggles[i][3], VT_TEAL);
+		w.OutputString(Toggles[i][1], 96, 20, VT_ID_FONT_BUTTON, 8, "");
+	}
+}
+
 // ISOBUS_Relay_Types_Design.md § 4.3: the Relays page (Setup's Relays key), laid out as the Sections page. Row i at
 // x 5 (1-8) or 250 (9-16), y 108 + 40 (i % 8): number (30, right-aligned), type list (110, in the 110 x 28 input
 // frame), the section input (44) in its own container, shown for Section and Inv Sec only. The note under the rows.
@@ -1579,6 +1699,10 @@ FLASHMEM void VT_BuildPool()
 	w.Rectangle(VT_ID_FFRAME_276, 276 + 2 * VT_FRAME, 20 + 2 * VT_FRAME, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
 	w.FontAttributes(VT_ID_FONT_DENSITY, VT_FONT_12X16);
 	w.FontAttributes(VT_ID_FONT_DENSITY_VALUE, VT_FONT_12X16);
+	w.FontAttributes(VT_ID_FONT_MINVALUE, VT_FONT_12X16);
+	w.FontAttributes(VT_ID_FONT_BAND, VT_FONT_12X16);
+	w.FontAttributes(VT_ID_FONT_PM_END, VT_FONT_12X16);
+	w.FontAttributes(VT_ID_FONT_PRIME, VT_FONT_12X16, VT_WHITE);
 	w.FontAttributes(VT_ID_FONT_PWM, VT_FONT_12X16);
 	w.LineAttributes(VT_ID_LINE_BLACK, VT_BLACK, 1);
 
@@ -1596,13 +1720,23 @@ FLASHMEM void VT_BuildPool()
 	w.Button(VT_ID_ALARM_BUTTON, VT_MASK_SIZE, VT_MESSAGE_BAR_HEIGHT, VT_KEYCODE_ALARM, VT_ID_ALARM_TEXT, 6, 7, VT_ID_ALARM_RECT, VT_RED);
 	w.OutputString(VT_ID_ALARM_TEXT, VT_MASK_SIZE - 12, 16, VT_ID_FONT_BUTTON, VT_MESSAGE_LENGTH, "");	// white on red
 
+	// the Prime button (Prime_Isobus_Design.md § 4a), on the run and product pages: its own fill so the face shows
+	// prime on (green) or off (teal); its container hidden in the pool, the scan shows it when the Prime page says so
+	const VT_Child prime[] = { { VT_ID_PRIME_BTN, 0, 0 } };
+	w.Container(VT_ID_PRIME_C, VT_PRIME_WIDTH, VT_PRIME_HEIGHT, prime, 1, true);
+	w.FillAttributes(VT_ID_PRIME_FILL, VT_TEAL);
+	w.Rectangle(VT_ID_PRIME_FACE, VT_PRIME_WIDTH, VT_PRIME_HEIGHT, VT_ID_LINE_EDGE, VT_ID_PRIME_FILL, VT_SUPPRESS_TOP_LEFT);
+	w.Button(VT_ID_PRIME_BTN, VT_PRIME_WIDTH, VT_PRIME_HEIGHT, VT_KEYCODE_PRIME, VT_ID_PRIME_LABEL, (VT_PRIME_WIDTH - 60) / 2, (VT_PRIME_HEIGHT - 16) / 2, VT_ID_PRIME_FACE, VT_TEAL);
+	w.OutputString(VT_ID_PRIME_LABEL, 60, 16, VT_ID_FONT_PRIME, 5, "Prime");
+
 	// data mask children
-	const uint8_t MaskCount = 1 + 5 + VT_ROWS + VT_SECTIONS + 7 + 1;	// title, heads, rows, sections, speed / width line + message bar, pressure (number variables are not children)
+	const uint8_t MaskCount = 1 + 5 + VT_ROWS + VT_SECTIONS + 7 + 1 + 1;	// title, heads, rows, sections, speed / width line + message bar, pressure, Prime (number variables are not children)
 	VT_Child mask[MaskCount];
 	uint8_t n = 0;
 	mask[n++] = { VT_ID_TITLE, 0, 10 };		// centred; the module is on the working set button; the keys show master, Rx and auto (§ 19)
-	// VT_Pressure_Design.md § 3.5: bottom right, centred on the speed / width line (20 px high vs 16)
-	mask[n++] = { VT_ID_PRESSURE, VT_MASK_SIZE - 96 - 4, 408 };
+	// VT_Pressure_Design.md § 3.5: on the speed / width line (20 px high vs 16), after the width since 2026-12-13
+	// (the Prime button took bottom right)
+	mask[n++] = { VT_ID_PRESSURE, VT_PRESSURE_X, 408 };
 	const int16_t HeadX[5] = { 5, 122, 202, 290, 384 };
 	for (uint8_t i = 0; i < 5; i++) mask[n++] = { static_cast<uint16_t>(VT_ID_HEAD_BASE + i), HeadX[i], 55 };
 	for (uint8_t r = 0; r < VT_ROWS; r++) mask[n++] = { VT_RowID(r, VT_ROW_CONTAINER), 0, static_cast<int16_t>(78 + 45 * r) };
@@ -1615,6 +1749,7 @@ FLASHMEM void VT_BuildPool()
 	mask[n++] = { VT_ID_WIDTH_LABEL, 137, 410 };
 	mask[n++] = { VT_ID_WIDTH, 189, 410 };		// one character more after the label: "100.0" fills its box (user 2026-12-06)
 	mask[n++] = { VT_ID_WIDTH_UNIT, 233, 410 };
+	mask[n++] = { VT_ID_PRIME_C, VT_PRIME_X, VT_PRIME_Y };	// Prime_Isobus_Design.md § 4a
 	mask[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK, VT_ID_SKM_RUN, mask, n);
 
@@ -1686,7 +1821,7 @@ FLASHMEM void VT_BuildPool()
 	// were cut off
 	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "Home", "Back", "Rx", "Auto\nRate", "Auto\nSec",
 		"Cal", "Start", "Lock", "Save", "Rate\nSetup", "PID", "PID 2", "Tank", "More", "Fill", "Reset\nQty", "Reset\nArea", "Yes", "No",
-		"Boom", "Same", "Press", "Reset", "Relays", "Re-\nnumber" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
+		"Boom", "Same", "Press", "Reset", "Relays", "Re-\nnumber", "Prime" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		// 12 x 16 (K1): the VT scales the 80 px key down to ~62 px, so 8 x 12 was too small; "Master" (6 x 12 = 72)
@@ -1717,7 +1852,7 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_RX,
 		VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_TANK, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// + / - are buttons beside PWM output (§ 21.18 P1); Tank (§ 23)
 	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_SECTIONS,
-		VT_ID_KEY_BASE + VT_KEY_PRESSURE, VT_ID_KEY_BASE + VT_KEY_RELAYS };	// § 24 U1, VT_Pressure_Design.md § 3.6, ISOBUS_Relay_Types_Design.md
+		VT_ID_KEY_BASE + VT_KEY_PRESSURE, VT_ID_KEY_BASE + VT_KEY_RELAYS, VT_ID_KEY_BASE + VT_KEY_PRIME };	// § 24 U1, VT_Pressure_Design.md § 3.6, ISOBUS_Relay_Types_Design.md, Prime_Isobus_Design.md V5
 	// ISOBUS_Relay_Types_Design.md § 4.3: as the Pressure page, Save keeps the staged values, Home or Back drops them
 	const uint16_t RelaysKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_RENUMBER,
 		VT_ID_KEY_BASE + VT_KEY_RESET, VT_ID_KEY_BASE + VT_KEY_BACK };
@@ -1739,9 +1874,10 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t FanKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// Fan_Monitor_Design.md
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT_FAN, FanKeys, 2);
 	w.SoftKeyMask(VT_ID_SKM_PSET_FAN, BackKeys, 2);		// a fan's settings: no Cal, PID, PID 2 or More
-	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 5);
+	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 6);
 	w.SoftKeyMask(VT_ID_SKM_RELAYS, RelaysKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_PRESSURE, PressureKeys, 3);
+	w.SoftKeyMask(VT_ID_SKM_PRIME, PressureKeys, 3);	// Prime_Isobus_Design.md V4: Home, Save, Back, as the Pressure page
 	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 6);
 	w.SoftKeyMask(VT_ID_SKM_TANK, TankKeys, 5);
@@ -1777,7 +1913,8 @@ FLASHMEM void VT_BuildPool()
 	page[n++] = { VT_ID_WIDTH_LABEL, 137, 410 };
 	page[n++] = { VT_ID_WIDTH, 189, 410 };
 	page[n++] = { VT_ID_WIDTH_UNIT, 233, 410 };
-	page[n++] = { VT_ID_PRESSURE, VT_MASK_SIZE - 96 - 4, 408 };
+	page[n++] = { VT_ID_PRESSURE, VT_PRESSURE_X, 408 };
+	page[n++] = { VT_ID_PRIME_C, VT_PRIME_X, VT_PRIME_Y };	// Prime_Isobus_Design.md § 4a: as the run page
 	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_PRODUCT, VT_ID_SKM_PRODUCT, page, n);
 	// the rate lines, at their page positions less 32
@@ -2080,6 +2217,7 @@ FLASHMEM void VT_BuildPool()
 	VT_BuildSections();
 	VT_BuildPressure();		// VT_Pressure_Design.md § 3.7
 	VT_BuildRelays();		// ISOBUS_Relay_Types_Design.md § 4.3
+	VT_BuildPrime();		// Prime_Isobus_Design.md V4
 
 	snprintf(VT_Label, sizeof(VT_Label), "RC%05lX", (unsigned long)(VT_CRC32(VT_Pool) & 0xFFFFF));
 }
@@ -2180,6 +2318,13 @@ FLASHMEM void VT_InitSlots()
 		VT_SetSlot(VT_SLOT_SET_DENSITYON + i, ToggleText[i], 8);
 		VT_Str[VT_SLOT_SET_DENSITYON + i].Centred = true;
 	}
+	// Prime_Isobus_Design.md V4: the Prime page's on / off buttons and speed units
+	VT_SetSlot(VT_SLOT_PM_ENDMOVE, VT_ID_PM_ENDMOVE_TEXT, 8);
+	VT_Str[VT_SLOT_PM_ENDMOVE].Centred = true;
+	VT_SetSlot(VT_SLOT_PM_SHOW, VT_ID_PM_SHOW_TEXT, 8);
+	VT_Str[VT_SLOT_PM_SHOW].Centred = true;
+	VT_SetSlot(VT_SLOT_PM_SPEED_UNIT, VT_ID_PM_UNIT_SPEED, 4);
+	VT_SetSlot(VT_SLOT_PM_END_UNIT, VT_ID_PM_UNIT_END, 4);
 }
 
 // text longer than the slot's string is cut to it (a centred one would otherwise pad wrongly)
@@ -2212,6 +2357,16 @@ void VT_ForgetPressureSent()
 	VT_SentSPUnit = VT_UNSENT;
 	VT_SentPrReading = VT_UNSENT;
 	for (uint8_t f = 0; f < VT_PR_FIELDS; f++) VT_SentPr[f] = VT_UNSENT;
+}
+
+// the Prime page's values are sent again (opened, an edit or Save)
+void VT_ForgetPrimeSent()
+{
+	for (uint8_t f = 0; f < VT_PM_FIELDS; f++) VT_SentPm[f] = VT_UNSENT;
+	VT_SentPmEndMove = VT_UNSENT;
+	VT_SentPmShow = VT_UNSENT;
+	VT_SentPmEndEnabled = VT_UNSENT;
+	VT_SentPmEndColour = VT_UNSENT;
 }
 
 // the Relays page's values are sent again (opened, Reset, Renumber or Save)
@@ -2275,6 +2430,10 @@ void VT_ForgetSent()
 	VT_ForgetSectionsSent();
 	VT_ForgetPressureSent();
 	VT_ForgetRelaysSent();
+	VT_ForgetPrimeSent();
+	VT_SentPrimeShown = VT_UNSENT;
+	VT_SentPrimeColour = VT_UNSENT;
+	VT_SentPrimeLabel = VT_UNSENT;
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		VT_SentKeyColour[k] = VT_UNSENT;
@@ -2570,6 +2729,7 @@ const char* VT_StateText(uint8_t r)
 		else if (TC_FanRPM(r) > 0.0f) Result = "Running";
 	}
 	else if (r < TCmaxRates && !VT_HasUnits(r)) Result = "No units";
+	else if (Applying[r] && TC_PrimeOn) Result = "Priming";	// Prime_Isobus_Design.md § 4a
 	else if (Applying[r]) Result = "Applying";
 	return Result;
 }
@@ -2811,6 +2971,12 @@ void VT_ScanFooter(uint8_t& budget)
 	float width = TC_ActiveWidthM();
 	if (VT_DistanceImperial()) width /= VT_M_PER_FT;
 	VT_SendNumber(VT_ID_WIDTH_VAR, VT_Tenths(width), VT_SentWidth, budget);	// m or ft
+
+	// the Prime button (Prime_Isobus_Design.md § 4a, § 9): shown as the Prime page says; green while priming, yellow
+	// while armed (black label there, as the keys), teal otherwise
+	VT_SendShown(VT_ID_PRIME_C, TCset.PrimeShowButton == 1, VT_SentPrimeShown, budget);
+	VT_SendColour(VT_ID_PRIME_FILL, TC_PrimeOn ? VT_GREEN : (TC_PrimeArmed ? VT_YELLOW : VT_TEAL), VT_SentPrimeColour, budget);
+	VT_SendFontColour(VT_ID_FONT_PRIME, (TC_PrimeArmed && !TC_PrimeOn) ? VT_BLACK : VT_WHITE, VT_SentPrimeLabel, budget);
 }
 
 // § 23 V1: Actual, Target, Tank, Area, bar; the PWM line in manual only (V2)
@@ -2907,6 +3073,34 @@ void VT_PressureLoadEdit()
 	VT_PrEdit[VT_PR_MAX] = TCset.PressMaxKpa;
 	VT_PrEdited = false;
 	VT_ForgetPressureSent();
+}
+
+// Prime_Isobus_Design.md V4: the page opens with the stored prime settings staged
+void VT_PrimeLoadEdit()
+{
+	VT_PmEdit[VT_PM_PCT] = TCset.PrimeRatePct;
+	VT_PmEdit[VT_PM_SPEED] = TCset.PrimeSpeedKmh;
+	VT_PmEdit[VT_PM_TIME] = TCset.PrimeTimeS;
+	VT_PmEdit[VT_PM_END] = TCset.PrimeEndSpeedKmh;
+	VT_PmEndOnMove = TCset.PrimeEndOnMove;
+	VT_PmShow = TCset.PrimeShowButton;
+	VT_PmEdited = false;
+	VT_ForgetPrimeSent();
+}
+
+// the staged prime settings: speeds in tenths of km/h or mph (§ 26), the on / off buttons' faces and text
+void VT_ScanPrime(uint8_t& budget)
+{
+	VT_SendNumber(VT_ID_PM_VAR_BASE + VT_PM_PCT, static_cast<uint32_t>(VT_PmEdit[VT_PM_PCT] + 0.5f), VT_SentPm[VT_PM_PCT], budget);
+	VT_SendNumber(VT_ID_PM_VAR_BASE + VT_PM_SPEED, VT_Tenths(VT_SpeedOut(VT_PmEdit[VT_PM_SPEED])), VT_SentPm[VT_PM_SPEED], budget);
+	VT_SendNumber(VT_ID_PM_VAR_BASE + VT_PM_TIME, static_cast<uint32_t>(VT_PmEdit[VT_PM_TIME] + 0.5f), VT_SentPm[VT_PM_TIME], budget);
+	VT_SendNumber(VT_ID_PM_VAR_BASE + VT_PM_END, VT_Tenths(VT_SpeedOut(VT_PmEdit[VT_PM_END])), VT_SentPm[VT_PM_END], budget);
+	VT_SendToggle(VT_ID_PM_ENDMOVE_FILL, VT_SLOT_PM_ENDMOVE, VT_PmEndOnMove == 1, true, "On", "Off", VT_SentPmEndMove, budget);
+	// the end speed applies only with end on movement (as RC's Primed page): greyed, its input disabled, while Off
+	bool endOn = (VT_PmEndOnMove == 1);
+	VT_SendEnabled(VT_ID_PM_INPUT_BASE + VT_PM_END, endOn, VT_SentPmEndEnabled, budget);
+	VT_SendFontColour(VT_ID_FONT_PM_END, endOn ? VT_BLACK : VT_GREY, VT_SentPmEndColour, budget);
+	VT_SendToggle(VT_ID_PM_SHOW_FILL, VT_SLOT_PM_SHOW, VT_PmShow == 1, true, "Shown", "Hidden", VT_SentPmShow, budget);
 }
 
 // ISOBUS_Relay_Types_Design.md § 4.3: the page opens with the stored relays staged
@@ -3161,15 +3355,18 @@ void VT_ScanSettings(uint8_t& budget)
 	VT_SendNumber(VT_ID_SET_DENSITY_VAR, VT_Thousandths(TCset.Density[r] * VT_DensityFactor(r)), VT_SentSet[VT_SET_SENT_DENSITY], budget);
 	VT_SendNumber(VT_ID_SET_MINMODE_VAR, TCset.MinMode[r], VT_SentSet[VT_SET_SENT_MINMODE], budget);
 	bool minimum = (TCset.MinMode[r] != TC_MIN_OFF);
-	VT_SendShown(VT_ID_SET_MINVALUE_CONTAINER, minimum, VT_SentSet[VT_SET_SENT_MINVALUE_SHOWN], budget);
+	// the min value greyed (label, unit, disabled input) with the minimum Off, not hidden (user 2026-12-13, as density)
+	VT_SendEnabled(VT_ID_SET_MINVALUE, minimum, VT_SentSet[VT_SET_SENT_MINVALUE_SHOWN], budget);
+	VT_SendFontColour(VT_ID_FONT_MINVALUE, minimum ? VT_BLACK : VT_GREY, VT_SentSet[VT_SET_SENT_MINVALUE_COLOUR], budget);
 	// by speed: km/h or mph (§ 26); fixed: per minute in the product's unit (stored metric, Units_Plan.md § 9)
 	float minValue = (TCset.MinMode[r] == TC_MIN_SPEED) ? VT_SpeedOut(TCset.MinValue[r]) : TCset.MinValue[r] / VT_QtyFactor(r);
-	if (minimum) VT_SendNumber(VT_ID_SET_MINVALUE_VAR, VT_Tenths(minValue), VT_SentSet[VT_SET_SENT_MINVALUE], budget);
-	// § 28 V1: rate alarm, its band only while on
+	VT_SendNumber(VT_ID_SET_MINVALUE_VAR, VT_Tenths(minValue), VT_SentSet[VT_SET_SENT_MINVALUE], budget);
+	// § 28 V1: rate alarm; its band greyed while Off, not hidden (user 2026-12-13, as density)
 	bool alarm = (TCset.AlarmOn[r] == 1);
 	VT_SendToggle(VT_ID_SET_ALARM_FILL, VT_SLOT_SET_ALARM, alarm, true, "On", "Off", VT_SentSet[VT_SET_SENT_ALARM], budget);
-	VT_SendShown(VT_ID_SET_BAND_CONTAINER, alarm, VT_SentSet[VT_SET_SENT_BAND_SHOWN], budget);
-	if (alarm) VT_SendNumber(VT_ID_SET_BAND_VAR, TCset.AlarmBand[r], VT_SentSet[VT_SET_SENT_BAND], budget);
+	VT_SendEnabled(VT_ID_SET_BAND, alarm, VT_SentSet[VT_SET_SENT_BAND_SHOWN], budget);
+	VT_SendFontColour(VT_ID_FONT_BAND, alarm ? VT_BLACK : VT_GREY, VT_SentSet[VT_SET_SENT_BAND_COLOUR], budget);
+	VT_SendNumber(VT_ID_SET_BAND_VAR, TCset.AlarmBand[r], VT_SentSet[VT_SET_SENT_BAND], budget);
 	VT_SendToggle(VT_ID_SET_ENABLED_FILL, VT_SLOT_SET_ENABLED, TC_ProductOn(r), true, "Enabled", "Disabled", VT_SentSet[VT_SET_SENT_ENABLED], budget);	// § 7.3
 	// Fan_Monitor_Design.md: a fan's lines in place of the rate lines, and its keys (Home, Back)
 	bool fan = TC_IsFan(r);
@@ -3256,13 +3453,17 @@ uint16_t VT_LeaveAskedMask = 0;
 bool VT_MayLeave()
 {
 	bool Result = true;
-	bool edited = (VT_ActiveMask == VT_ID_MASK_PRESSURE && VT_PrEdited) || (VT_ActiveMask == VT_ID_MASK_RELAYS && VT_RlEdited);
+	bool edited = (VT_ActiveMask == VT_ID_MASK_PRESSURE && VT_PrEdited) || (VT_ActiveMask == VT_ID_MASK_RELAYS && VT_RlEdited)
+		|| (VT_ActiveMask == VT_ID_MASK_PRIME && VT_PmEdited);	// Prime_Isobus_Design.md V4
 	if (edited)
 	{
 		bool again = (VT_LeaveAskedAt != 0 && VT_LeaveAskedMask == VT_ActiveMask && millis() - VT_LeaveAskedAt < VT_LEAVE_AGAIN_MS);
 		if (again)
 		{
-			VT_Message(VT_ActiveMask == VT_ID_MASK_PRESSURE ? "Pressure: not saved" : "Relays: not saved");	// dropped
+			const char* dropped = "Relays: not saved";
+			if (VT_ActiveMask == VT_ID_MASK_PRESSURE) dropped = "Pressure: not saved";
+			else if (VT_ActiveMask == VT_ID_MASK_PRIME) dropped = "Prime: not saved";
+			VT_Message(dropped);
 			VT_LeaveAskedAt = 0;
 		}
 		else
@@ -3384,6 +3585,21 @@ void VT_Scan()
 	bool status = (VT_ActiveMask == VT_ID_MASK_PRODUCT);
 	if (VT_MessageUntil != 0) VT_Want(VT_SLOT_MESSAGE, VT_MessageText);
 	else if (noTC) VT_Want(VT_SLOT_MESSAGE, VT_NO_TC_TEXT);
+	else if (TC_PrimeOn)
+	{
+		// Prime_Isobus_Design.md V3: the countdown; with end on movement the time counts only while stopped
+		char primeText[VT_MESSAGE_LENGTH + 1];
+		if (TCset.PrimeEndOnMove) snprintf(primeText, sizeof(primeText), "Priming until moving: %u s", TC_PrimeSecondsLeft());
+		else snprintf(primeText, sizeof(primeText), "Priming: %u s", TC_PrimeSecondsLeft());
+		VT_Want(VT_SLOT_MESSAGE, primeText);
+	}
+	else if (TC_PrimeArmed)
+	{
+		// Prime_Isobus_Design.md § 9: armed, waiting for master (30 s)
+		char armText[VT_MESSAGE_LENGTH + 1];
+		snprintf(armText, sizeof(armText), "Prime armed: turn Master on (%u s)", TC_PrimeArmSecondsLeft());
+		VT_Want(VT_SLOT_MESSAGE, armText);
+	}
 	else if (noRate)
 	{
 		char name[TC_NameLength + 12];
@@ -3401,7 +3617,7 @@ void VT_Scan()
 		VT_Want(VT_SLOT_MESSAGE, statusText);
 	}
 	// F6: shown only once its new text is on the VT (no stale text); hidden at once; kept shown while its text changes
-	bool barWanted = (VT_MessageUntil != 0) || noTC || noRate || noSpeed || status;
+	bool barWanted = (VT_MessageUntil != 0) || noTC || TC_PrimeOn || TC_PrimeArmed || noRate || noSpeed || status;
 	const VT_StringSlot& bar = VT_Str[VT_SLOT_MESSAGE];
 	bool textThere = bar.SentValid && (strcmp(bar.Want, bar.Sent) == 0);
 	bool barShown = (VT_SentMessageShown == 1);
@@ -3565,6 +3781,23 @@ void VT_Scan()
 	VT_Want(VT_SLOT_PR_UNIT, VT_PressureAbbr());
 	if (!VT_PressureText(text, sizeof(text), 0)) strcpy(text, "No reading");
 	VT_Want(VT_SLOT_PR_NOW, text);
+	VT_Want(VT_SLOT_PM_SPEED_UNIT, VT_SpeedAbbr());	// Prime_Isobus_Design.md V4
+	VT_Want(VT_SLOT_PM_END_UNIT, VT_SpeedAbbr());
+	// Prime_Isobus_Design.md V3: why prime ended, once
+	uint8_t primeEnd = TC_PrimeTakeEndReason();
+	if (primeEnd == TC_PRIME_END_TIME) VT_Message("Prime ended: time");
+	else if (primeEnd == TC_PRIME_END_MOVING) VT_Message("Prime ended: moving");
+	else if (primeEnd == TC_PRIME_END_MASTER) VT_Message("Prime ended: master off");
+	else if (primeEnd == TC_PRIME_END_CAL) VT_Message("Prime ended: calibration");
+	else if (primeEnd == TC_PRIME_END_BUTTON) VT_Message("Prime stopped");
+	else if (primeEnd == TC_PRIME_DISARM_TIME || primeEnd == TC_PRIME_DISARM_BUTTON) VT_Message("Prime disarmed");	// § 9
+	else if (primeEnd == TC_PRIME_DISARM_CAL) VT_Message("Prime disarmed: calibration");
+	else if (primeEnd == TC_PRIME_NOT_STARTED)
+	{
+		char notStarted[VT_MESSAGE_LENGTH + 1];
+		snprintf(notStarted, sizeof(notStarted), "Prime not started: %s", TC_PrimeRefusal);
+		VT_Refused(notStarted);		// with the refusal beep
+	}
 
 	// calibration page (§ 20)
 	if (TC_CalBin >= 0)
@@ -3606,6 +3839,7 @@ void VT_Scan()
 		VT_SendToggle(VT_ID_SET_TONE_FILL, VT_SLOT_SET_TONE, TCset.NoteTone == 1, true, "On", "Off", VT_SentSet[VT_SET_SENT_TONE], budget);	// § 7.4, Message beep
 	}
 	else if (VT_ActiveMask == VT_ID_MASK_PRESSURE) VT_ScanPressure(budget);
+	else if (VT_ActiveMask == VT_ID_MASK_PRIME) VT_ScanPrime(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_RELAYS) VT_ScanRelays(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PID) VT_ScanPid(0, VT_PID_MAIN_LAST, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ScanPid(VT_PID_MAIN_LAST + 1, VT_PID_FIELDS - 1, budget);
@@ -3785,7 +4019,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else if (VT_ActiveMask == VT_ID_MASK_PID || VT_ActiveMask == VT_ID_MASK_PIDA || VT_ActiveMask == VT_ID_MASK_MORE) VT_ShowMask(VT_ID_MASK_PSET);	// § 21 V6, § 23 V7
 				else if (VT_ActiveMask == VT_ID_MASK_TANK) VT_ShowMask(VT_ID_MASK_PRODUCT);	// § 23 V8
 				else if (VT_ActiveMask == VT_ID_MASK_SECTIONS) VT_ShowMask(VT_ID_MASK_SETUP);	// § 24 U4
-				else if (VT_ActiveMask == VT_ID_MASK_PRESSURE || VT_ActiveMask == VT_ID_MASK_RELAYS)
+				else if (VT_ActiveMask == VT_ID_MASK_PRESSURE || VT_ActiveMask == VT_ID_MASK_RELAYS || VT_ActiveMask == VT_ID_MASK_PRIME)
 				{
 					// VT_Pressure_Design.md § 3.7: no Save = dropped, after a second Back
 					if (VT_MayLeave()) VT_ShowMask(VT_ID_MASK_SETUP);
@@ -3851,6 +4085,15 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					if (error != nullptr) VT_Refused(error);
 					else VT_Message("Relays saved");
 				}
+				else if (VT_ActiveMask == VT_ID_MASK_PRIME)
+				{
+					// Prime_Isobus_Design.md V4: the staged settings, all or nothing; refused while priming
+					const char* error = TC_SetPrime(static_cast<uint8_t>(VT_PmEdit[VT_PM_PCT] + 0.5f), VT_PmEdit[VT_PM_SPEED],
+						static_cast<uint16_t>(VT_PmEdit[VT_PM_TIME] + 0.5f), VT_PmEndOnMove, VT_PmEdit[VT_PM_END], VT_PmShow);
+					if (error == nullptr) VT_PrimeLoadEdit();	// shows what is stored now
+					if (error != nullptr) VT_Refused(error);
+					else VT_Message("Prime saved");
+				}
 				else
 				{
 					const char* error = TC_CalSave();
@@ -3865,6 +4108,10 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			case VT_KEY_RELAYS:
 				VT_RelaysLoadEdit();
 				VT_ShowMask(VT_ID_MASK_RELAYS);
+				break;
+			case VT_KEY_PRIME:
+				VT_PrimeLoadEdit();		// Prime_Isobus_Design.md V5
+				VT_ShowMask(VT_ID_MASK_PRIME);
 				break;
 			case VT_KEY_RENUMBER:
 			{
@@ -4078,6 +4325,24 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 		VT_ForgetSettingsSent();	// a density change also enables or greys its value
 		VT_LastScan = millis() - VT_SCAN_MS;
 	}
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_PRIME_BTN)
+	{
+		// Prime_Isobus_Design.md V2 / § 9: stop when priming, disarm when armed, arm with master off, else start; a
+		// refusal shows why
+		const char* error = TC_PressPrime();
+		if (error != nullptr) VT_Refused(error);
+		VT_LastScan = millis() - VT_SCAN_MS;	// the new colour at once
+	}
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && (event.objectID == VT_ID_PM_ENDMOVE || event.objectID == VT_ID_PM_SHOW))
+	{
+		// Prime_Isobus_Design.md V4: the Prime page's on / off buttons, staged until Save
+		if (event.objectID == VT_ID_PM_ENDMOVE) VT_PmEndOnMove = (VT_PmEndOnMove == 1) ? 0 : 1;
+		else VT_PmShow = (VT_PmShow == 1) ? 0 : 1;
+		VT_PmEdited = true;
+		VT_ForgetPrimeSent();
+		VT_Message("Press Save to keep");
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_P_TANK_BTN)
 	{
 		TC_ToggleTankShow();		// § 23 V9: tank left <-> applied, all products (RC)
@@ -4219,6 +4484,17 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 		VT_PrEdit[f] = raw ? static_cast<float>(event.value) : event.value * 0.1f * VT_PressureFactor();
 		VT_PrEdited = true;
 		VT_SentPr[f] = VT_UNSENT;
+		VT_Message("Press Save to keep");
+	}
+	else if ((event.objectID >= VT_ID_PM_INPUT_BASE && event.objectID < VT_ID_PM_INPUT_BASE + VT_PM_FIELDS) ||
+		(event.objectID >= VT_ID_PM_VAR_BASE && event.objectID < VT_ID_PM_VAR_BASE + VT_PM_FIELDS))
+	{
+		// Prime_Isobus_Design.md V4: staged until Save; speeds come in tenths of km/h or mph, kept in km/h
+		uint8_t f = static_cast<uint8_t>((event.objectID >= VT_ID_PM_VAR_BASE) ? event.objectID - VT_ID_PM_VAR_BASE : event.objectID - VT_ID_PM_INPUT_BASE);
+		bool speed = (f == VT_PM_SPEED || f == VT_PM_END);
+		VT_PmEdit[f] = speed ? VT_SpeedIn(event.value * 0.1f) : static_cast<float>(event.value);
+		VT_PmEdited = true;
+		VT_SentPm[f] = VT_UNSENT;
 		VT_Message("Press Save to keep");
 	}
 	else if ((event.objectID >= VT_ID_RL_TYPE_BASE && event.objectID < VT_ID_RL_TYPE_BASE + TC_RELAYS) ||
