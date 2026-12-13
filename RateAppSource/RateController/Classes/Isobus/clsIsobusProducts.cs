@@ -167,7 +167,24 @@ namespace RateController.Classes.Isobus
             {
                 ushort ProductDDI = cChannelDDI[ProductID];
                 if (ProductDDI == 0) ProductDDI = Identities[ProductID].Select(KeyDDI).FirstOrDefault(D => D != 0);
-                if (ProductDDI != 0 && ProductDDI != E.DDI) Result = "Product Group " + (ProductID + 1).ToString() + " has another rate type.";
+                if (ProductDDI != 0 && ProductDDI != E.DDI)
+                {
+                    Result = "Product Group " + (ProductID + 1).ToString() + " is " + RateTypeName(ProductDDI) + "; this output is " + RateTypeName(E.DDI) + ".";
+                }
+            }
+            return Result;
+        }
+
+        /// <summary>The rate type of a rate DDI, for messages: volume (1), mass (6), seeds (11).</summary>
+        private static string RateTypeName(ushort DDI)
+        {
+            string Result;
+            switch (DDI)
+            {
+                case 1: Result = "volume"; break;
+                case 6: Result = "mass"; break;
+                case 11: Result = "seeds"; break;
+                default: Result = "DDI " + DDI.ToString(); break;
             }
             return Result;
         }
