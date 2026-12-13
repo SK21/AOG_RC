@@ -384,10 +384,12 @@ namespace RateController.Menu
             }
         }
 
-        // greyed for a non-mass unit (the stored setting is kept); the value shown in the unit's density unit
+        // greyed and cleared for a non-mass unit (Save stores it off; the density value is kept); the value
+        // shown in the unit's density unit
         private void SetDensityRow()
         {
             bool Allowed = DensityAllowed();
+            if (!Allowed) CbUseProdDensity.Checked = false;
             LabProdDensity.Enabled = Allowed;
             CbUseProdDensity.Enabled = Allowed;
             ProdDensity.Enabled = Allowed && CbUseProdDensity.Checked;
