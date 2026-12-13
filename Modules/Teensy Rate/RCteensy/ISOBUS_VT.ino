@@ -4,9 +4,9 @@
 // The ISOBUS build is always Terminal mode (Group3_Step2_Rate_Source_Design.md § 18): the VT controls the
 // board and, through AOG-TaskController, AOG's auto and section buttons.
 // Group 3 step 2a-2 (§ 14), 15b (§ 17), keys as RC's main screen (§ 19):
-// - Run: keys Master, Rx (all products), Auto Rate (all products), Auto Sec, Setup. Each key's
+// - Run: keys Home, Master, Rx (all products), Auto Rate (all products), Auto Sec, Setup. Each key's
 //   background colour shows its state (green on, teal off, yellow mixed, red Rx on without a map rate;
-//   § 21.18), as RC's buttons do; no header status lines. Other pages: Home on top (§ 21.18). Each product name is a button
+//   § 21.18), as RC's buttons do; no header status lines. Every page: Home on top, Master second where shown (§ 21.18). Each product name is a button
 //   (the VT's own border): touch it, or on a VT without touch move the VT's focus to it and press
 //   Enter, to open that product's page. Each section is a button: touch switches it off / on.
 // - Product page (selected product): values, Rx state, base rate input, auto / manual and the PWM;
@@ -528,7 +528,7 @@ enum VT_Key : uint8_t
 	VT_KEY_SETUP,
 	VT_KEY_RX,			// product page: Rx for the selected product
 	VT_KEY_AUTO,		// product page: auto / manual for the selected product
-	VT_KEY_HOME,		// every page but the run page, top key: back to the run page (§ 21.18; + / - are buttons now)
+	VT_KEY_HOME,		// every page, top key: back to the run page (§ 21.18; + / - are buttons now)
 	VT_KEY_BACK,
 	VT_KEY_RX_ALL,		// run page: Rx for every product (as RC's one Rx button)
 	VT_KEY_AUTO_RATE,	// run page: auto / manual for every product
@@ -1708,12 +1708,13 @@ FLASHMEM void VT_BuildPool()
 		}
 		w.OutputString(label, VT_DESIGNATOR_HEIGHT, VT_DESIGNATOR_HEIGHT, VT_ID_FONT_KEY, strlen(KeyText[k]), KeyText[k], VT_CENTRE_MIDDLE);
 	}
-	// Home is the top key on every page but the run page (§ 21.18 H2) and the product page (second, under Master). The product and Setup pages have no Back:
-	// it went to the run page too (K3, option a)
-	const uint16_t RunKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_RX_ALL, VT_ID_KEY_BASE + VT_KEY_AUTO_RATE,
-		VT_ID_KEY_BASE + VT_KEY_AUTO_SEC, VT_ID_KEY_BASE + VT_KEY_SETUP };
-	// the product page: Master first, as the run page (user 2026-12-06: with one product it is the main page), then Home
-	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_RX,
+	// Home is the top key on every page, the run page included, and Master second where it is shown (§ 21.18 H2, changed
+	// 2026-12-13 to match AOG-TaskController's pages). The product and Setup pages have no Back: it went to the run page too
+	// (K3, option a)
+	const uint16_t RunKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_RX_ALL,
+		VT_ID_KEY_BASE + VT_KEY_AUTO_RATE, VT_ID_KEY_BASE + VT_KEY_AUTO_SEC, VT_ID_KEY_BASE + VT_KEY_SETUP };
+	// the product page: Home, then Master as the run page (user 2026-12-06: with one product it is the main page)
+	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_RX,
 		VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_TANK, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// + / - are buttons beside PWM output (§ 21.18 P1); Tank (§ 23)
 	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_SECTIONS,
 		VT_ID_KEY_BASE + VT_KEY_PRESSURE, VT_ID_KEY_BASE + VT_KEY_RELAYS };	// § 24 U1, VT_Pressure_Design.md § 3.6, ISOBUS_Relay_Types_Design.md
@@ -1733,7 +1734,7 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t CalKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_LOCK, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE,
 		VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t CalOKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_RUN, VT_ID_KEY_BASE + VT_KEY_BACK };
-	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 5);
+	w.SoftKeyMask(VT_ID_SKM_RUN, RunKeys, 6);
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT, ProductKeys, 6);
 	const uint16_t FanKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// Fan_Monitor_Design.md
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT_FAN, FanKeys, 2);
@@ -3702,7 +3703,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			switch (key)
 			{
 			case VT_KEY_HOME:
-				// back to the run page (§ 21.18 H3); refused during a calibration run (Q4)
+				// back to the run page (§ 21.18 H3; on the run page it shows it again); refused during a calibration run (Q4)
 				VT_StopHold();
 				if (VT_ActiveMask == VT_ID_MASK_CAL || VT_ActiveMask == VT_ID_MASK_CALO)
 				{
