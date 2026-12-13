@@ -4109,7 +4109,8 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	}
 	else if (event.objectID == VT_ID_S_UNITS || event.objectID == VT_ID_S_UNITS_VAR)
 	{
-		TC_SetUnitsMode(static_cast<uint8_t>(event.value));	// § 26 V6; every page follows on its next scan
+		const char* error = TC_SetUnitsMode(static_cast<uint8_t>(event.value));	// § 26 V6; every page follows on its next scan
+		if (error != nullptr) VT_Message(error);	// refused: the list goes back to the stored mode (re-sent below)
 		VT_SentSUnits = VT_UNSENT;
 	}
 	else if (event.objectID == VT_ID_S_PUNIT || event.objectID == VT_ID_S_PUNIT_VAR)

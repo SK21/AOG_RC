@@ -757,16 +757,26 @@ void TC_LoadUnits()
 	}
 }
 
-void TC_SetUnitsMode(uint8_t Mode)
+// Setup's Units. Locked while master is on or a calibration runs: the shown rate unit (the DVP) reaches the TC only
+// in a DDOP re-upload, held until master is off, so RC would show the old unit meanwhile (Outstanding_Items A4,
+// 2026-12-12). A terminal-driven change (Terminal mode) can't be refused and still waits for master off.
+const char* TC_SettingsLockError();
+const char* TC_SetUnitsMode(uint8_t Mode)
 {
+	const char* Result = nullptr;
 	if (Mode < TC_UNITS_MODES && Mode != TCun.Mode)
 	{
-		TCun.Mode = Mode;
-		TCun.Identifier = TC_UnitsID;
-		EEPROM.put(TC_UnitsAddr, TCun);
-		Serial.print(F("TC: units "));
-		Serial.println((Mode == TC_UNITS_METRIC) ? F("metric") : ((Mode == TC_UNITS_IMPERIAL) ? F("imperial") : F("from the terminal")));
+		Result = TC_SettingsLockError();
+		if (Result == nullptr)
+		{
+			TCun.Mode = Mode;
+			TCun.Identifier = TC_UnitsID;
+			EEPROM.put(TC_UnitsAddr, TCun);
+			Serial.print(F("TC: units "));
+			Serial.println((Mode == TC_UNITS_METRIC) ? F("metric") : ((Mode == TC_UNITS_IMPERIAL) ? F("imperial") : F("from the terminal")));
+		}
 	}
+	return Result;
 }
 
 // the product's metered amount for a pulse count, in litres, kg or seeds (density on: litres x kg per litre)
@@ -1063,9 +1073,10 @@ float TC_MeterLitres(uint8_t Unit)
 	return Result;
 }
 
-// the product's unit setting (the product page list). A change of type (volume / mass / count) re-uploads the DDOP
-// and is locked while master is on or a calibration runs; another unit of the same type only changes what is shown
-// (and the rate DVP, re-uploaded once master is off). A type that isn't mass turns density off.
+// the product's unit setting (the product page list). Every change is locked while master is on or a calibration
+// runs: a change of type (volume / mass / count) re-uploads the DDOP, and any unit changes the rate DVP, which the TC
+// (RC) gets only in a re-upload held until master is off (Outstanding_Items A4, 2026-12-12). A type that isn't mass
+// turns density off.
 const char* TC_SetQuantityUnit(uint8_t r, uint8_t Setting)
 {
 	const char* Result = nullptr;
@@ -1073,7 +1084,7 @@ const char* TC_SetQuantityUnit(uint8_t r, uint8_t Setting)
 	{
 		uint16_t DDI = TC_SettingDDI(Setting);
 		bool NewType = (DDI != TCset.RateDDI[r]);
-		if (NewType) Result = TC_SettingsLockError();
+		Result = TC_SettingsLockError();
 		if (Result == nullptr)
 		{
 			TCset.QuantityUnit[r] = Setting;
