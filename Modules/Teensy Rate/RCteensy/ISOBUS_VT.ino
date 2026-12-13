@@ -439,22 +439,32 @@ const uint16_t VT_ID_SET_BASERATE_UNIT = 3447;	// the base rate input is the pro
 // More page rate alarm (§ 28 V1); own label IDs: 3420 (after the 10 labels) is the name input
 const uint16_t VT_ID_SET_ALARM_LABEL = 3448;	// "Rate alarm"
 const uint16_t VT_ID_SET_BAND_LABEL = 3449;		// "Band ±"
-const uint16_t VT_ID_SET_ALARM = 3490;			// input list Off / On
-const uint16_t VT_ID_SET_ALARM_VAR = 3491;
-const uint16_t VT_ID_SET_ALARM_ITEM_BASE = 3492;	// 3492-3493
+// on / off buttons (user 2026-12-12, were Off / On input lists): the button, its text, its own fill and face
+const uint16_t VT_ID_SET_ALARM = 3490;			// button On / Off
+const uint16_t VT_ID_SET_ALARM_TEXT = 3491;
+const uint16_t VT_ID_SET_ALARM_FILL = 3492;
+const uint16_t VT_ID_SET_ALARM_FACE = 3493;
 const uint16_t VT_ID_SET_BAND_CONTAINER = 3494;	// hidden with the alarm off
 const uint16_t VT_ID_SET_BAND = 3495;			// input number, whole %, 0-60
 const uint16_t VT_ID_SET_BAND_VAR = 3496;
 const uint16_t VT_ID_SET_BAND_UNIT = 3497;		// "%"
 // More page product enable and note tone (Rx_HandBack_vs_OffMap_Design.md § 7.3 / 7.4), in the old quantity items' 3460-3467
 const uint16_t VT_ID_SET_ENABLED_LABEL = 3460;	// "Product"
-const uint16_t VT_ID_SET_ENABLED = 3461;		// input list Disabled / Enabled
-const uint16_t VT_ID_SET_ENABLED_VAR = 3462;
-const uint16_t VT_ID_SET_ENABLED_ITEM_BASE = 3463;	// 3463-3464
-const uint16_t VT_ID_SET_TONE_LABEL = 3465;		// "Message beep" (all products)
-const uint16_t VT_ID_SET_TONE = 3466;			// input list Off / On
-const uint16_t VT_ID_SET_TONE_VAR = 3467;
-const uint16_t VT_ID_SET_TONE_ITEM_BASE = 3472;	// 3472-3473
+const uint16_t VT_ID_SET_ENABLED = 3461;		// button Enabled / Disabled
+const uint16_t VT_ID_SET_ENABLED_TEXT = 3462;
+const uint16_t VT_ID_SET_ENABLED_FILL = 3463;
+const uint16_t VT_ID_SET_ENABLED_FACE = 3464;
+const uint16_t VT_ID_SET_TONE_LABEL = 3465;		// "Message beep" (all products; on the Setup page since 2026-12-12)
+const uint16_t VT_ID_SET_TONE = 3466;			// button On / Off
+const uint16_t VT_ID_SET_TONE_TEXT = 3467;
+const uint16_t VT_ID_SET_TONE_FILL = 3472;
+const uint16_t VT_ID_SET_TONE_FACE = 3473;
+const uint8_t VT_KEYCODE_SET_DENSITYON = 88;	// the on / off buttons' key codes
+const uint8_t VT_KEYCODE_SET_ALARM = 89;
+const uint8_t VT_KEYCODE_SET_ENABLED = 90;
+const uint8_t VT_KEYCODE_SET_TONE = 91;
+const uint16_t VT_TOGGLE_WIDTH = 120;			// 8 characters ("Disabled") of the 12 x 16 font, centred
+const uint16_t VT_TOGGLE_HEIGHT = 32;
 const uint8_t VT_TYPE_ITEMS = 6;				// RC's control types 0-5, Fan = monitor only (Fan_Monitor_Design.md)
 // setup page (Fan_Monitor_Design.md): the rate lines (Quantity, Meter cal, Base rate, Tank size) in a container hidden
 // for a fan; the fan's lines (Pulses / rev, Low RPM, High RPM) in one shown in their place
@@ -475,8 +485,8 @@ const uint16_t VT_ID_SET_TYPE = 3421;			// input lists and their variables
 const uint16_t VT_ID_SET_TYPE_VAR = 3422;
 const uint16_t VT_ID_SET_QTY = 3423;			// RC's quantity unit
 const uint16_t VT_ID_SET_QTY_VAR = 3424;
-const uint16_t VT_ID_SET_DENSITYON = 3425;		// RC's density check box: Off / On
-const uint16_t VT_ID_SET_DENSITYON_VAR = 3426;
+const uint16_t VT_ID_SET_DENSITYON = 3425;		// RC's density check box: button On / Off, grey for a unit that isn't mass
+const uint16_t VT_ID_SET_DENSITYON_TEXT = 3426;
 const uint16_t VT_ID_SET_DENSITY_CONTAINER = 3427;	// always shown; the input is disabled unless density applies
 const uint16_t VT_ID_SET_DENSITY = 3428;		// input number, thousandths of quantity units per meter unit
 const uint16_t VT_ID_SET_DENSITY_VAR = 3429;
@@ -496,7 +506,8 @@ const uint16_t VT_ID_SET_DENSITY_GEN_C = 3442;	// container: the general density
 const uint16_t VT_ID_SET_DENSITY_KGM3_C = 3443;	// container: the kg/m3 input
 const uint16_t VT_ID_SET_TYPE_ITEM_BASE = 3450;		// list items (output strings)
 const uint16_t VT_ID_SET_QTY_ITEM_BASE = 3800;		// 11 items (TC_QTY_SETTINGS; 3460-3467 before Units_Plan.md § 9)
-const uint16_t VT_ID_SET_DENSITYON_ITEM_BASE = 3470;
+const uint16_t VT_ID_SET_DENSITYON_FILL = 3470;	// the density button's fill and face
+const uint16_t VT_ID_SET_DENSITYON_FACE = 3471;
 const uint16_t VT_ID_SET_MINMODE_ITEM_BASE = 3480;
 // PID pages: field f (ISOBUS_TC.ino TC_PID_*) label 3510 + f, input 3530 + f, variable 3550 + f, unit 3570 + f
 const uint16_t VT_ID_PID_TITLE = 3500;			// "PID: <name>"
@@ -649,7 +660,7 @@ const uint8_t VT_SET_SENT_TYPE = 0;
 const uint8_t VT_SET_SENT_QTY = 1;
 const uint8_t VT_SET_SENT_DENSITYON = 2;
 const uint8_t VT_SET_SENT_DENSITY = 3;
-const uint8_t VT_SET_SENT_DENSITYON_ENABLED = 4;
+const uint8_t VT_SET_SENT_DENSITYON_ENABLED = 4;	// unused since the density button (its face goes grey instead)
 const uint8_t VT_SET_SENT_MINMODE = 5;
 const uint8_t VT_SET_SENT_MINVALUE = 6;
 const uint8_t VT_SET_SENT_MINVALUE_SHOWN = 7;
@@ -665,7 +676,7 @@ const uint8_t VT_SET_SENT_ALARM = 16;			// § 28 V1
 const uint8_t VT_SET_SENT_BAND = 17;
 const uint8_t VT_SET_SENT_BAND_SHOWN = 18;
 const uint8_t VT_SET_SENT_ENABLED = 19;			// § 7.3
-const uint8_t VT_SET_SENT_TONE = 20;			// § 7.4
+const uint8_t VT_SET_SENT_TONE = 20;			// § 7.4, sent on the Setup page
 const uint8_t VT_SET_SENT_RATE_SHOWN = 21;		// Fan_Monitor_Design.md
 const uint8_t VT_SET_SENT_FAN_SHOWN = 22;
 const uint8_t VT_SET_SENT_FAN_PPR = 23;
@@ -789,6 +800,10 @@ enum VT_Slot : uint8_t
 	VT_SLOT_PR_UNIT,			// Pressure page: the unit beside the pressure inputs
 	VT_SLOT_PR_NOW,				// Pressure page: the live pressure
 	VT_SLOT_RL_NOTE,			// Relays page: sections with no Section relay
+	VT_SLOT_SET_DENSITYON,		// the on / off buttons' text (user 2026-12-12)
+	VT_SLOT_SET_ALARM,
+	VT_SLOT_SET_ENABLED,
+	VT_SLOT_SET_TONE,
 	VT_SLOT_COUNT
 };
 
@@ -1130,8 +1145,7 @@ FLASHMEM void VT_BuildProductSettings()
 	set[n++] = { VT_ID_SET_ENABLED_LABEL, 5, 60 };
 	for (uint8_t i = 0; i < 2; i++) set[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + i), 5, static_cast<int16_t>(104 + 44 * i) };
 	// each input after its frame (drawn first), 2 px up and left (§ 21.12)
-	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 54 - VT_FRAME };
-	set[n++] = { VT_ID_SET_ENABLED, 200, 54 };
+	set[n++] = { VT_ID_SET_ENABLED, 200, 54 - VT_FRAME };	// on / off button (user 2026-12-12)
 	set[n++] = { VT_ID_FRAME_NAME, 200 - VT_FRAME, 98 - VT_FRAME };
 	set[n++] = { VT_ID_SET_NAME, 200, 98 };
 	set[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 142 - VT_FRAME };
@@ -1182,26 +1196,21 @@ FLASHMEM void VT_BuildProductSettings()
 	w.OutputString(VT_ID_SET_FAN_RPM_UNIT, 96, 20, VT_ID_FONT_NORMAL, 3, "rpm");
 
 	// § 23 V7: the More page, density and minimum (same objects as before), a line every 44 from y 54, then the rate
-	// alarm and the message beep (Rx_HandBack_vs_OffMap_Design.md § 7.4, all products)
-	VT_Child more[1 + 2 + 6 + 4 + 3 + 2];
+	// alarm (Message beep, for all products, moved to the Setup page 2026-12-12)
+	VT_Child more[1 + 2 + 6 + 4 + 2];
 	n = 0;
 	more[n++] = { VT_ID_M_TITLE, 0, 8 };
 	more[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_DENSITY - 1), 5, 60 };
 	more[n++] = { static_cast<uint16_t>(VT_ID_SET_LABEL_BASE + VT_SET_LINE_MINVALUE - 1), 5, 148 };
-	more[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 54 - VT_FRAME };
-	more[n++] = { VT_ID_SET_DENSITYON, 200, 54 };
+	more[n++] = { VT_ID_SET_DENSITYON, 200, 54 - VT_FRAME };	// on / off button (user 2026-12-12)
 	more[n++] = { VT_ID_SET_DENSITY_CONTAINER, 0, 98 - VT_FRAME };
 	more[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 142 - VT_FRAME };
 	more[n++] = { VT_ID_SET_MINMODE, 200, 142 };
 	more[n++] = { VT_ID_SET_MINVALUE_CONTAINER, 0, 186 - VT_FRAME };
 	// § 28 V1: rate alarm Off / On, its band hidden while Off (as the min value)
 	more[n++] = { VT_ID_SET_ALARM_LABEL, 5, 236 };
-	more[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 230 - VT_FRAME };
-	more[n++] = { VT_ID_SET_ALARM, 200, 230 };
+	more[n++] = { VT_ID_SET_ALARM, 200, 230 - VT_FRAME };
 	more[n++] = { VT_ID_SET_BAND_CONTAINER, 0, 274 - VT_FRAME };
-	more[n++] = { VT_ID_SET_TONE_LABEL, 5, 324 };
-	more[n++] = { VT_ID_FRAME_LIST, 200 - VT_FRAME, 318 - VT_FRAME };
-	more[n++] = { VT_ID_SET_TONE, 200, 318 };
 	more[n++] = { VT_ID_SET_STATUS, 5, 410 };
 	more[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_MORE, VT_ID_SKM_MORE, more, n);
@@ -1222,7 +1231,6 @@ FLASHMEM void VT_BuildProductSettings()
 	// RC's units in UnitTable order (the index is the setting), then Auto of each type (Units_Plan.md § 9)
 	const char* QtyItems[TC_QTY_SETTINGS] = { "Imp. gallons", "US gallons", "Litres", "Lbs", "kg", "Tonnes", "Seeds", "kSeeds",
 		"Auto (volume)", "Auto (mass)", "Auto (seeds)" };
-	const char* DensityItems[2] = { "Off", "On" };
 	const char* MinItems[TC_MIN_MODES] = { "Off", "Fixed flow", "By speed" };
 	w.InputList(VT_ID_SET_TYPE, 200, 28, VT_ID_SET_TYPE_VAR, VT_ID_SET_TYPE_ITEM_BASE, VT_TYPE_ITEMS);
 	w.NumberVariable(VT_ID_SET_TYPE_VAR);
@@ -1231,9 +1239,6 @@ FLASHMEM void VT_BuildProductSettings()
 	w.InputList(VT_ID_SET_QTY, 200, 28, VT_ID_SET_QTY_VAR, VT_ID_SET_QTY_ITEM_BASE, TC_QTY_SETTINGS);
 	w.NumberVariable(VT_ID_SET_QTY_VAR);
 	for (uint8_t i = 0; i < TC_QTY_SETTINGS; i++) w.OutputString(VT_ID_SET_QTY_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(QtyItems[i]), QtyItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
-	w.InputList(VT_ID_SET_DENSITYON, 200, 28, VT_ID_SET_DENSITYON_VAR, VT_ID_SET_DENSITYON_ITEM_BASE, 2);
-	w.NumberVariable(VT_ID_SET_DENSITYON_VAR);
-	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_SET_DENSITYON_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(DensityItems[i]), DensityItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
 	w.InputList(VT_ID_SET_MINMODE, 200, 28, VT_ID_SET_MINMODE_VAR, VT_ID_SET_MINMODE_ITEM_BASE, TC_MIN_MODES);
 	w.NumberVariable(VT_ID_SET_MINMODE_VAR);
 	for (uint8_t i = 0; i < TC_MIN_MODES; i++) w.OutputString(VT_ID_SET_MINMODE_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(MinItems[i]), MinItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
@@ -1275,10 +1280,6 @@ FLASHMEM void VT_BuildProductSettings()
 	// § 28 V1: rate alarm. "±" is 0xB1 in the VT's ISO 8859-1 font
 	w.OutputString(VT_ID_SET_ALARM_LABEL, 180, 20, VT_ID_FONT_NORMAL, 10, "Rate alarm");
 	w.OutputString(VT_ID_SET_BAND_LABEL, 180, 20, VT_ID_FONT_NORMAL, 6, "Band \xB1");
-	const char* AlarmItems[2] = { "Off", "On" };
-	w.InputList(VT_ID_SET_ALARM, 200, 28, VT_ID_SET_ALARM_VAR, VT_ID_SET_ALARM_ITEM_BASE, 2);
-	w.NumberVariable(VT_ID_SET_ALARM_VAR);
-	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_SET_ALARM_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(AlarmItems[i]), AlarmItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
 	const VT_Child band[] = {
 		{ VT_ID_SET_BAND_LABEL, 5, 6 + VT_FRAME },
 		{ VT_ID_FRAME_28, 200 - VT_FRAME, 0 },
@@ -1288,17 +1289,23 @@ FLASHMEM void VT_BuildProductSettings()
 	w.InputNumber(VT_ID_SET_BAND, 110, 28, VT_ID_FONT_NORMAL, VT_ID_SET_BAND_VAR, 0, TC_MaxAlarmBand, 1.0f, 0);	// 0-60 %
 	w.NumberVariable(VT_ID_SET_BAND_VAR);
 	w.OutputString(VT_ID_SET_BAND_UNIT, 24, 20, VT_ID_FONT_NORMAL, 1, "%");
-	// § 7.3 / 7.4: product enable, note sound
+	// § 7.3 / 7.4: product enable; note and refusal sound (on the Setup page)
 	w.OutputString(VT_ID_SET_ENABLED_LABEL, 180, 20, VT_ID_FONT_NORMAL, 7, "Product");
-	const char* EnabledItems[2] = { "Disabled", "Enabled" };
-	w.InputList(VT_ID_SET_ENABLED, 200, 28, VT_ID_SET_ENABLED_VAR, VT_ID_SET_ENABLED_ITEM_BASE, 2);
-	w.NumberVariable(VT_ID_SET_ENABLED_VAR);
-	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_SET_ENABLED_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(EnabledItems[i]), EnabledItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
 	w.OutputString(VT_ID_SET_TONE_LABEL, 180, 20, VT_ID_FONT_NORMAL, 12, "Message beep");
-	const char* ToneItems[2] = { "Off", "On" };
-	w.InputList(VT_ID_SET_TONE, 200, 28, VT_ID_SET_TONE_VAR, VT_ID_SET_TONE_ITEM_BASE, 2);
-	w.NumberVariable(VT_ID_SET_TONE_VAR);
-	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_SET_TONE_ITEM_BASE + i, 200, 24, VT_ID_FONT_NORMAL, strlen(ToneItems[i]), ToneItems[i], VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	// on / off buttons (user 2026-12-12, were Off / On lists): one press toggles; the face shows the state (green on,
+	// teal off, grey when it can't be turned on), so each has its own fill; the text is centred (VT_SLOT_SET_*)
+	const uint16_t Toggles[4][5] = {
+		{ VT_ID_SET_DENSITYON, VT_ID_SET_DENSITYON_TEXT, VT_ID_SET_DENSITYON_FILL, VT_ID_SET_DENSITYON_FACE, VT_KEYCODE_SET_DENSITYON },
+		{ VT_ID_SET_ALARM, VT_ID_SET_ALARM_TEXT, VT_ID_SET_ALARM_FILL, VT_ID_SET_ALARM_FACE, VT_KEYCODE_SET_ALARM },
+		{ VT_ID_SET_ENABLED, VT_ID_SET_ENABLED_TEXT, VT_ID_SET_ENABLED_FILL, VT_ID_SET_ENABLED_FACE, VT_KEYCODE_SET_ENABLED },
+		{ VT_ID_SET_TONE, VT_ID_SET_TONE_TEXT, VT_ID_SET_TONE_FILL, VT_ID_SET_TONE_FACE, VT_KEYCODE_SET_TONE } };
+	for (uint8_t i = 0; i < 4; i++)
+	{
+		w.FillAttributes(Toggles[i][2], VT_TEAL);
+		w.Rectangle(Toggles[i][3], VT_TOGGLE_WIDTH, VT_TOGGLE_HEIGHT, VT_ID_LINE_EDGE, Toggles[i][2], VT_SUPPRESS_TOP_LEFT);
+		w.Button(Toggles[i][0], VT_TOGGLE_WIDTH, VT_TOGGLE_HEIGHT, static_cast<uint8_t>(Toggles[i][4]), Toggles[i][1], 12, 6, Toggles[i][3], VT_TEAL);
+		w.OutputString(Toggles[i][1], 96, 20, VT_ID_FONT_BUTTON, 8, "");
+	}
 	w.OutputString(VT_ID_SET_STATUS, 470, 16, VT_ID_FONT_SMALL, 40, "");
 
 	// PID fields (ISOBUS_TC.ino TC_PID_*): label, input in RC's 32502 units, unit
@@ -1888,7 +1895,7 @@ FLASHMEM void VT_BuildPool()
 
 	// setup page: label at x 5, value at x 220, a line every 40 from y 70; hint under them
 	const char* SLabel[VT_S_LINES] = { "Firmware", "Module", "Description", "Units", "Pressure unit" };
-	VT_Child setup[2 + 2 * VT_S_LINES + 2 + VT_S_LINES];	// + a frame per value (§ 21.17)
+	VT_Child setup[2 + 2 * VT_S_LINES + 2 + VT_S_LINES + 3];	// + a frame per value (§ 21.17), + Message beep
 	n = 0;
 	setup[n++] = { VT_ID_S_TITLE, 0, 10 };
 	// labels every 40 from y 70; the Pressure unit line after Units' "In use" line (y 256 + 6)
@@ -1906,7 +1913,11 @@ FLASHMEM void VT_BuildPool()
 	// VT_Pressure_Design.md § 3.6: Pressure unit list
 	setup[n++] = { VT_ID_FRAME_LIST, 220 - VT_FRAME, 256 - VT_FRAME };
 	setup[n++] = { VT_ID_S_PUNIT, 220, 256 };
-	setup[n++] = { VT_ID_S_HINT, 5, 310 };
+	// Message beep (Rx_HandBack_vs_OffMap_Design.md § 7.4; user 2026-12-12: one setting for the board, so here, not
+	// on each product's More page): a note's beep and a refusal's two
+	setup[n++] = { VT_ID_SET_TONE_LABEL, 5, 306 };
+	setup[n++] = { VT_ID_SET_TONE, 220, 300 - VT_FRAME };	// on / off button
+	setup[n++] = { VT_ID_S_HINT, 5, 354 };
 	setup[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_SETUP, VT_ID_SKM_SETUP, setup, n);
 	w.OutputString(VT_ID_S_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 5, "Setup", VT_CENTRE_MIDDLE);
@@ -2161,6 +2172,13 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_PR_UNIT, VT_ID_PR_UNIT, 3);
 	VT_SetSlot(VT_SLOT_PR_NOW, VT_ID_PR_NOW, 10);
 	VT_SetSlot(VT_SLOT_RL_NOTE, VT_ID_RL_NOTE, VT_RL_NOTE_LENGTH);
+	// the on / off buttons' text, centred in 8 characters (user 2026-12-12)
+	const uint16_t ToggleText[4] = { VT_ID_SET_DENSITYON_TEXT, VT_ID_SET_ALARM_TEXT, VT_ID_SET_ENABLED_TEXT, VT_ID_SET_TONE_TEXT };
+	for (uint8_t i = 0; i < 4; i++)
+	{
+		VT_SetSlot(VT_SLOT_SET_DENSITYON + i, ToggleText[i], 8);
+		VT_Str[VT_SLOT_SET_DENSITYON + i].Centred = true;
+	}
 }
 
 // text longer than the slot's string is cut to it (a centred one would otherwise pad wrongly)
@@ -3110,6 +3128,13 @@ void VT_SendFontColour(uint16_t font, uint8_t colour, uint32_t& sent, uint8_t& b
 	}
 }
 
+// an on / off button (user 2026-12-12): its face green on, teal off, grey when it can't be turned on; its text
+void VT_SendToggle(uint16_t fill, uint8_t slot, bool on, bool available, const char* onText, const char* offText, uint32_t& sent, uint8_t& budget)
+{
+	VT_SendColour(fill, !available ? VT_GREY : (on ? VT_GREEN : VT_TEAL), sent, budget);
+	VT_Want(slot, on ? onText : offText);
+}
+
 // the selected product's settings (§ 21): list indexes, density and minimum
 void VT_ScanSettings(uint8_t& budget)
 {
@@ -3119,11 +3144,11 @@ void VT_ScanSettings(uint8_t& budget)
 	VT_SendNumber(VT_ID_SET_METERCAL_VAR, VT_Thousandths(Sensor[r].MeterCal * VT_MeterFactor(r)), VT_SentSet[VT_SET_SENT_METERCAL], budget);
 	// § 23 V6: base rate (the product page's old input and variable) and tank size
 	VT_SendNumber(VT_ID_P_OPRATE_VAR, VT_Tenths(VT_RateOut(r, TCset.OperatorRate[r])), VT_SentPOpRate, budget);	// § 26
-	VT_SendNumber(VT_ID_SET_DENSITYON_VAR, TCset.DensityOn[r], VT_SentSet[VT_SET_SENT_DENSITYON], budget);
-	// density: mass units only, its value only with density on; disabled (labels grey) rather than hidden (§ 21.10)
+	// density: mass units only, its value only with density on; greyed (labels and the button's face) rather than hidden
+	// (§ 21.10)
 	bool mass = (TC_SettingDDI(TCset.QuantityUnit[r]) == 6);
 	bool density = mass && (TCset.DensityOn[r] == 1);
-	VT_SendEnabled(VT_ID_SET_DENSITYON, mass, VT_SentSet[VT_SET_SENT_DENSITYON_ENABLED], budget);
+	VT_SendToggle(VT_ID_SET_DENSITYON_FILL, VT_SLOT_SET_DENSITYON, TCset.DensityOn[r] == 1, mass, "On", "Off", VT_SentSet[VT_SET_SENT_DENSITYON], budget);
 	VT_SendFontColour(VT_ID_FONT_DENSITY, mass ? VT_BLACK : VT_GREY, VT_SentSet[VT_SET_SENT_DENSITY_COLOUR], budget);
 	// kg: the kg/m3 input, otherwise the general one (§ 21.18 D1); both enabled with density
 	bool kg = (TC_ShownUnit(r) == TC_QTY_KG);
@@ -3141,11 +3166,10 @@ void VT_ScanSettings(uint8_t& budget)
 	if (minimum) VT_SendNumber(VT_ID_SET_MINVALUE_VAR, VT_Tenths(minValue), VT_SentSet[VT_SET_SENT_MINVALUE], budget);
 	// § 28 V1: rate alarm, its band only while on
 	bool alarm = (TCset.AlarmOn[r] == 1);
-	VT_SendNumber(VT_ID_SET_ALARM_VAR, alarm ? 1 : 0, VT_SentSet[VT_SET_SENT_ALARM], budget);
+	VT_SendToggle(VT_ID_SET_ALARM_FILL, VT_SLOT_SET_ALARM, alarm, true, "On", "Off", VT_SentSet[VT_SET_SENT_ALARM], budget);
 	VT_SendShown(VT_ID_SET_BAND_CONTAINER, alarm, VT_SentSet[VT_SET_SENT_BAND_SHOWN], budget);
 	if (alarm) VT_SendNumber(VT_ID_SET_BAND_VAR, TCset.AlarmBand[r], VT_SentSet[VT_SET_SENT_BAND], budget);
-	VT_SendNumber(VT_ID_SET_ENABLED_VAR, TC_ProductOn(r) ? 1 : 0, VT_SentSet[VT_SET_SENT_ENABLED], budget);	// § 7.3
-	VT_SendNumber(VT_ID_SET_TONE_VAR, TCset.NoteTone, VT_SentSet[VT_SET_SENT_TONE], budget);				// § 7.4
+	VT_SendToggle(VT_ID_SET_ENABLED_FILL, VT_SLOT_SET_ENABLED, TC_ProductOn(r), true, "Enabled", "Disabled", VT_SentSet[VT_SET_SENT_ENABLED], budget);	// § 7.3
 	// Fan_Monitor_Design.md: a fan's lines in place of the rate lines, and its keys (Home, Back)
 	bool fan = TC_IsFan(r);
 	uint16_t skm = fan ? VT_ID_SKM_PSET_FAN : VT_ID_SKM_PSET;
@@ -3211,6 +3235,45 @@ void VT_Note(const char* text)
 	VT_MessageUntil = millis() + VT_NOTE_MS;
 	if (VT_MessageUntil == 0) VT_MessageUntil = 1;
 	if (TCset.NoteTone == 1 && !VT_SoundOn) ISOBUSvt->send_control_audio_signal(1, 3000, 200, 0);
+}
+
+// a refused key, value or Save (user 2026-12-11): the reason on the bar and two short beeps (a note has one, the rate
+// alarm repeats), so a refusal isn't missed; off with Message beep, none while an alarm tone sounds
+void VT_Refused(const char* text)
+{
+	VT_Message(text);
+	if (TCset.NoteTone == 1 && !VT_SoundOn) ISOBUSvt->send_control_audio_signal(2, 3000, 150, 100);
+}
+
+// Pressure / Relays pages (user 2026-12-12): Back or Home with unsaved changes stays on the page once, refused;
+// pressed again within 5 s it leaves and the changes are dropped. Any other key, value or button asks again.
+const uint32_t VT_LEAVE_AGAIN_MS = 5000;
+uint32_t VT_LeaveAskedAt = 0;		// 0 = not asked
+uint16_t VT_LeaveAskedMask = 0;
+
+// true: the page may be left (nothing unsaved, or asked again in time)
+bool VT_MayLeave()
+{
+	bool Result = true;
+	bool edited = (VT_ActiveMask == VT_ID_MASK_PRESSURE && VT_PrEdited) || (VT_ActiveMask == VT_ID_MASK_RELAYS && VT_RlEdited);
+	if (edited)
+	{
+		bool again = (VT_LeaveAskedAt != 0 && VT_LeaveAskedMask == VT_ActiveMask && millis() - VT_LeaveAskedAt < VT_LEAVE_AGAIN_MS);
+		if (again)
+		{
+			VT_Message(VT_ActiveMask == VT_ID_MASK_PRESSURE ? "Pressure: not saved" : "Relays: not saved");	// dropped
+			VT_LeaveAskedAt = 0;
+		}
+		else
+		{
+			VT_Refused("Not saved: Save or press again");
+			VT_LeaveAskedAt = millis();
+			if (VT_LeaveAskedAt == 0) VT_LeaveAskedAt = 1;
+			VT_LeaveAskedMask = VT_ActiveMask;
+			Result = false;
+		}
+	}
+	return Result;
 }
 
 // adds ", name" (or "name" first) to a note's list of products
@@ -3539,6 +3602,7 @@ void VT_Scan()
 	{
 		VT_SendNumber(VT_ID_S_UNITS_VAR, TCun.Mode, VT_SentSUnits, budget);	// § 26 V6
 		VT_SendNumber(VT_ID_S_PUNIT_VAR, TCset.PressUnit, VT_SentSPUnit, budget);	// VT_Pressure_Design.md § 3.6
+		VT_SendToggle(VT_ID_SET_TONE_FILL, VT_SLOT_SET_TONE, TCset.NoteTone == 1, true, "On", "Off", VT_SentSet[VT_SET_SENT_TONE], budget);	// § 7.4, Message beep
 	}
 	else if (VT_ActiveMask == VT_ID_MASK_PRESSURE) VT_ScanPressure(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_RELAYS) VT_ScanRelays(budget);
@@ -3605,7 +3669,7 @@ void VT_PlusMinus(int8_t dir, isobus::VirtualTerminalClient::KeyActivationCode c
 	uint8_t r = VT_Selected;
 	if (code == Code::ButtonPressedOrLatched)
 	{
-		if (AutoOn[r]) VT_Message("Auto: press Auto");
+		if (AutoOn[r]) VT_Refused("Auto: press Auto");
 		else
 		{
 			VT_HeldDir = dir;
@@ -3634,6 +3698,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 		uint8_t r = VT_Selected;
 		if (event.keyEvent == Code::ButtonPressedOrLatched)
 		{
+			if (key != VT_KEY_HOME && key != VT_KEY_BACK) VT_LeaveAskedAt = 0;	// leaving asks again
 			switch (key)
 			{
 			case VT_KEY_HOME:
@@ -3641,22 +3706,20 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_StopHold();
 				if (VT_ActiveMask == VT_ID_MASK_CAL || VT_ActiveMask == VT_ID_MASK_CALO)
 				{
-					if (TC_CalRunning) VT_Message("Stop calibration first");
+					if (TC_CalRunning) VT_Refused("Stop calibration first");
 					else
 					{
 						TC_CalClose();
 						VT_ShowMask(VT_ID_MASK);
 					}
 				}
-				else
+				else if (VT_MayLeave())		// Pressure / Relays with unsaved changes: once more to leave (§ 3.7)
 				{
-					if (VT_ActiveMask == VT_ID_MASK_PRESSURE && VT_PrEdited) VT_Message("Pressure: not saved");	// § 3.7
-					if (VT_ActiveMask == VT_ID_MASK_RELAYS && VT_RlEdited) VT_Message("Relays: not saved");
 					VT_ShowMask(VT_ID_MASK);
 				}
 				break;
 			case VT_KEY_MASTER:
-				if (!TC_SetMaster(!MasterOn)) VT_Message("Calibrating");
+				if (!TC_SetMaster(!MasterOn)) VT_Refused("Calibrating");
 				else if (MasterOn && !TC_ProcessDataReady()) VT_Message("Master on: no TC");
 				else if (MasterOn && !TC_AogTcSeen()) VT_Message("Sections: on terminal");	// not AOG-TC: no PGN 234 to AOG
 				break;
@@ -3665,10 +3728,10 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				break;
 			case VT_KEY_RX:
 #if TC_RX_DDIS
-				if (TC_IsFan(r)) VT_Message("A fan is monitor only");
+				if (TC_IsFan(r)) VT_Refused("A fan is monitor only");
 				else TC_SetVrOff(r, !TCset.VrOff[r]);
 #else
-				VT_Message("No Rx in this build");
+				VT_Refused("No Rx in this build");
 #endif
 				break;
 			case VT_KEY_RX_ALL:
@@ -3686,7 +3749,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				}
 			}
 #else
-				VT_Message("No Rx in this build");
+				VT_Refused("No Rx in this build");
 #endif
 				break;
 			case VT_KEY_AUTO_RATE:
@@ -3699,7 +3762,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else if (!TC_AogTcSeen()) VT_Message("Sections: on terminal");	// not AOG-TC: only the local off mask works
 				break;
 			case VT_KEY_AUTO:
-				if (TC_IsFan(r)) VT_Message("A fan is monitor only");	// Fan_Monitor_Design.md
+				if (TC_IsFan(r)) VT_Refused("A fan is monitor only");	// Fan_Monitor_Design.md
 				else
 				{
 					VT_StopHold();
@@ -3721,15 +3784,10 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else if (VT_ActiveMask == VT_ID_MASK_PID || VT_ActiveMask == VT_ID_MASK_PIDA || VT_ActiveMask == VT_ID_MASK_MORE) VT_ShowMask(VT_ID_MASK_PSET);	// § 21 V6, § 23 V7
 				else if (VT_ActiveMask == VT_ID_MASK_TANK) VT_ShowMask(VT_ID_MASK_PRODUCT);	// § 23 V8
 				else if (VT_ActiveMask == VT_ID_MASK_SECTIONS) VT_ShowMask(VT_ID_MASK_SETUP);	// § 24 U4
-				else if (VT_ActiveMask == VT_ID_MASK_PRESSURE)
+				else if (VT_ActiveMask == VT_ID_MASK_PRESSURE || VT_ActiveMask == VT_ID_MASK_RELAYS)
 				{
-					if (VT_PrEdited) VT_Message("Pressure: not saved");	// VT_Pressure_Design.md § 3.7: no Save = dropped
-					VT_ShowMask(VT_ID_MASK_SETUP);
-				}
-				else if (VT_ActiveMask == VT_ID_MASK_RELAYS)
-				{
-					if (VT_RlEdited) VT_Message("Relays: not saved");	// no Save = dropped, as the Pressure page
-					VT_ShowMask(VT_ID_MASK_SETUP);
+					// VT_Pressure_Design.md § 3.7: no Save = dropped, after a second Back
+					if (VT_MayLeave()) VT_ShowMask(VT_ID_MASK_SETUP);
 				}
 				else if (VT_ActiveMask == VT_ID_MASK_PSET) VT_ShowMask(VT_ID_MASK_PRODUCT);
 				else
@@ -3742,7 +3800,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				// the calibration overview (§ 20.6), from Setup or from a product's settings (§ 21.16): from a product,
 				// that product is ticked and Back returns to its settings
 				const char* error = TC_CalOpen();
-				if (error != nullptr) VT_Message(error);
+				if (error != nullptr) VT_Refused(error);
 				else
 				{
 					VT_SentCMeasured = VT_UNSENT;	// selections and catches start empty
@@ -3750,7 +3808,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					{
 						VT_CalReturnMask = VT_ID_MASK_PSET;
 						const char* selectError = TC_CalSelect(VT_Selected, true);
-						if (selectError != nullptr) VT_Message(selectError);
+						if (selectError != nullptr) VT_Refused(selectError);
 					}
 					else
 					{
@@ -3765,12 +3823,12 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else
 				{
 					const char* error = TC_CalStart();
-					if (error != nullptr) VT_Message(error);
+					if (error != nullptr) VT_Refused(error);
 				}
 				break;
 			case VT_KEY_CAL_LOCK:
 				// as RC's lock button: locking by hand skips step 1
-				if (!TC_CalToggleLock()) VT_Message("Running: stop first");
+				if (!TC_CalToggleLock()) VT_Refused("Running: stop first");
 				else if (TC_CalBin >= 0 && TCset.CalLocked[TC_CalBin]) VT_Message(TC_IsValveType(TC_CalBin) ? "Next run: catch test" : "Catch test: check Cal PWM");
 				else VT_Message("Next run: step 1");
 				break;
@@ -3781,19 +3839,22 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					const char* error = TC_SetPressure(VT_PrEdit[VT_PR_RAW1], VT_PrEdit[VT_PR_KPA1], VT_PrEdit[VT_PR_RAW2],
 						VT_PrEdit[VT_PR_KPA2], VT_PrEdit[VT_PR_ZERO], VT_PrEdit[VT_PR_MAX]);
 					if (error == nullptr) VT_PressureLoadEdit();	// shows what is stored now
-					VT_Message(error != nullptr ? error : "Pressure saved");
+					if (error != nullptr) VT_Refused(error);
+					else VT_Message("Pressure saved");
 				}
 				else if (VT_ActiveMask == VT_ID_MASK_RELAYS)
 				{
 					// ISOBUS_Relay_Types_Design.md § 4.3: every relay at once; refused with master on
 					const char* error = TC_SetRelays(VT_RlType, VT_RlSection);
 					if (error == nullptr) VT_RelaysLoadEdit();	// shows what is stored now
-					VT_Message(error != nullptr ? error : "Relays saved");
+					if (error != nullptr) VT_Refused(error);
+					else VT_Message("Relays saved");
 				}
 				else
 				{
 					const char* error = TC_CalSave();
-					VT_Message(error != nullptr ? error : "Meter cal saved");
+					if (error != nullptr) VT_Refused(error);
+					else VT_Message("Meter cal saved");
 				}
 				break;
 			case VT_KEY_PRESSURE:
@@ -3806,13 +3867,19 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				break;
 			case VT_KEY_RENUMBER:
 			{
-				// as RC's Renumber, from the row changed last (RC's current row); staged until Save
-				TC_RenumberRelays(VT_RlType, VT_RlSection, VT_RlLastRow);
-				VT_RlEdited = true;
-				VT_ForgetRelaysSent();
-				char text[VT_MESSAGE_LENGTH + 1];
-				snprintf(text, sizeof(text), "Renumbered from relay %u: Save", VT_RlLastRow + 1);
-				VT_Message(text);
+				// as RC's Renumber, from the row changed last (RC's current row); staged until Save. No relay edits with
+				// master on or a calibration running (user 2026-12-12: Save would be refused and Master isn't on this page)
+				const char* error = TC_SectionEditRefused();
+				if (error != nullptr) VT_Refused(error);
+				else
+				{
+					TC_RenumberRelays(VT_RlType, VT_RlSection, VT_RlLastRow);
+					VT_RlEdited = true;
+					VT_ForgetRelaysSent();
+					char text[VT_MESSAGE_LENGTH + 1];
+					snprintf(text, sizeof(text), "Renumbered from relay %u: Save", VT_RlLastRow + 1);
+					VT_Message(text);
+				}
 				break;
 			}
 			case VT_KEY_PSETUP:
@@ -3821,11 +3888,11 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_ShowMask(VT_ID_MASK_PSET);
 				break;
 			case VT_KEY_PID:
-				if (TC_IsFan(r)) VT_Message("A fan is monitor only: no PID");	// Fan_Monitor_Design.md
+				if (TC_IsFan(r)) VT_Refused("A fan is monitor only: no PID");	// Fan_Monitor_Design.md
 				else VT_ShowMask(VT_ID_MASK_PID);
 				break;
 			case VT_KEY_PID2:
-				if (TC_IsFan(r)) VT_Message("A fan is monitor only: no PID");
+				if (TC_IsFan(r)) VT_Refused("A fan is monitor only: no PID");
 				else VT_ShowMask(VT_ID_MASK_PIDA);
 				break;
 			// § 23: tank page, More page, Fill, Reset with the Yes / No page
@@ -3833,7 +3900,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_StopHold();
 				if (TC_IsFan(r))
 				{
-					VT_Message("A fan is monitor only");	// Fan_Monitor_Design.md
+					VT_Refused("A fan is monitor only");	// Fan_Monitor_Design.md
 				}
 				else
 				{
@@ -3845,7 +3912,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				}
 				break;
 			case VT_KEY_MORE:
-				if (TC_IsFan(r)) VT_Message("A fan is monitor only");	// Fan_Monitor_Design.md
+				if (TC_IsFan(r)) VT_Refused("A fan is monitor only");	// Fan_Monitor_Design.md
 				else
 				{
 					VT_ForgetSettingsSent();
@@ -3855,7 +3922,8 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			case VT_KEY_FILL:
 			{
 				const char* error = TC_FillTank(r);
-				VT_Message(error != nullptr ? error : "Tank filled");
+				if (error != nullptr) VT_Refused(error);
+				else VT_Message("Tank filled");
 				VT_SentTLeft = VT_UNSENT;
 				break;
 			}
@@ -3867,14 +3935,21 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_ShowMask(VT_ID_MASK_CONFIRM);
 				break;
 			case VT_KEY_RESET:
-				// PID, PID 2 or More: the page it's on says which settings
-				if (VT_ActiveMask == VT_ID_MASK_PID) VT_ConfirmAction = VT_CONFIRM_DEFAULT_PID;
-				else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ConfirmAction = VT_CONFIRM_DEFAULT_PID2;
-				else if (VT_ActiveMask == VT_ID_MASK_RELAYS) VT_ConfirmAction = VT_CONFIRM_DEFAULT_RELAYS;
-				else VT_ConfirmAction = VT_CONFIRM_DEFAULT_MORE;
-				VT_ConfirmReturnMask = VT_ActiveMask;
-				VT_ShowMask(VT_ID_MASK_CONFIRM);
+			{
+				// PID, PID 2, More or Relays: the page it's on says which settings; no relay edits with master on
+				const char* error = (VT_ActiveMask == VT_ID_MASK_RELAYS) ? TC_SectionEditRefused() : nullptr;
+				if (error != nullptr) VT_Refused(error);
+				else
+				{
+					if (VT_ActiveMask == VT_ID_MASK_PID) VT_ConfirmAction = VT_CONFIRM_DEFAULT_PID;
+					else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ConfirmAction = VT_CONFIRM_DEFAULT_PID2;
+					else if (VT_ActiveMask == VT_ID_MASK_RELAYS) VT_ConfirmAction = VT_CONFIRM_DEFAULT_RELAYS;
+					else VT_ConfirmAction = VT_CONFIRM_DEFAULT_MORE;
+					VT_ConfirmReturnMask = VT_ActiveMask;
+					VT_ShowMask(VT_ID_MASK_CONFIRM);
+				}
 				break;
+			}
 			case VT_KEY_YES:
 				if (VT_ConfirmAction == VT_CONFIRM_RESET_QTY)
 				{
@@ -3931,7 +4006,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			{
 				uint16_t mm = TCset.SectionWidthMm[0];
 				const char* error = TC_SetAllWidths(mm);
-				if (error != nullptr) VT_Message(error);
+				if (error != nullptr) VT_Refused(error);
 				else
 				{
 					char text[VT_MESSAGE_LENGTH + 1];
@@ -3952,6 +4027,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 {
 	using Code = isobus::VirtualTerminalClient::KeyActivationCode;
+	if (event.keyEvent == Code::ButtonPressedOrLatched) VT_LeaveAskedAt = 0;	// e.g. a Use reading: leaving asks again
 	if (event.objectID == VT_ID_P_PLUS) VT_PlusMinus(1, event.keyEvent);
 	else if (event.objectID == VT_ID_P_MINUS) VT_PlusMinus(-1, event.keyEvent);
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_ALARM_BUTTON)
@@ -3963,7 +4039,7 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 		|| event.objectID == VT_ID_PR_USE0))
 	{
 		// VT_Pressure_Design.md § 3.7: the live raw reading into point 1, point 2 or the zero, staged like a typed value
-		if (!TC_PressureSensor()) VT_Message("No pressure reading");
+		if (!TC_PressureSensor()) VT_Refused("No pressure reading");
 		else
 		{
 			uint8_t f = VT_PR_ZERO;
@@ -3985,6 +4061,20 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			snprintf(text, sizeof(text), "%s reading %u: press Save", what, (unsigned)PressureReading);
 			VT_Message(text);
 		}
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && (event.objectID == VT_ID_SET_DENSITYON || event.objectID == VT_ID_SET_ALARM
+		|| event.objectID == VT_ID_SET_ENABLED || event.objectID == VT_ID_SET_TONE))
+	{
+		// the on / off buttons (user 2026-12-12): one press toggles; a refusal shows why, the face shows what was kept
+		uint8_t r = VT_Selected;
+		const char* error = nullptr;
+		if (event.objectID == VT_ID_SET_DENSITYON) error = TC_SetDensityOn(r, TCset.DensityOn[r] != 1);
+		else if (event.objectID == VT_ID_SET_ALARM) TC_SetAlarm(r, TCset.AlarmOn[r] != 1);			// § 28 V1
+		else if (event.objectID == VT_ID_SET_ENABLED) TC_SetProductOn(r, !TC_ProductOn(r));		// § 7.3
+		else TC_SetNoteTone(TCset.NoteTone != 1);												// § 7.4, saved at once as Units
+		if (error != nullptr) VT_Refused(error);
+		VT_ForgetSettingsSent();	// a density change also enables or greys its value
 		VT_LastScan = millis() - VT_SCAN_MS;
 	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_P_TANK_BTN)
@@ -4009,7 +4099,7 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_SECTION_BUTTON_BASE && event.objectID < VT_ID_SECTION_BUTTON_BASE + VT_SECTIONS)
 	{
 		uint8_t s = static_cast<uint8_t>(event.objectID - VT_ID_SECTION_BUTTON_BASE);
-		if (!TC_SetSectionSwitch(s, !TC_SectionSwitchOn(s))) VT_Message("No such section");
+		if (!TC_SetSectionSwitch(s, !TC_SectionSwitchOn(s))) VT_Refused("No such section");
 		VT_LastScan = millis() - VT_SCAN_MS;	// the new colour at once
 	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_O_ROW_BASE && event.objectID < VT_ID_O_ROW_BASE + 20 * VT_ROWS)
@@ -4021,7 +4111,7 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 		{
 			if (offset == VT_O_NAME_BUTTON)
 			{
-				if (!TC_CalShow(r)) VT_Message("No calibration for a fan");
+				if (!TC_CalShow(r)) VT_Refused("No calibration for a fan");
 				else
 				{
 					VT_SentCMeasured = VT_UNSENT;	// another product's values
@@ -4033,7 +4123,7 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			else if (offset == VT_O_CAL_BUTTON)
 			{
 				const char* error = TC_CalSelect(r, !TC_CalSelected[r]);
-				if (error != nullptr) VT_Message(error);
+				if (error != nullptr) VT_Refused(error);
 			}
 		}
 		VT_LastScan = millis() - VT_SCAN_MS;
@@ -4044,6 +4134,7 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 // in the ID they send: the input object's (ISO 11783-6) or its number variable's (AgIsoVirtualTerminal).
 void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent& event)
 {
+	VT_LeaveAskedAt = 0;	// an edit: leaving asks again
 	if (event.objectID == VT_ID_P_OPRATE || event.objectID == VT_ID_C_RATE || event.objectID == VT_ID_P_OPRATE_VAR)
 	{
 		// the product page's or the calibration page's base rate (same variable)
@@ -4053,32 +4144,32 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	}
 	else if (event.objectID == VT_ID_C_SPEED || event.objectID == VT_ID_C_SPEED_VAR)
 	{
-		if (!TC_CalSetSpeed(VT_SpeedIn(event.value * 0.1f))) VT_Message(TC_CalRunning ? "Running: stop first" : "Speed out of range");
+		if (!TC_CalSetSpeed(VT_SpeedIn(event.value * 0.1f))) VT_Refused(TC_CalRunning ? "Running: stop first" : "Speed out of range");
 		VT_SentCSpeed = VT_UNSENT;
 	}
 	else if (event.objectID == VT_ID_C_CALPWM || event.objectID == VT_ID_C_CALPWM_VAR)
 	{
 		// as RC's tbPWM: only while locked and stopped
-		if (!TC_CalSetPWM(static_cast<int32_t>(event.value))) VT_Message(TC_CalRunning ? "Stop first" : "Lock first");
+		if (!TC_CalSetPWM(static_cast<int32_t>(event.value))) VT_Refused(TC_CalRunning ? "Stop first" : "Lock first");
 		VT_SentCCalPWM = VT_UNSENT;		// shows the value kept
 	}
 	else if (event.objectID == VT_ID_C_MEASURED || event.objectID == VT_ID_C_MEASURED_VAR)
 	{
-		if (TC_CalBin < 0 || !TC_CalSetMeasured(TC_CalBin, VT_AmountIn(TC_CalBin, event.value * 0.01f))) VT_Message("Amount out of range");	// product unit (§ 26 Q-B), kg for tonnes (§ 27)
+		if (TC_CalBin < 0 || !TC_CalSetMeasured(TC_CalBin, VT_AmountIn(TC_CalBin, event.value * 0.01f))) VT_Refused("Amount out of range");	// product unit (§ 26 Q-B), kg for tonnes (§ 27)
 		VT_SentCMeasured = VT_UNSENT;
 	}
 	else if (event.objectID == VT_ID_T_LEFT || event.objectID == VT_ID_T_LEFT_VAR)
 	{
 		// § 23 V5: In tank, tenths of the quantity unit
 		const char* error = TC_SetTankLeft(VT_Selected, event.value * 0.1f * VT_QtyFactor(VT_Selected));	// stored metric
-		if (error != nullptr) VT_Message(error);
+		if (error != nullptr) VT_Refused(error);
 		VT_SentTLeft = VT_UNSENT;		// shows the value kept
 	}
 	else if (event.objectID == VT_ID_T_SIZE || event.objectID == VT_ID_T_SIZE_VAR)
 	{
 		// Tank size, tenths of the quantity unit (user 2026-12-06: on the tank page, no longer in the settings)
 		const char* error = TC_SetTankSize(VT_Selected, event.value * 0.1f * VT_QtyFactor(VT_Selected));	// stored metric
-		if (error != nullptr) VT_Message(error);
+		if (error != nullptr) VT_Refused(error);
 		VT_SentTSize = VT_UNSENT;		// shows the value kept
 		VT_SentTLeft = VT_UNSENT;		// In tank drops to a smaller size
 	}
@@ -4086,7 +4177,7 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	{
 		// § 24 U4: the section count; a refusal shows why and the count kept
 		const char* error = TC_SetSectionCount(static_cast<uint8_t>(event.value > TCmaxSections ? 0 : event.value));
-		if (error != nullptr) VT_Message(error);
+		if (error != nullptr) VT_Refused(error);
 		VT_ForgetSectionsSent();
 	}
 	else if ((event.objectID >= VT_ID_W_INPUT_BASE && event.objectID < VT_ID_W_INPUT_BASE + VT_SECTIONS) ||
@@ -4104,13 +4195,13 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 				error = TC_SetSectionWidth(s, static_cast<uint16_t>(mm > TC_MaxSectionWidthMm ? 0 : mm));
 			}
 		}
-		if (error != nullptr) VT_Message(error);
+		if (error != nullptr) VT_Refused(error);
 		VT_ForgetSectionsSent();
 	}
 	else if (event.objectID == VT_ID_S_UNITS || event.objectID == VT_ID_S_UNITS_VAR)
 	{
 		const char* error = TC_SetUnitsMode(static_cast<uint8_t>(event.value));	// § 26 V6; every page follows on its next scan
-		if (error != nullptr) VT_Message(error);	// refused: the list goes back to the stored mode (re-sent below)
+		if (error != nullptr) VT_Refused(error);	// refused: the list goes back to the stored mode (re-sent below)
 		VT_SentSUnits = VT_UNSENT;
 	}
 	else if (event.objectID == VT_ID_S_PUNIT || event.objectID == VT_ID_S_PUNIT_VAR)
@@ -4132,9 +4223,12 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	else if ((event.objectID >= VT_ID_RL_TYPE_BASE && event.objectID < VT_ID_RL_TYPE_BASE + TC_RELAYS) ||
 		(event.objectID >= VT_ID_RL_TYPE_VAR_BASE && event.objectID < VT_ID_RL_TYPE_VAR_BASE + TC_RELAYS))
 	{
-		// ISOBUS_Relay_Types_Design.md § 4.3: a relay's type (list index), staged until Save
+		// ISOBUS_Relay_Types_Design.md § 4.3: a relay's type (list index), staged until Save; refused with master on or
+		// a calibration running (user 2026-12-12), the list goes back to the staged type (re-sent below)
 		uint8_t i = static_cast<uint8_t>((event.objectID >= VT_ID_RL_TYPE_VAR_BASE) ? event.objectID - VT_ID_RL_TYPE_VAR_BASE : event.objectID - VT_ID_RL_TYPE_BASE);
-		if (event.value < VT_RL_TYPES)
+		const char* error = TC_SectionEditRefused();
+		if (error != nullptr) VT_Refused(error);
+		else if (event.value < VT_RL_TYPES)
 		{
 			VT_RlType[i] = VT_RlTypeOfIndex[event.value];
 			VT_RlEdited = true;
@@ -4148,16 +4242,18 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 	else if ((event.objectID >= VT_ID_RL_SEC_BASE && event.objectID < VT_ID_RL_SEC_BASE + TC_RELAYS) ||
 		(event.objectID >= VT_ID_RL_SEC_VAR_BASE && event.objectID < VT_ID_RL_SEC_VAR_BASE + TC_RELAYS))
 	{
-		// a Section / Inv Sec relay's section, 1-16, staged until Save
+		// a Section / Inv Sec relay's section, 1-16, staged until Save; refused with master on, as the type
 		uint8_t i = static_cast<uint8_t>((event.objectID >= VT_ID_RL_SEC_VAR_BASE) ? event.objectID - VT_ID_RL_SEC_VAR_BASE : event.objectID - VT_ID_RL_SEC_BASE);
-		if (event.value >= 1 && event.value <= TCmaxSections)
+		const char* error = TC_SectionEditRefused();
+		if (error != nullptr) VT_Refused(error);
+		else if (event.value >= 1 && event.value <= TCmaxSections)
 		{
 			VT_RlSection[i] = static_cast<uint8_t>(event.value - 1);
 			VT_RlEdited = true;
 			VT_RlLastRow = i;
 			VT_Message("Press Save to keep");
 		}
-		else VT_Message("Section 1 to 16");
+		else VT_Refused("Section 1 to 16");
 		VT_SentRlSec[i] = VT_UNSENT;
 	}
 	else
@@ -4177,13 +4273,9 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 	if (id == VT_ID_SET_TYPE || id == VT_ID_SET_TYPE_VAR) error = TC_SetProductType(r, VT_TypeFromIndex(value));
 	else if (id == VT_ID_SET_QTY || id == VT_ID_SET_QTY_VAR) error = TC_SetQuantityUnit(r, static_cast<uint8_t>(value));	// a unit or Auto (Units_Plan.md § 9)
 	else if (id == VT_ID_SET_METERCAL || id == VT_ID_SET_METERCAL_VAR) error = TC_SetMeterCalVT(r, value * 0.001f / VT_MeterFactor(r));	// per shown unit -> stored
-	else if (id == VT_ID_SET_DENSITYON || id == VT_ID_SET_DENSITYON_VAR) error = TC_SetDensityOn(r, value != 0);
 	else if (id == VT_ID_SET_DENSITY || id == VT_ID_SET_DENSITY_KGM3 || id == VT_ID_SET_DENSITY_VAR) error = TC_SetDensity(r, value * 0.001f / VT_DensityFactor(r));	// shown (kg/m3 = thousandths of kg/L) -> kg per litre
 	else if (id == VT_ID_SET_MINMODE || id == VT_ID_SET_MINMODE_VAR) TC_SetMinMode(r, static_cast<uint8_t>(value));
-	else if (id == VT_ID_SET_ALARM || id == VT_ID_SET_ALARM_VAR) TC_SetAlarm(r, value != 0);	// § 28 V1
 	else if (id == VT_ID_SET_BAND || id == VT_ID_SET_BAND_VAR) error = TC_SetAlarmBand(r, value);
-	else if (id == VT_ID_SET_ENABLED || id == VT_ID_SET_ENABLED_VAR) TC_SetProductOn(r, value != 0);	// § 7.3
-	else if (id == VT_ID_SET_TONE || id == VT_ID_SET_TONE_VAR) TC_SetNoteTone(value != 0);				// § 7.4
 	else if (id == VT_ID_SET_FAN_PPR || id == VT_ID_SET_FAN_PPR_VAR) error = TC_SetMeterCalVT(r, value * 0.01f);	// Fan_Monitor_Design.md
 	else if (id == VT_ID_SET_FAN_LOW || id == VT_ID_SET_FAN_LOW_VAR) error = TC_SetFanLimit(r, false, value);
 	else if (id == VT_ID_SET_FAN_HIGH || id == VT_ID_SET_FAN_HIGH_VAR) error = TC_SetFanLimit(r, true, value);
@@ -4200,7 +4292,7 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 
 	if (known)
 	{
-		if (error != nullptr) VT_Message(error);
+		if (error != nullptr) VT_Refused(error);
 		VT_ForgetSettingsSent();	// shows what was kept (a type or units change can also move other values)
 	}
 }

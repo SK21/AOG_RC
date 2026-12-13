@@ -209,7 +209,7 @@ struct TCsettings
 	// Rx_HandBack_vs_OffMap_Design.md § 7.3 / 7.4 (0x544F): a product disabled on the VT (stays in the DDOP, refuses 158,
 	// ignores TC setpoints, applies nothing); the short notes' tone, one setting for all products
 	uint8_t ProductOff[TCmaxRates] = { 0 };			// 0 = enabled (the default, also from 0x544E)
-	uint8_t NoteTone = 1;							// 1 = one short tone with a note, 0 = none
+	uint8_t NoteTone = 1;							// 1 = one short tone with a note, two with a refusal (VT_Refused); 0 = none
 	// Fan_Monitor_Design.md (0x5450): a fan's alarm limits, rpm; 0 = that limit off
 	uint16_t FanLowRPM[TCmaxRates] = { 0 };
 	uint16_t FanHighRPM[TCmaxRates] = { 0 };
