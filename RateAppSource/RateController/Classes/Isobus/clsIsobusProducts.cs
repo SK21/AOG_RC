@@ -37,6 +37,12 @@ namespace RateController.Classes.Isobus
         private readonly int RateProducts = Props.MaxProducts - 2;      // the last two are fans
         private readonly List<string>[] Identities;
         private readonly Dictionary<string, (DateTime Time, int Product)> Asked = new Dictionary<string, (DateTime, int)>();
+
+        // Auto chosen outside RC (the TC's VT rate sources page): an element seen with a source or None that comes back as
+        // Auto while connected. RC never sends Auto, so it is the operator's choice: RC leaves it on Auto (no placing) and
+        // counts it on the product it resolves to. Forgotten when it leaves the list or the list goes stale.
+        private readonly Dictionary<string, clsImplementList.AssignMode> LastMode = new Dictionary<string, clsImplementList.AssignMode>();
+        private readonly HashSet<string> OperatorAuto = new HashSet<string>();
         private readonly bool[] cReconfigured;
         private readonly HashSet<string>[] cSeparate;  // per product: outputs of one module at 100% each, said to be on separate booms
         private ushort[] cChannelDDI;
@@ -128,6 +134,10 @@ namespace RateController.Classes.Isobus
 
                 if (E.Applying) Row.State = "Working: assignment locked";
                 else if (Row.Product >= 0 && cReconfigured[Row.Product]) Row.State = "Changed: check settings";
+                else if (E.Mode == clsImplementList.AssignMode.Auto && OperatorAuto.Contains(E.Key))
+                {
+                    Row.State = ProductOf(E) >= 0 ? "Auto (product " + E.Resolved.ToString() + ")" : "Auto";   // chosen on the VT
+                }
                 else if (E.Mode == clsImplementList.AssignMode.Auto) Row.State = "Assigning";
                 else if (E.Mode == clsImplementList.AssignMode.None) Row.State = AllInUse ? RateProducts.ToString() + " max" : "Not assigned";
                 else if (Row.Product >= 0 && BadShares[Row.Product]) Row.State = "Check shares";
@@ -448,23 +458,33 @@ namespace RateController.Classes.Isobus
             if (List.Generation >= 0)
             {
                 List<clsImplementList.ImplementElement> Elements = List.Elements();
+                bool Fresh = List.Fresh;
+                if (Fresh)
+                {
+                    TrackOperatorAuto(Elements);
+                }
+                else
+                {
+                    LastMode.Clear();       // AOG-TC gone: an element seen again is new
+                    OperatorAuto.Clear();
+                }
 
-                // elements on each product now
+                // elements on each product now (an operator's Auto on the product it resolves to)
                 ushort[] DDIs = new ushort[RateProducts];
                 List<string>[] OnProduct = new List<string>[RateProducts];
                 for (int i = 0; i < RateProducts; i++) OnProduct[i] = new List<string>();
                 foreach (var E in Elements)
                 {
-                    if (E.Mode == clsImplementList.AssignMode.Source && E.Source >= 1 && E.Source <= RateProducts)
+                    int Product = ProductOf(E);
+                    if (Product >= 0)
                     {
-                        int n = E.Source - 1;
-                        if (DDIs[n] == 0) DDIs[n] = E.DDI;
-                        OnProduct[n].Add(E.Key);
+                        if (DDIs[Product] == 0) DDIs[Product] = E.DDI;
+                        OnProduct[Product].Add(E.Key);
                     }
                 }
                 cChannelDDI = DDIs;
 
-                if (List.Fresh)
+                if (Fresh)
                 {
                     FindReconfigured(Elements);
                     UpdateIdentities(OnProduct);
@@ -566,6 +586,49 @@ namespace RateController.Classes.Isobus
             }
         }
 
+        // the product an element is on: its chosen source, or for an operator's Auto the product it resolves to; -1 = none
+        private int ProductOf(clsImplementList.ImplementElement E)
+        {
+            int Result = -1;
+            if (E.Mode == clsImplementList.AssignMode.Source && E.Source >= 1 && E.Source <= RateProducts)
+            {
+                Result = E.Source - 1;
+            }
+            else if (E.Mode == clsImplementList.AssignMode.Auto && OperatorAuto.Contains(E.Key) && E.Resolved >= 1 && E.Resolved <= RateProducts)
+            {
+                Result = E.Resolved - 1;
+            }
+            return Result;
+        }
+
+        // an element seen with a source or None that is now Auto: set outside RC (RC never sends Auto), left on Auto
+        private void TrackOperatorAuto(List<clsImplementList.ImplementElement> Elements)
+        {
+            foreach (var E in Elements)
+            {
+                if (E.Mode == clsImplementList.AssignMode.Auto)
+                {
+                    if (LastMode.TryGetValue(E.Key, out var Was) && Was != clsImplementList.AssignMode.Auto && OperatorAuto.Add(E.Key))
+                    {
+                        Core.PgnLog.Note(PgnLink.TC, "ISOBUS: " + Label(E) + " set to Auto outside RC, left on Auto");
+                    }
+                }
+                else
+                {
+                    OperatorAuto.Remove(E.Key);
+                }
+                LastMode[E.Key] = E.Mode;
+            }
+            foreach (string Key in LastMode.Keys.ToList())
+            {
+                if (!Elements.Any(E => E.Key == Key))
+                {
+                    LastMode.Remove(Key);
+                    OperatorAuto.Remove(Key);
+                }
+            }
+        }
+
         private void PlaceNewElements(List<clsImplementList.ImplementElement> Elements, List<string>[] OnProduct)
         {
             DateTime Now = DateTime.Now;
@@ -573,7 +636,7 @@ namespace RateController.Classes.Isobus
 
             foreach (var E in Elements)
             {
-                if (E.Mode == clsImplementList.AssignMode.Auto && !E.Applying
+                if (E.Mode == clsImplementList.AssignMode.Auto && !OperatorAuto.Contains(E.Key) && !E.Applying
                     && (!Asked.TryGetValue(E.Key, out var Last) || (Now - Last.Time).TotalMilliseconds >= AskAgainMs))
                 {
                     int Target = -1;
