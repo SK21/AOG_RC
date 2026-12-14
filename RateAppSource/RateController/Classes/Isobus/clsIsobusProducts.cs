@@ -98,7 +98,7 @@ namespace RateController.Classes.Isobus
         }
 
         /// <summary>Assign page, Checked: the operator has looked at a changed product. Outputs of its connected modules
-        /// that are gone are forgotten, so the change isn't found again. VR stays off until turned on.</summary>
+        /// that are gone are forgotten, so the change isn't found again. Rx requests start again if VR is on.</summary>
         public void Checked(int ProductID)
         {
             if (ProductID >= 0 && ProductID < RateProducts)
