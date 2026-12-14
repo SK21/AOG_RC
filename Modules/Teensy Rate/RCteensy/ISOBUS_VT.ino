@@ -3168,7 +3168,7 @@ void VT_ScanRelays(uint8_t& budget)
 		VT_SendNumber(VT_ID_RL_TYPE_VAR_BASE + i, VT_RlIndexOfType(VT_RlType[i]), VT_SentRlType[i], budget);
 		VT_SendShown(VT_ID_RL_SEC_CONTAINER_BASE + i, uses, VT_SentRlSecShown[i], budget);
 		if (uses) VT_SendNumber(VT_ID_RL_SEC_VAR_BASE + i, VT_RlSection[i] + 1u, VT_SentRlSec[i], budget);
-		if (VT_RlType[i] == TC_RLY_SECTION && VT_RlSection[i] < TCmaxSections) covered |= static_cast<uint16_t>(1U << VT_RlSection[i]);
+		if (uses && VT_RlSection[i] < TCmaxSections) covered |= static_cast<uint16_t>(1U << VT_RlSection[i]);
 	}
 	// "No Section relay: 3, 7-8": runs of missing sections, within the section count
 	char note[VT_RL_NOTE_LENGTH + 1] = "";
