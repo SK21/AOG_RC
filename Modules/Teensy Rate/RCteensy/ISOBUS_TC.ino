@@ -73,7 +73,8 @@ const uint16_t TC_DDI_TOTAL_AREA = 116;				// Total Area, m2
 const uint8_t TCmaxSections = 16;
 const uint8_t TCmaxRates = MaxProductCount;	// bins: one per sensor, up to 6
 const int TCsettingsAddr = 1024;		// after the sensors (253 + 6 x 124 = 997); nothing after it
-const uint16_t TCsettingsID = 0x5453;	// change when TCsettings changes shape (0x5452: no prime, loaded, prime fields as
+const uint16_t TCsettingsID = 0x5454;	// change when TCsettings changes shape (0x5453: no bypass prime, loaded, Sections
+										// (Prime_Isobus_Design.md § 12); 0x5452: no prime, loaded, prime fields as
 										// defaults (Prime_Isobus_Design.md); 0x5451: no relay types, loaded, relays as
 										// defaults (ISOBUS_Relay_Types_Design.md); 0x5450: no pressure, loaded, pressure
 										// fields as defaults (VT_Pressure_Design.md); 0x544F: no fan limits, loaded, limits off
@@ -91,7 +92,10 @@ const uint16_t TCsettingsID_NoFan = 0x544F;
 const uint16_t TCsettingsID_NoPress = 0x5450;
 const uint16_t TCsettingsID_NoRelay = 0x5451;
 const uint16_t TCsettingsID_NoPrime = 0x5452;	// Prime_Isobus_Design.md T1: loaded, the prime fields as defaults
+const uint16_t TCsettingsID_NoBypass = 0x5453;	// Prime_Isobus_Design.md § 12 B1: loaded, prime through Sections
+const float TC_PrimeBypassMaxEndKmh = 2.0f;		// § 12: a bypass prime ends at the lower of the end speed and this
 // prime settings' limits (Prime_Isobus_Design.md § 3; RC's Props limits, the speed as the calibration speed)
+const uint8_t TC_PrimeMinPct = 1;		// 0 % would prime nothing (user 2026-12-13: refused at entry)
 const uint8_t TC_PrimeMaxPct = 100;
 const uint16_t TC_PrimeMaxTimeS = 300;
 const float TC_PrimeMinEndKmh = 0.3f;
@@ -236,9 +240,11 @@ struct TCsettings
 	uint8_t PrimeRatePct = 100;			// % of the rate at the prime speed (RC's PrimeRatePct)
 	uint8_t PrimeEndOnMove = 0;			// 1 = prime ends once moving (RC's PrimeEndOnMovement)
 	uint8_t PrimeShowButton = 1;		// 1 = the Prime button shows on the run and product pages (§ 4a)
-	uint16_t PrimeTimeS = 20;			// on time, s (RC's PrimeTime); with end on movement, counted only while stopped
+	uint16_t PrimeTimeS = 20;			// on time, s (RC's PrimeTime); with end on movement, counted while below the end speed
 	float PrimeSpeedKmh = 8.0f;			// stand-in speed while stopped (RC: the sim speed)
 	float PrimeEndSpeedKmh = 0.8f;		// moving from this speed (RC's PrimeEndSpeed)
+	// § 12 (0x5454): 1 = prime through the Bypass relay, sections shut, the flow back to the tank; needs end on movement
+	uint8_t PrimeBypass = 0;
 };
 
 TCsettings TCset;
@@ -413,9 +419,16 @@ void TC_LoadSettings()
 	bool fromNoPress = (Stored.Identifier == TCsettingsID_NoPress) || fromNoFan || fromCm;	// ...without the pressure fields
 	bool fromNoRelay = (Stored.Identifier == TCsettingsID_NoRelay) || fromNoPress;	// ...without the relay types
 	bool fromNoPrime = (Stored.Identifier == TCsettingsID_NoPrime) || fromNoRelay;	// ...without the prime fields
-	if ((Stored.Identifier == TCsettingsID || fromCm || fromNoEnable || fromNoFan || fromNoPress || fromNoRelay || fromNoPrime) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
+	bool fromNoBypass = (Stored.Identifier == TCsettingsID_NoBypass) || fromNoPrime;	// ...without the bypass prime
+	if ((Stored.Identifier == TCsettingsID || fromCm || fromNoEnable || fromNoFan || fromNoPress || fromNoRelay || fromNoPrime || fromNoBypass) && Stored.SectionCount >= 1 && Stored.SectionCount <= TCmaxSections)
 	{
 		TCset = Stored;
+		if (fromNoBypass)
+		{
+			// Prime_Isobus_Design.md § 12 B1: the settings are kept, prime through the sections as before
+			TCsettings Defaults;
+			TCset.PrimeBypass = Defaults.PrimeBypass;
+		}
 		if (fromNoPrime)
 		{
 			// Prime_Isobus_Design.md T1: the settings are kept, prime starts with the defaults
@@ -516,12 +529,14 @@ void TC_LoadSettings()
 	}
 	if (!(TCset.CalSpeedKmh >= TC_CalMinSpeed && TCset.CalSpeedKmh <= TC_CalMaxSpeed)) TCset.CalSpeedKmh = 8.0f;	// also NaN
 	// Prime_Isobus_Design.md T1: out of range (also NaN) -> the default
-	if (TCset.PrimeRatePct > TC_PrimeMaxPct) TCset.PrimeRatePct = 100;
+	if (TCset.PrimeRatePct < TC_PrimeMinPct || TCset.PrimeRatePct > TC_PrimeMaxPct) TCset.PrimeRatePct = 100;
 	if (TCset.PrimeEndOnMove > 1) TCset.PrimeEndOnMove = 0;
 	if (TCset.PrimeShowButton > 1) TCset.PrimeShowButton = 1;
 	if (TCset.PrimeTimeS > TC_PrimeMaxTimeS) TCset.PrimeTimeS = 20;
 	if (!(TCset.PrimeSpeedKmh >= TC_CalMinSpeed && TCset.PrimeSpeedKmh <= TC_CalMaxSpeed)) TCset.PrimeSpeedKmh = 8.0f;
 	if (!(TCset.PrimeEndSpeedKmh >= TC_PrimeMinEndKmh && TCset.PrimeEndSpeedKmh <= TC_PrimeMaxEndKmh)) TCset.PrimeEndSpeedKmh = 0.8f;
+	if (TCset.PrimeBypass > 1) TCset.PrimeBypass = 0;
+	if (TCset.PrimeBypass == 1) TCset.PrimeEndOnMove = 1;	// § 12: a bypass prime always ends on movement
 	// VT_Pressure_Design.md: out of range (also NaN) -> 0
 	if (!(TCset.PressRaw1 >= 0.0f && TCset.PressRaw1 <= TC_MaxPressRaw)) TCset.PressRaw1 = 0.0f;
 	if (!(TCset.PressRaw2 >= 0.0f && TCset.PressRaw2 <= TC_MaxPressRaw)) TCset.PressRaw2 = 0.0f;
@@ -562,6 +577,28 @@ uint8_t TC_ReportedLo()
 uint8_t TC_ReportedHi()
 {
 	return TC_PrimeOn ? 0 : TC_DrivenHi;
+}
+
+// Prime_Isobus_Design.md § 12 B3: a bypass prime is running (sections shut, the flow back to the tank through the
+// Bypass relay). The setting can't change while priming (TC_SetPrime refuses).
+bool TC_PrimeBypassing()
+{
+	return TC_PrimeOn && TCset.PrimeBypass == 1;
+}
+
+// § 12 B2: a relay has the Bypass type
+bool TC_HasBypassRelay()
+{
+	bool Result = false;
+	for (uint8_t i = 0; i < TC_RELAYS; i++)
+	{
+		if (TCset.RelayType[i] == TC_RLY_BYPASS)
+		{
+			Result = true;
+			break;
+		}
+	}
+	return Result;
 }
 
 // the bins: the module's sensors, at most TCmaxRates
@@ -643,14 +680,31 @@ uint16_t TC_TotalDDI(uint8_t r)
 	return Result;
 }
 
+// the pulses metered that weren't applied and went back to the tank, kept out of the total and the tank: bypass
+// primes (Prime_Isobus_Design.md § 12.5) and calibration runs (Outstanding_Items A5 5a, user 2026-12-13: the catch
+// goes back in the tank). RAM only: starts at 0 with TotalPulses; counted by TC_TankUpdate
+uint32_t TC_NotAppliedPulses[TCmaxRates];
+extern uint32_t TC_TankLastPulses[TCmaxRates];
+extern bool TC_TankSeeded[TCmaxRates];
+
+// bin r's flow isn't applied now: a bypass prime, or its calibration run
+bool TC_NotApplying(uint8_t r)
+{
+	return TC_PrimeBypassing() || (r < TCmaxRates && TC_CalRunP[r]);
+}
+
 // what the sensor has metered since the module started (as PGN 32400's quantity) in the total's unit:
-// RC units / units per litre, kg or seed, x 1000 for mL and g; 0 until RC has sent the units
+// RC units / units per litre, kg or seed, x 1000 for mL and g; 0 until RC has sent the units. Bypass primes and
+// calibration runs are left out (RC and AOG-TC count this total); during one, the total stays as at its start (the
+// pulses up to the last tank update, all of the left-out ones counted by then)
 std::int32_t TC_TotalValue(uint8_t r)
 {
 	float Result = 0.0f;
 	if (r < TC_RateCount() && Sensor[r].MeterCal > 0 && TCset.UnitsPerISO[r] > 0.0f)
 	{
-		Result = (Sensor[r].TotalPulses / Sensor[r].MeterCal) / TCset.UnitsPerISO[r];
+		uint32_t pulses = (TC_NotApplying(r) && TC_TankSeeded[r]) ? TC_TankLastPulses[r] : Sensor[r].TotalPulses;
+		pulses = (pulses > TC_NotAppliedPulses[r]) ? pulses - TC_NotAppliedPulses[r] : 0;
+		Result = (pulses / Sensor[r].MeterCal) / TCset.UnitsPerISO[r];
 		if (TCset.RateDDI[r] != 11) Result *= 1000.0f;
 	}
 	if (Result > 2.0e9f) Result = 2.0e9f;
@@ -838,12 +892,14 @@ float TC_PulsesToQuantity(uint8_t r, uint32_t pulses)
 	return Result;
 }
 
-// every second (T2): the tank goes down by what was metered, calibration included (the product left the tank);
-// applied quantity and area count only while the product applies outside a calibration run (Q5 a)
-void TC_TankUpdate()
+// every second (T2): the tank goes down by what was metered and applied counts it, except during a bypass prime or
+// a calibration run (the product goes back in the tank: user 2026-12-13, was Q5 a "calibration leaves the tank");
+// area counts only while applying outside a calibration run. Force: at once, when a bypass prime or a calibration run
+// starts or ends, so its pulses fall on the right side (Prime_Isobus_Design.md § 12.5)
+void TC_TankUpdate(bool force)
 {
 	uint32_t now = millis();
-	if (now - TC_TankLastUpdate >= 1000)
+	if (force || now - TC_TankLastUpdate >= 1000)
 	{
 		float seconds = (now - TC_TankLastUpdate) / 1000.0f;
 		if (TC_TankLastUpdate == 0 || seconds > 5.0f) seconds = 0.0f;	// first pass or a long gap: no area
@@ -856,14 +912,22 @@ void TC_TankUpdate()
 			{
 				TC_TankSeeded[r] = true;		// first pass, or the count was reset: count from here
 				TC_TankLastPulses[r] = pulses;
+				if (pulses < TC_NotAppliedPulses[r]) TC_NotAppliedPulses[r] = 0;	// the count was reset
 			}
 			else if (pulses != TC_TankLastPulses[r])
 			{
 				float quantity = TC_PulsesToQuantity(r, pulses - TC_TankLastPulses[r]);
+				// a bypass prime (§ 12 B8) or a calibration run (A5 5a): back to the tank, neither Left nor Applied changes,
+				// and the pulses stay out of the reported total
+				bool notApplying = TC_NotApplying(r);
+				if (notApplying) TC_NotAppliedPulses[r] += pulses - TC_TankLastPulses[r];
 				TC_TankLastPulses[r] = pulses;
-				TCtk.Left[r] = (TCtk.Left[r] > quantity) ? TCtk.Left[r] - quantity : 0.0f;
-				if (Applying[r] && !TC_CalRunP[r]) TCtk.Applied[r] += quantity;
-				TC_TankDirty = true;
+				if (!notApplying)
+				{
+					TCtk.Left[r] = (TCtk.Left[r] > quantity) ? TCtk.Left[r] - quantity : 0.0f;
+					if (Applying[r]) TCtk.Applied[r] += quantity;
+					TC_TankDirty = true;
+				}
 			}
 			if (Applying[r] && !TC_CalRunP[r] && areaHa > 0.0f)
 			{
@@ -2112,7 +2176,7 @@ const float TC_PrimeStoppedKmh = 0.1f;		// below this the machine is stopped (RC
 const uint32_t TC_PrimeMovingMs = 1000;		// moving this long ends prime (RC: 5 ticks of 200 ms)
 bool TC_PrimeOn = false;
 uint32_t TC_PrimeLastTick = 0;
-uint32_t TC_PrimeCountedMs = 0;				// on time used; with end on movement, only while stopped (RC's TimerCount)
+uint32_t TC_PrimeCountedMs = 0;				// on time used; with end on movement, only while below the end speed (RC's TimerCount)
 uint32_t TC_PrimeMovingFor = 0;				// at or above the end speed this long (RC's MovingTicks)
 uint8_t TC_PrimeEndReason = TC_PRIME_END_NONE;	// why it ended last, until the VT takes it (TC_PrimeTakeEndReason)
 
@@ -2123,6 +2187,26 @@ uint16_t TC_PrimeSections()
 	return all & static_cast<uint16_t>(~TC_SectionSwitchOff);
 }
 
+// § 12 B6: the width of the sections prime turns on, m (a bypass prime's target: the flow they'll need when they open)
+float TC_PrimeWidthM()
+{
+	float Result = 0.0f;
+	uint16_t on = TC_PrimeSections();
+	for (uint8_t i = 0; i < TCset.SectionCount && i < TCmaxSections; i++)
+	{
+		if (bitRead(on, i)) Result += TCset.SectionWidthMm[i] * 0.001f;
+	}
+	return Result;
+}
+
+// § 12 B9: the speed that ends prime on movement; a bypass prime at most 2 km/h (its sections are shut)
+float TC_PrimeEndKmh()
+{
+	float Result = TCset.PrimeEndSpeedKmh;
+	if (TCset.PrimeBypass == 1 && Result > TC_PrimeBypassMaxEndKmh) Result = TC_PrimeBypassMaxEndKmh;
+	return Result;
+}
+
 // the Prime button (§ 4): nullptr = started, else why not
 const char* TC_StartPrime()
 {
@@ -2131,8 +2215,11 @@ const char* TC_StartPrime()
 	else if (TC_CalRunning) Result = "Stop calibration first";
 	else if (SPEED_GetKmh() >= TC_PrimeStoppedKmh) Result = "Moving";
 	else if (TC_PrimeSections() == 0) Result = "No sections on";
+	else if (TCset.PrimeRatePct == 0) Result = "Prime rate 0 %";	// backup: the page and Save take 1-100 %
+	else if (TCset.PrimeBypass == 1 && !TC_HasBypassRelay()) Result = "No bypass relay";	// § 12 B4
 	else
 	{
+		if (TCset.PrimeBypass == 1) TC_TankUpdate(true);	// § 12.5: the pulses so far count as before the bypass prime
 		TC_PrimeOn = true;
 		TC_PrimeLastTick = millis();
 		TC_PrimeCountedMs = 0;
@@ -2147,6 +2234,7 @@ void TC_StopPrime(uint8_t reason)
 {
 	if (TC_PrimeOn)
 	{
+		if (TC_PrimeBypassing()) TC_TankUpdate(true);	// § 12.5: the pulses so far are the bypass prime's
 		TC_PrimeOn = false;
 		TC_PrimeEndReason = reason;
 		Serial.print(F("TC: prime off, reason "));
@@ -2238,15 +2326,18 @@ void TC_PrimeUpdate()
 		}
 		else
 		{
-			if (TCset.PrimeEndOnMove)
+			// a bypass prime always ends on movement (§ 12), at most at 2 km/h (TC_PrimeEndKmh)
+			bool endOnMove = (TCset.PrimeEndOnMove == 1) || (TCset.PrimeBypass == 1);
+			if (endOnMove)
 			{
-				if (SPEED_GetKmh() >= TCset.PrimeEndSpeedKmh) TC_PrimeMovingFor += elapsed;
+				if (SPEED_GetKmh() >= TC_PrimeEndKmh()) TC_PrimeMovingFor += elapsed;
 				else TC_PrimeMovingFor = 0;
 			}
-			// ending on movement, the on time is the longest prime may run while stopped (as RC)
-			if (!TCset.PrimeEndOnMove || TC_PrimeMovingFor == 0) TC_PrimeCountedMs += elapsed;
+			// ending on movement, the on time counts whenever the speed is below the end speed (crawling uses it up),
+			// paused only during the moving check
+			if (!endOnMove || TC_PrimeMovingFor == 0) TC_PrimeCountedMs += elapsed;
 
-			if (TCset.PrimeEndOnMove && TC_PrimeMovingFor >= TC_PrimeMovingMs)
+			if (endOnMove && TC_PrimeMovingFor >= TC_PrimeMovingMs)
 			{
 				TC_StopPrime(TC_PRIME_END_MOVING);	// TC control carries on with master on
 			}
@@ -2284,11 +2375,11 @@ float TC_TargetSpeedKmh()
 }
 
 // the Prime page's Save (Prime_Isobus_Design.md V4): all or nothing, not while priming
-const char* TC_SetPrime(uint8_t Pct, float SpeedKmh, uint16_t TimeS, uint8_t EndOnMove, float EndKmh, uint8_t Show)
+const char* TC_SetPrime(uint8_t Pct, float SpeedKmh, uint16_t TimeS, uint8_t EndOnMove, float EndKmh, uint8_t Show, uint8_t Bypass)
 {
 	const char* Result = nullptr;
 	if (TC_PrimeOn) Result = "Stop prime first";
-	else if (Pct > TC_PrimeMaxPct) Result = "Rate % out of range";
+	else if (Pct < TC_PrimeMinPct || Pct > TC_PrimeMaxPct) Result = "Rate % out of range";	// 1-100
 	else if (!(SpeedKmh >= TC_CalMinSpeed && SpeedKmh <= TC_CalMaxSpeed)) Result = "Speed out of range";
 	else if (TimeS > TC_PrimeMaxTimeS) Result = "Time out of range";
 	else if (!(EndKmh >= TC_PrimeMinEndKmh && EndKmh <= TC_PrimeMaxEndKmh)) Result = "End speed out of range";
@@ -2297,7 +2388,8 @@ const char* TC_SetPrime(uint8_t Pct, float SpeedKmh, uint16_t TimeS, uint8_t End
 		TCset.PrimeRatePct = Pct;
 		TCset.PrimeSpeedKmh = SpeedKmh;
 		TCset.PrimeTimeS = TimeS;
-		TCset.PrimeEndOnMove = EndOnMove ? 1 : 0;
+		TCset.PrimeBypass = Bypass ? 1 : 0;
+		TCset.PrimeEndOnMove = (EndOnMove || Bypass) ? 1 : 0;	// § 12 B10: bypass needs end on movement, kept here too
 		TCset.PrimeEndSpeedKmh = EndKmh;
 		TCset.PrimeShowButton = Show ? 1 : 0;
 		TC_SaveSettings();
@@ -2312,7 +2404,8 @@ void TC_GateSections()
 	byte SwLo, SwHi;
 	TC_SwitchedSections(SwLo, SwHi);
 	uint16_t on = TC_PrimeOn ? TC_PrimeSections() : static_cast<uint16_t>(SwLo | (static_cast<uint16_t>(SwHi) << 8));
-	if (!MasterOn) on = 0;
+	// § 12 B5: a bypass prime keeps the sections shut; the Bypass relay then opens by its own rule (no section on)
+	if (!MasterOn || TC_PrimeBypassing()) on = 0;
 	RelayLo = on & 0xFF;
 	RelayHi = (on >> 8) & 0xFF;
 }
@@ -2589,6 +2682,13 @@ float TC_ActiveWidthM()
 	return Result;
 }
 
+// the width the target uses: the sections on, or during a bypass prime (sections shut) the sections it primes for
+// (Prime_Isobus_Design.md § 12 B6)
+float TC_TargetWidthM()
+{
+	return TC_PrimeBypassing() ? TC_PrimeWidthM() : TC_ActiveWidthM();
+}
+
 // metered units per minute: the bin's rate (litres, kg or seeds per ha) x metered units per ISO unit
 // x ha per minute; 0 until the units are set. The VT build adds the minimum flow (§ 21 P5): with master on, a
 // section on, moving and a rate, the target is never below it (RC's floor in 32500 needs ProductOn: ha/min > 0).
@@ -2596,7 +2696,7 @@ float TC_TargetUPM(uint8_t r)
 {
 	float Result = 0.0f;
 	float speedKmh = TC_TargetSpeedKmh();	// the prime speed while priming and stopped (Prime_Isobus_Design.md T4)
-	float widthM = TC_ActiveWidthM();
+	float widthM = TC_TargetWidthM();		// a bypass prime: the sections that will open (§ 12 B6)
 	float Rate = TC_EffectiveRate(r);
 	if (MasterOn && TC_ProductOn(r) && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
 	{
@@ -2612,7 +2712,7 @@ bool TC_MinActive(uint8_t r)
 {
 	bool Result = false;
 	float speedKmh = TC_TargetSpeedKmh();	// as TC_TargetUPM
-	float widthM = TC_ActiveWidthM();
+	float widthM = TC_TargetWidthM();
 	float Rate = TC_EffectiveRate(r);
 	if (r < TCmaxRates && MasterOn && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
 	{
@@ -2724,6 +2824,7 @@ void TC_CalStopProduct(uint8_t r)
 {
 	if (r < TCmaxRates && TC_CalRunP[r])
 	{
+		TC_TankUpdate(true);	// the pulses so far are the run's (Outstanding_Items A5 5a)
 		TC_CalPulsesP[r] = Sensor[r].TotalPulses - TC_CalStartPulsesP[r];
 		TC_CalRunP[r] = false;
 		AutoOn[r] = TC_CalAutoWasP[r];
@@ -2830,6 +2931,7 @@ const char* TC_CalStart()
 		}
 		if (Result == nullptr)
 		{
+			TC_TankUpdate(true);	// the pulses so far count as before the run (Outstanding_Items A5 5a)
 			for (uint8_t r = 0; r < TC_RateCount(); r++)
 			{
 				if (TC_CalSelected[r] && TC_CalCanSelect(r))
@@ -3578,11 +3680,12 @@ void TC_PrintStatus()
 	if (TCset.PrimeEndOnMove)
 	{
 		Serial.print(F("at "));
-		Serial.print(TCset.PrimeEndSpeedKmh, 1);
+		Serial.print(TC_PrimeEndKmh(), 1);	// bypass: at most 2 km/h (§ 12)
 		Serial.print(F(" km/h"));
 	}
 	else Serial.print(F("off"));
-	Serial.println(TCset.PrimeShowButton ? F(", button shown") : F(", button hidden"));
+	Serial.print(TCset.PrimeShowButton ? F(", button shown") : F(", button hidden"));
+	Serial.println(TCset.PrimeBypass ? F(", through bypass") : F(", through sections"));	// § 12 B10
 	if (TC_CalActive)
 	{
 		Serial.print(F("  calibration open, test speed "));
@@ -3882,7 +3985,7 @@ void TC_Update()
 	TC_GateSections();
 
 	// manual drives only with master and a section on (Q1, D3: no application without the TC's sections)
-	bool CanApply = MasterOn && (RelayLo || RelayHi);
+	bool CanApply = MasterOn && (RelayLo || RelayHi || TC_PrimeBypassing());	// § 12 B7: a bypass prime flows with the sections shut
 	for (uint8_t r = 0; r < TC_RateCount(); r++)
 	{
 		Sensor[r].ManualAdjust = (!AutoOn[r] && CanApply && TC_ProductOn(r)) ? TC_ManualPWM[r] : 0;	// a disabled product applies nothing (§ 7.3)
@@ -3894,11 +3997,11 @@ void TC_Update()
 	{
 		// a fan: no target (monitor only), its pulses always counted for the RPM (RC's rule: a fan expects flow)
 		Sensor[r].TargetUPM = TC_IsFan(r) ? 0.0f : TC_TargetUPM(r);
-		FlowExpected[r] = TC_IsFan(r) || RelayLo || RelayHi;	// RC's flow-path rule: a section is on
+		FlowExpected[r] = TC_IsFan(r) || RelayLo || RelayHi || TC_PrimeBypassing();	// RC's flow-path rule: a section is on; or a bypass prime (§ 12 B7)
 	}
 
 	TC_CalUpdate();		// a calibration run overrides the outputs (§ 20)
-	TC_TankUpdate();	// tank, applied and area (§ 23)
+	TC_TankUpdate(false);	// tank, applied and area (§ 23)
 	TC_UpdateRateAlarm();	// § 28
 
 	// a product name change goes into the bin's designator, re-uploaded only while master is off (an operator rate change
