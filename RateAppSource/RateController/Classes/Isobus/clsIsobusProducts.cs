@@ -18,6 +18,7 @@ namespace RateController.Classes.Isobus
     {
         private const string IdentityKey = "IsobusElements_";
         private const int AskAgainMs = 3000;        // an element still Auto this long after its 0xF7: send it again
+        private const int AutoWaitMs = 3000;        // one on a record and on Auto with no product: wait for AOG-TC to match it
 
         private readonly clsImplementList List;
         private readonly Action<clsImplementList.ImplementElement, clsImplementList.AssignMode, byte> SetSource;
@@ -31,6 +32,7 @@ namespace RateController.Classes.Isobus
         // counts it on the product it resolves to. Forgotten when it leaves the list or the list goes stale.
         private readonly Dictionary<string, clsImplementList.AssignMode> LastMode = new Dictionary<string, clsImplementList.AssignMode>();
         private readonly HashSet<string> OperatorAuto = new HashSet<string>();
+        private readonly Dictionary<string, DateTime> FirstSeen = new Dictionary<string, DateTime>();   // when it came on the list
         private readonly bool[] cReconfigured;
         private ushort[] cChannelDDI;           // per product, the type of the outputs on it or driven by it now
         private ushort[] cOwnDDI;               // the same without outputs the TC drives by itself on Auto: names and units follow these
@@ -158,6 +160,7 @@ namespace RateController.Classes.Isobus
                 {
                     LastMode.Clear();       // AOG-TC gone: an element seen again is new
                     OperatorAuto.Clear();
+                    FirstSeen.Clear();
                 }
 
                 // elements on each product now (an operator's Auto on the product it resolves to); the channel also counts
@@ -294,6 +297,7 @@ namespace RateController.Classes.Isobus
                     OperatorAuto.Remove(E.Key);
                 }
                 LastMode[E.Key] = E.Mode;
+                if (!FirstSeen.ContainsKey(E.Key)) FirstSeen[E.Key] = DateTime.Now;
             }
             foreach (string Key in LastMode.Keys.ToList())
             {
@@ -301,8 +305,18 @@ namespace RateController.Classes.Isobus
                 {
                     LastMode.Remove(Key);
                     OperatorAuto.Remove(Key);
+                    FirstSeen.Remove(Key);
                 }
             }
+        }
+
+        // on Auto with no product yet, but on a record: after a start AOG-TC may not have matched it to RC's products yet, so
+        // it can still be the operator's Auto (TrackOperatorAuto). Not placed until AutoWaitMs after it came on the list.
+        private bool AwaitingMatch(clsImplementList.ImplementElement E, DateTime Now)
+        {
+            return E.Mode == clsImplementList.AssignMode.Auto && E.Resolved == 0 && !OperatorAuto.Contains(E.Key)
+                && Identities.Any(L => L.Contains(E.Key))
+                && FirstSeen.TryGetValue(E.Key, out DateTime Seen) && (Now - Seen).TotalMilliseconds < AutoWaitMs;
         }
 
         // an output nobody has assigned (Auto, not the operator's) goes on a product (0xF7 Source), in this order, the
@@ -318,7 +332,7 @@ namespace RateController.Classes.Isobus
 
             foreach (var E in Elements)
             {
-                if (E.Mode == clsImplementList.AssignMode.Auto && !OperatorAuto.Contains(E.Key) && !E.Applying
+                if (E.Mode == clsImplementList.AssignMode.Auto && !OperatorAuto.Contains(E.Key) && !E.Applying && !AwaitingMatch(E, Now)
                     && (!Asked.TryGetValue(E.Key, out var Last) || (Now - Last.Time).TotalMilliseconds >= AskAgainMs))
                 {
                     int Target = -1;
@@ -330,9 +344,11 @@ namespace RateController.Classes.Isobus
                     bool[] Empty = new bool[RateProducts];
                     for (int i = 0; i < RateProducts; i++)
                     {
-                        // one on Auto that is applying can't be moved off the product driving it: taken too
+                        // one on Auto that is applying can't be moved off the product driving it: taken too; also a
+                        // product whose own output is still awaiting its match
                         Empty[i] = OnProduct[i].Count == 0 && PendingKeys(i, E.Key, Now).Count == 0
-                            && !Elements.Any(X => X.Key != E.Key && X.Applying && DrivenOn(X) == i);
+                            && !Elements.Any(X => X.Key != E.Key && X.Applying && DrivenOn(X) == i)
+                            && !Elements.Any(X => X.Key != E.Key && Identities[i].Contains(X.Key) && AwaitingMatch(X, Now));
                     }
 
                     for (int i = 0; i < RateProducts && Target < 0; i++)
