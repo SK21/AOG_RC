@@ -17,6 +17,7 @@ namespace RateController.Classes.Isobus
     public class clsIsobusProducts
     {
         private const string IdentityKey = "IsobusElements_";
+        private const string AutoKey = "IsobusAuto";    // outputs the operator set to Auto (NAME / element / DDI)
         private const int AskAgainMs = 3000;        // an element still Auto this long after its 0xF7: send it again
         private const int AutoWaitMs = 3000;        // one on a record and on Auto with no product: wait for AOG-TC to match it
 
@@ -29,9 +30,11 @@ namespace RateController.Classes.Isobus
 
         // Auto chosen outside RC (the TC's VT rate sources page): an element seen with a source or None that comes back as
         // Auto while connected. RC never sends Auto, so it is the operator's choice: RC leaves it on Auto (no placing) and
-        // counts it on the product it resolves to. Forgotten when it leaves the list or the list goes stale.
+        // counts it on the product it resolves to. OperatorAuto holds the ones on the list now; SavedAuto is kept in the
+        // profile until the output gets a source or None, so the choice survives a restart, a stale list or a replug.
         private readonly Dictionary<string, clsImplementList.AssignMode> LastMode = new Dictionary<string, clsImplementList.AssignMode>();
         private readonly HashSet<string> OperatorAuto = new HashSet<string>();
+        private readonly HashSet<string> SavedAuto;
         private readonly Dictionary<string, DateTime> FirstSeen = new Dictionary<string, DateTime>();   // when it came on the list
         private readonly bool[] cReconfigured;
         private ushort[] cChannelDDI;           // per product, the type of the outputs on it or driven by it now
@@ -55,6 +58,7 @@ namespace RateController.Classes.Isobus
                 string Stored = Props.GetProp(IdentityKey + i.ToString());
                 Identities[i] = Stored.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).ToList();
             }
+            SavedAuto = new HashSet<string>(Props.GetProp(AutoKey).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries));
         }
 
         /// <summary>The product's outputs don't match its record (FindReconfigured): settings kept, VR off until the
@@ -64,21 +68,41 @@ namespace RateController.Classes.Isobus
             return ProductID >= 0 && ProductID < RateProducts && cReconfigured[ProductID];
         }
 
+        /// <summary>The outputs on a product now, one per line for the check dialog, with the implement's number when
+        /// several are connected (as on the TC's VT page). Keys: the same outputs, for Checked.</summary>
+        public string OutputLines(int ProductID, out List<string> Keys)
+        {
+            List<clsImplementList.ImplementElement> Elements = List.Elements();
+            bool Several = Elements.Select(E => E.Name).Distinct().Count() > 1;
+            var On = Elements.Where(E => DrivenOn(E) == ProductID).ToList();
+            Keys = On.Select(E => E.Key).ToList();
+            return string.Join("\n", On.Select(E => "- " + ModuleLabel(E) + (Several ? " (" + E.ImplementNumber.ToString() + ")" : "")));
+        }
+
         /// <summary>Run screen, "Check: tap", OK: the operator has looked at a changed product. Its record becomes the
-        /// outputs on it now, which leave every other product's record. Rx requests start again if VR is on.</summary>
-        public void Checked(int ProductID)
+        /// outputs on it now, which leave every other product's record. Rx requests start again if VR is on. Shown: the
+        /// outputs the dialog listed (OutputLines); if they changed while it was open, nothing is accepted.</summary>
+        public void Checked(int ProductID, List<string> Shown)
         {
             if (ProductID >= 0 && ProductID < RateProducts)
             {
                 List<string> Now = List.Elements().Where(E => DrivenOn(E) == ProductID).Select(E => E.Key).ToList();
-                for (int i = 0; i < RateProducts; i++)
+                if (Now.SequenceEqual(Shown))
                 {
-                    if (i != ProductID) SetIdentities(i, Identities[i].Where(K => !Now.Contains(K)).ToList());
+                    for (int i = 0; i < RateProducts; i++)
+                    {
+                        if (i != ProductID) SetIdentities(i, Identities[i].Where(K => !Now.Contains(K)).ToList());
+                    }
+                    SetIdentities(ProductID, Now);
+                    cReconfigured[ProductID] = false;
+                    Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (ProductID + 1).ToString() + " checked: "
+                        + (Now.Count > 0 ? string.Join(", ", Now) : "no outputs"));
                 }
-                SetIdentities(ProductID, Now);
-                cReconfigured[ProductID] = false;
-                Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (ProductID + 1).ToString() + " checked: "
-                    + (Now.Count > 0 ? string.Join(", ", Now) : "no outputs"));
+                else
+                {
+                    Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (ProductID + 1).ToString()
+                        + " not checked, its outputs changed while asking");
+                }
             }
         }
 
@@ -277,7 +301,8 @@ namespace RateController.Classes.Isobus
 
         // an element seen with a source or None that is now Auto: set outside RC (RC never sends Auto), left on Auto. Also one
         // on Auto that the TC drives from the product whose record holds it: it was on Auto when the operator checked the
-        // product or was set to Auto since, and RC has restarted (§ 7 Q2).
+        // product or was set to Auto since, and RC has restarted (§ 7 Q2). Also one saved as the operator's Auto: with several
+        // products of its type the TC matches it to none, so the record can't tell.
         private void TrackOperatorAuto(List<clsImplementList.ImplementElement> Elements)
         {
             foreach (var E in Elements)
@@ -286,15 +311,19 @@ namespace RateController.Classes.Isobus
                 {
                     bool SetNow = LastMode.TryGetValue(E.Key, out var Was) && Was != clsImplementList.AssignMode.Auto;
                     bool OnRecord = E.Resolved >= 1 && E.Resolved <= RateProducts && Identities[E.Resolved - 1].Contains(E.Key);
-                    if ((SetNow || OnRecord) && OperatorAuto.Add(E.Key))
+                    bool Saved = SavedAuto.Contains(E.Key);
+                    if ((SetNow || OnRecord || Saved) && OperatorAuto.Add(E.Key))
                     {
                         Core.PgnLog.Note(PgnLink.TC, "ISOBUS: " + Label(E)
-                            + (SetNow ? " set to Auto outside RC, left on Auto" : " on Auto on its own product, left on Auto"));
+                            + (SetNow ? " set to Auto outside RC, left on Auto"
+                                : (OnRecord ? " on Auto on its own product, left on Auto" : " set to Auto earlier, left on Auto")));
+                        SaveAuto(E.Key, true);
                     }
                 }
                 else
                 {
                     OperatorAuto.Remove(E.Key);
+                    SaveAuto(E.Key, false);     // a source or None chosen since
                 }
                 LastMode[E.Key] = E.Mode;
                 if (!FirstSeen.ContainsKey(E.Key)) FirstSeen[E.Key] = DateTime.Now;
@@ -748,6 +777,11 @@ namespace RateController.Classes.Isobus
                 Identities[ProductID] = Keys;
                 Props.SetProp(IdentityKey + ProductID.ToString(), string.Join(";", Keys));
             }
+        }
+
+        private void SaveAuto(string Key, bool On)
+        {
+            if (On ? SavedAuto.Add(Key) : SavedAuto.Remove(Key)) Props.SetProp(AutoKey, string.Join(";", SavedAuto));
         }
 
         private static string Label(clsImplementList.ImplementElement E)

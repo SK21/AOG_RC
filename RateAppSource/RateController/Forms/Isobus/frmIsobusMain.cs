@@ -4,6 +4,7 @@ using RateController.Language;
 using RateController.Menu;
 using RateController.RateMap;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -287,13 +288,14 @@ namespace RateController.Forms
             clsIsobusProducts IP = Core.TCrate?.IsobusProducts;
             if (IP != null && Usable(ID) && IP.Reconfigured(ID))
             {
-                using (var Hlp = new frmMsgBox(string.Format(Lang.lgChangedCheck, ID + 1).Replace("\r\n", "\n"), Lang.lgChangedTitle))
+                string Outputs = IP.OutputLines(ID, out List<string> Keys);
+                using (var Hlp = new frmMsgBox(string.Format(Lang.lgChangedCheck, ID + 1, Outputs).Replace("\r\n", "\n"), Lang.lgChangedTitle))
                 {
                     Hlp.TopMost = true;
                     Hlp.ShowDialog(this);
                     if (Hlp.Result)
                     {
-                        IP.Checked(ID);
+                        IP.Checked(ID, Keys);
                         UpdateForm();
                     }
                 }

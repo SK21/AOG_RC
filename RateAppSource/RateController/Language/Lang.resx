@@ -1259,6 +1259,9 @@ The module stops controlling until the update is done.</value>
   <data name="lgChangedCheck" xml:space="preserve">
     <value>Product {0}: its outputs have changed since it was last checked (a new or different implement, an output removed, or a rate type changed).
 
+On it now, each at the product&apos;s full rate:
+{1}
+
 Check the product&apos;s settings and the implement&apos;s VT.
 
 OK = checked. Rx requests start again if VR is on.</value>
