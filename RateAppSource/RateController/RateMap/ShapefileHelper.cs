@@ -159,6 +159,25 @@ namespace RateController.RateMap
             return new List<string>();
         }
 
+        /// <summary>A map saved by RC: the metric unit of each of its rate columns (RateA: kg/ha). Empty for any other file.
+        /// </summary>
+        public Dictionary<string, string> GetRateUnits(string shapefilePath)
+        {
+            var Result = new Dictionary<string, string>();
+            using (var shapefile = Shapefile.OpenRead(shapefilePath))
+            {
+                IFeature First = shapefile.FirstOrDefault();
+                for (int i = 0; First != null && i < ZoneFields.RateColumns.Length; i++)
+                {
+                    if (First.Attributes.Exists(ZoneFields.RateColumns[i]) && First.Attributes.Exists(ZoneFields.UnitColumns[i]))
+                    {
+                        Result[ZoneFields.RateColumns[i]] = (First.Attributes[ZoneFields.UnitColumns[i]] ?? "").ToString().Trim();
+                    }
+                }
+            }
+            return Result;
+        }
+
         public List<string> GetNumericVaryingAttributes(string shapefilePath, int sampleSize = 100)
         {
             var columnValues = new Dictionary<string, HashSet<string>>();
@@ -208,7 +227,13 @@ namespace RateController.RateMap
 
                 // applied zones
                 List<MapZone> AppliedZones = new List<MapZone>();
-                if (!MapController.ZnOverlays.BuildNewAppliedZones(out AppliedZones))
+                if (MapController.ZnOverlays.BuildNewAppliedZones(out AppliedZones))
+                {
+                    // recorded in the products' units: none for a product whose map is in another type (one unit per product)
+                    string[] Own = MapUnits.ProductUnits();
+                    AppliedZones = MapUnits.Scaled(AppliedZones, Units.Select((U, i) => U == Own[i] ? 1.0 : 0.0).ToArray());
+                }
+                else
                 {
                     // use existing applied zones
                     if (ZonesToSave != null) AppliedZones = ZonesToSave.Where(z => z.ZoneType == ZoneType.Applied).ToList();

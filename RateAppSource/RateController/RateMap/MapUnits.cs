@@ -19,6 +19,35 @@ namespace RateController.RateMap
             public bool[] Picked;       // false = ISOBUS mode, the product never had a unit: pick one before entering a rate
             public string[] Text;       // the shown unit, "" = none to show yet
             public bool[] Wrong;        // the map is in another type of unit: shown in the map's unit, not used
+
+            /// <summary>The product's rates are in this unit (import).</summary>
+            public void Set(int ProductID, QuantityUnits Unit, byte Coverage)
+            {
+                ushort DDI = clsProduct.UnitDDI(Unit);
+                double Factor = clsProduct.UnitFactor(Unit, 0);
+                Set(ProductID, UnitOf(DDI, Factor, Coverage, ""), FactorOf(DDI, Factor, Coverage), clsProduct.RateUnitText(Unit, Coverage));
+            }
+
+            public void Set(int ProductID, string MetricUnit, double Factor, string ShownText)
+            {
+                Metric[ProductID] = MetricUnit;
+                Factors[ProductID] = Factor;
+                Text[ProductID] = ShownText;
+            }
+        }
+
+        /// <summary>Every product in its own unit, "" for an ISOBUS product that never had one.</summary>
+        public static Shown OfProducts()
+        {
+            bool[] Picked = Enumerable.Range(0, ZoneFields.Products.Length).Select(i => Classes.Isobus.clsIsobusProducts.UnitPicked(i)).ToArray();
+            return new Shown
+            {
+                Factors = ProductFactors(),
+                Metric = ProductUnits(),
+                Picked = Picked,
+                Text = Picked.Select((P, i) => P ? Core.Products.Item(i).RateUnitText() : "").ToArray(),
+                Wrong = new bool[Picked.Length]
+            };
         }
 
         public const string Unknown = "?";      // a map from before units were saved, without a sidecar: not used until asked

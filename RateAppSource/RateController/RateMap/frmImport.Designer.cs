@@ -32,10 +32,12 @@
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle4 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle5 = new System.Windows.Forms.DataGridViewCellStyle();
             this.dgvMapping = new System.Windows.Forms.DataGridView();
             this.PredefinedAttribute = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.ShapeFileAttribute = new System.Windows.Forms.DataGridViewComboBoxColumn();
             this.DefaultRate = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.RateUnit = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.btnSave = new System.Windows.Forms.Button();
             this.btnCancel = new System.Windows.Forms.Button();
             this.label1 = new System.Windows.Forms.Label();
@@ -75,12 +77,13 @@
             this.dgvMapping.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
             this.PredefinedAttribute,
             this.ShapeFileAttribute,
-            this.DefaultRate});
-            this.dgvMapping.Location = new System.Drawing.Point(36, 134);
+            this.DefaultRate,
+            this.RateUnit});
+            this.dgvMapping.Location = new System.Drawing.Point(12, 134);
             this.dgvMapping.Name = "dgvMapping";
             this.dgvMapping.RowHeadersVisible = false;
-            this.dgvMapping.RowTemplate.Height = 40;
-            this.dgvMapping.Size = new System.Drawing.Size(395, 301);
+            this.dgvMapping.RowTemplate.Height = 35;
+            this.dgvMapping.Size = new System.Drawing.Size(483, 301);
             this.dgvMapping.TabIndex = 8;
             this.dgvMapping.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvMapping_CellClick);
             // 
@@ -91,7 +94,7 @@
             this.PredefinedAttribute.HeaderText = "Zone Attribute";
             this.PredefinedAttribute.Name = "PredefinedAttribute";
             this.PredefinedAttribute.ReadOnly = true;
-            this.PredefinedAttribute.Width = 200;
+            this.PredefinedAttribute.Width = 120;
             // 
             // ShapeFileAttribute
             // 
@@ -112,7 +115,18 @@
             this.DefaultRate.HeaderText = "Default";
             this.DefaultRate.Name = "DefaultRate";
             this.DefaultRate.ReadOnly = true;
-            this.DefaultRate.Width = 90;
+            this.DefaultRate.Width = 80;
+            //
+            // RateUnit
+            //
+            dataGridViewCellStyle5.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
+            dataGridViewCellStyle5.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F);
+            this.RateUnit.DefaultCellStyle = dataGridViewCellStyle5;
+            this.RateUnit.HeaderText = "Unit";
+            this.RateUnit.Name = "RateUnit";
+            this.RateUnit.ReadOnly = true;
+            this.RateUnit.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.RateUnit.Width = 100;
             //
             // btnSave
             //
@@ -267,7 +281,8 @@
             // lbAreaStep
             // 
             this.lbAreaStep.AutoSize = true;
-            this.lbAreaStep.Location = new System.Drawing.Point(253, 592);
+            this.lbAreaStep.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75F);
+            this.lbAreaStep.Location = new System.Drawing.Point(244, 596);
             this.lbAreaStep.Name = "lbAreaStep";
             this.lbAreaStep.Size = new System.Drawing.Size(33, 24);
             this.lbAreaStep.TabIndex = 448;
@@ -382,6 +397,7 @@
         private System.Windows.Forms.DataGridViewTextBoxColumn PredefinedAttribute;
         private System.Windows.Forms.DataGridViewComboBoxColumn ShapeFileAttribute;
         private System.Windows.Forms.DataGridViewTextBoxColumn DefaultRate;
+        private System.Windows.Forms.DataGridViewTextBoxColumn RateUnit;
         private System.Windows.Forms.Button btnSave;
         private System.Windows.Forms.Button btnCancel;
         private System.Windows.Forms.Label label1;

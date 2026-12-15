@@ -5,8 +5,8 @@ using System.Windows.Forms;
 
 namespace RateController.RateMap
 {
-    // ISOBUS mode, no implement on the product: the unit its map rates are entered in (Map_Units_Design.md § 2). It becomes
-    // the product's own unit. Only per area, as an implement's.
+    // A per area unit for a product's map rates (Map_Units_Design.md § 2). Map page (ISOBUS mode, no implement on the product):
+    // it becomes the product's own unit. Import: the unit the file's rates are in.
     public partial class frmMapUnit : Form
     {
         private readonly byte cCoverage;

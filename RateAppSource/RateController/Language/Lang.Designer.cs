@@ -3524,5 +3524,32 @@ namespace RateController.Language {
                 return ResourceManager.GetString("lgMapUnitsWrongShort", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Unit
+        /// </summary>
+        internal static string lgImportUnit {
+            get {
+                return ResourceManager.GetString("lgImportUnit", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pick the unit the rates are in first, for product: {0}
+        /// </summary>
+        internal static string lgImportPickUnits {
+            get {
+                return ResourceManager.GetString("lgImportPickUnits", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The map will not be used for these products: its rates are in another type of unit. Save it?
+        /// </summary>
+        internal static string lgImportWrongType {
+            get {
+                return ResourceManager.GetString("lgImportWrongType", resourceCulture);
+            }
+        }
     }
 }
