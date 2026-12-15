@@ -18,6 +18,7 @@ namespace RateController.Classes.Isobus
     {
         private const string IdentityKey = "IsobusElements_";
         private const string AutoKey = "IsobusAuto";    // outputs the operator set to Auto (NAME / element / DDI)
+        private const string UnitKey = "IsobusUnit_";   // the product's unit came from an implement or the operator
         private const int AskAgainMs = 3000;        // an element still Auto this long after its 0xF7: send it again
         private const int AutoWaitMs = 3000;        // one on a record and on Auto with no product: wait for AOG-TC to match it
 
@@ -59,6 +60,31 @@ namespace RateController.Classes.Isobus
                 Identities[i] = Stored.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).ToList();
             }
             SavedAuto = new HashSet<string>(Props.GetProp(AutoKey).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        /// <summary>The product's unit is one that was set, not just the default (Map_Units_Design.md § 2): in ISOBUS mode from an
+        /// implement or the operator. A record of outputs counts too: products used before this was saved.</summary>
+        public static bool UnitPicked(int ProductID)
+        {
+            return !Props.IsobusMode || Props.GetProp(UnitKey + ProductID.ToString()) != "" || Props.GetProp(IdentityKey + ProductID.ToString()) != "";
+        }
+
+        /// <summary>The operator can pick the product's unit: ISOBUS mode with no output on it now.</summary>
+        public static bool CanPickUnit(int ProductID)
+        {
+            clsIsobusProducts IP = Core.TCrate?.IsobusProducts;
+            return Props.IsobusMode && (IP == null || !IP.List.Fresh || IP.ChannelDDI(ProductID) == 0);
+        }
+
+        /// <summary>The operator picked the product's unit on the map page; an implement connected later sets its own.</summary>
+        public static void PickUnit(int ProductID, byte Coverage, QuantityUnits Unit)
+        {
+            if (CanPickUnit(ProductID)) ApplyUnits(ProductID, Coverage, Unit);
+        }
+
+        private static void UnitIsSet(int ProductID)
+        {
+            if (Props.GetProp(UnitKey + ProductID.ToString()) == "") Props.SetProp(UnitKey + ProductID.ToString(), "1");
         }
 
         /// <summary>The product's outputs don't match its record (FindReconfigured): settings kept, VR off until the
@@ -569,6 +595,7 @@ namespace RateController.Classes.Isobus
         private static void ApplyUnits(int ProductID, byte Coverage, QuantityUnits Unit)
         {
             clsProduct Prd = Core.Products.Item(ProductID);
+            UnitIsSet(ProductID);
             if (Prd.CoverageUnits != Coverage || Prd.QuantityUnit != Unit)
             {
                 string Was = Prd.RateUnitText();
@@ -665,6 +692,7 @@ namespace RateController.Classes.Isobus
                                 LogUnknownDvp(i);
                             }
                         }
+                        if (Follow) UnitIsSet(i);
                         if (Follow && (Prd.CoverageUnits != Coverage || Prd.QuantityUnit != Unit)) ApplyUnits(i, Coverage, Unit);
                     }
                 }

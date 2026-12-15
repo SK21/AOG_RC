@@ -235,6 +235,7 @@ namespace RateController.Forms
             else
             {
                 Props.VariableRateEnabled = !Props.VariableRateEnabled;
+                RateMap.MapController.WarnMapUnits();
             }
             UpdateForm();
         }

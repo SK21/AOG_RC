@@ -1,6 +1,8 @@
 ﻿using AgOpenGPS;
 using GMap.NET;
 using RateController.Classes;
+using RateController.Classes.Isobus;
+using RateController.Language;
 using RateController.RateMap;
 using System;
 using System.Diagnostics;
@@ -20,6 +22,9 @@ namespace RateController.Forms
 
         private const double BASE_PAN_DISTANCE_MILES = 2;
         private bool EditInProgress = false;
+        private MapUnits.Shown cShown;      // the units the rate boxes were filled in
+        private Label[] UnitLabels;
+        private TextBox[] RateBoxes;
         private bool Initializing = true;
         private bool IsShutDown = false;
         private int MainLeft = 0;
@@ -724,11 +729,11 @@ namespace RateController.Forms
             bool EditSaved = false;
             if (ckNew.Checked)
             {
-                EditSaved = MapController.ZnOverlays.CreateZone(tbName.Text, RateA, RateB, RateC, RateD, RateE, SelectedColor, out Error);
+                EditSaved = MapController.ZnOverlays.CreateZone(tbName.Text, RateA, RateB, RateC, RateD, RateE, cShown, SelectedColor, out Error);
             }
             else
             {
-                EditSaved = MapController.ZnOverlays.EditZone(tbName.Text, RateA, RateB, RateC, RateD, RateE, SelectedColor, out Error);
+                EditSaved = MapController.ZnOverlays.EditZone(tbName.Text, RateA, RateB, RateC, RateD, RateE, cShown, SelectedColor, out Error);
             }
 
             if (EditSaved)
@@ -1135,7 +1140,11 @@ namespace RateController.Forms
                 MapController.EditingZones = ckNew.Checked;
                 ckNew.FlatAppearance.BorderSize = ckNew.Checked ? 1 : 0;
                 SetEditMode(ckNew.Checked);
-                if (ckNew.Checked) EnterDefaultZoneValues();
+                if (ckNew.Checked)
+                {
+                    EnterDefaultZoneValues();
+                    EditInProgress = true;      // a map refresh (a unit change) doesn't put the current zone in the boxes
+                }
             }
         }
 
@@ -1220,11 +1229,14 @@ namespace RateController.Forms
 
             // Populate rates from each product's base rate, not the previously selected zone
             double[] baseRates = Core.Products?.BaseRates() ?? new double[ZoneFields.Products.Length];
-            tbP1.Text = (baseRates.Length > 0 ? baseRates[0] : 0).ToString("N1");
-            tbP2.Text = (baseRates.Length > 1 ? baseRates[1] : 0).ToString("N1");
-            tbP3.Text = (baseRates.Length > 2 ? baseRates[2] : 0).ToString("N1");
-            tbP4.Text = (baseRates.Length > 3 ? baseRates[3] : 0).ToString("N1");
-            tbP5.Text = (baseRates.Length > 4 ? baseRates[4] : 0).ToString("N1");
+            cShown = MapController.ZnOverlays.ShownUnits();
+            for (int i = 0; i < RateBoxes.Length; i++)
+            {
+                // no base rate when it isn't in the unit shown: no unit picked, or a map of another type
+                bool UseBase = i < baseRates.Length && cShown.Picked[i] && !cShown.Wrong[i];
+                RateBoxes[i].Text = (UseBase ? baseRates[i] : 0).ToString("N1");
+            }
+            ShowUnits(true);
         }
 
         private void FillPrescriptionsList()
@@ -1271,6 +1283,8 @@ namespace RateController.Forms
             try
             {
                 InitializeColorComboBox();
+                RateBoxes = new TextBox[] { tbP1, tbP2, tbP3, tbP4, tbP5 };
+                UnitLabels = new Label[] { lbU1, lbU2, lbU3, lbU4, lbU5 };
 
                 MainLeft = Core.MainForm.MainMini.Left;
                 MainTop = Core.MainForm.MainMini.Top;
@@ -1591,6 +1605,7 @@ namespace RateController.Forms
         private void tbP1_Enter(object sender, EventArgs e)
         {
             EditInProgress = true;
+            if (!UnitPicked(0)) return;
 
             double tempD;
             double.TryParse(tbP1.Text, out tempD);
@@ -1619,6 +1634,7 @@ namespace RateController.Forms
         private void tbP2_Enter(object sender, EventArgs e)
         {
             EditInProgress = true;
+            if (!UnitPicked(1)) return;
 
             double tempD;
             double.TryParse(tbP2.Text, out tempD);
@@ -1647,6 +1663,7 @@ namespace RateController.Forms
         private void tbP3_Enter(object sender, EventArgs e)
         {
             EditInProgress = true;
+            if (!UnitPicked(2)) return;
 
             double tempD;
             double.TryParse(tbP3.Text, out tempD);
@@ -1675,6 +1692,7 @@ namespace RateController.Forms
         private void tbP4_Enter(object sender, EventArgs e)
         {
             EditInProgress = true;
+            if (!UnitPicked(3)) return;
 
             double tempD;
             double.TryParse(tbP4.Text, out tempD);
@@ -1703,6 +1721,7 @@ namespace RateController.Forms
         private void tbP5_Enter(object sender, EventArgs e)
         {
             EditInProgress = true;
+            if (!UnitPicked(4)) return;
 
             double tempD;
             double.TryParse(tbP5.Text, out tempD);
@@ -2023,16 +2042,87 @@ namespace RateController.Forms
             }
         }
 
+        // the unit beside each rate box: the one the box is in. Red = the map is in another type of unit and isn't used; the
+        // line above the boxes says so. With a border = it can be picked (ISOBUS mode, no output on the product).
+        private void ShowUnits(bool ZoneRates)
+        {
+            for (int i = 0; i < UnitLabels.Length; i++)
+            {
+                bool CanPick = clsIsobusProducts.CanPickUnit(i);
+                string Unit = ZoneRates || !cShown.Picked[i] ? cShown.Text[i] : Core.Products.Item(i).RateUnitText();
+                UnitLabels[i].Text = Unit != "" ? Unit : Lang.lgMapUnitPick;
+                UnitLabels[i].ForeColor = ZoneRates && cShown.Wrong[i] ? Color.Red : SystemColors.ControlText;
+                UnitLabels[i].BorderStyle = CanPick ? BorderStyle.FixedSingle : BorderStyle.None;
+            }
+
+            string Wrong = string.Join(", ", Enumerable.Range(0, cShown.Wrong.Length).Where(i => cShown.Wrong[i]).Select(i => (char)('A' + i)));
+            lbUnitWarning.Text = Wrong == "" ? "" : string.Format(Lang.lgMapUnitsWrongShort, Wrong);
+        }
+
+        private void lbU_Click(object sender, EventArgs e)
+        {
+            PickUnit(Array.IndexOf(UnitLabels, sender));
+        }
+
+        // a rate is entered only in a unit that was picked; false = the operator didn't pick one
+        private bool UnitPicked(int ProductID)
+        {
+            if (!clsIsobusProducts.UnitPicked(ProductID)) PickUnit(ProductID);
+            bool Result = clsIsobusProducts.UnitPicked(ProductID);
+            if (!Result) tbName.Focus();
+            return Result;
+        }
+
+        // ISOBUS mode with no output on the product: its unit can be picked here (Map_Units_Design.md § 2). While the map has
+        // rates for it, only a unit of the same type.
+        private void PickUnit(int ProductID)
+        {
+            if (ProductID >= 0 && clsIsobusProducts.CanPickUnit(ProductID))
+            {
+                clsProduct Prd = Core.Products.Item(ProductID);
+                using (var Dlg = new frmMapUnit(Prd.ProductName, MapController.ZnOverlays.MapDDI(ProductID), Prd.QuantityUnit, Prd.CoverageUnits))
+                {
+                    if (Dlg.ShowDialog(this) == DialogResult.OK)
+                    {
+                        MapUnits.Shown Old = cShown;
+                        clsIsobusProducts.PickUnit(ProductID, Dlg.Coverage, Dlg.Unit);
+                        if (EditInProgress)
+                        {
+                            // the box being edited: the same rate in the new unit, the others as they are
+                            MapUnits.Shown New = MapController.ZnOverlays.ShownUnits();
+                            double.TryParse(RateBoxes[ProductID].Text, out double Value);
+                            if (Old.Metric[ProductID] == New.Metric[ProductID] && Old.Text[ProductID] != "")
+                            {
+                                RateBoxes[ProductID].Text = (Value * Old.Factors[ProductID] / New.Factors[ProductID]).ToString("N1");
+                            }
+                            else
+                            {
+                                RateBoxes[ProductID].Text = 0.ToString("N1");
+                            }
+                            Old.Factors[ProductID] = New.Factors[ProductID];
+                            Old.Metric[ProductID] = New.Metric[ProductID];
+                            Old.Picked[ProductID] = New.Picked[ProductID];
+                            Old.Text[ProductID] = New.Text[ProductID];
+                            Old.Wrong[ProductID] = New.Wrong[ProductID];
+                            ShowUnits(true);
+                        }
+                        else
+                        {
+                            UpdateForm();
+                        }
+                    }
+                }
+            }
+        }
+
         private void UpdateZoneDetails()
         {
             if (!EditInProgress)
             {
                 tbName.Text = CurrentZone.Zone.Name;
-                tbP1.Text = MapController.GetRate(0).ToString("N1");
-                tbP2.Text = MapController.GetRate(1).ToString("N1");
-                tbP3.Text = MapController.GetRate(2).ToString("N1");
-                tbP4.Text = MapController.GetRate(3).ToString("N1");
-                tbP5.Text = MapController.GetRate(4).ToString("N1");
+                cShown = MapController.ZnOverlays.ShownUnits();
+                for (int i = 0; i < RateBoxes.Length; i++) RateBoxes[i].Text = MapController.GetRate(i, cShown).ToString("N1");
+                ShowUnits(CurrentZone.IsDefined);
                 SetSelectedColor(CurrentZone.Zone.ZoneColor);
             }
 

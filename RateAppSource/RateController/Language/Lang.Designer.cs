@@ -3479,5 +3479,50 @@ namespace RateController.Language {
                 return ResourceManager.GetString("lgMapsNotConverted", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pick unit
+        /// </summary>
+        internal static string lgMapUnitPick {
+            get {
+                return ResourceManager.GetString("lgMapUnitPick", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Product {0} has no unit yet. Pick it on the map page first.
+        /// </summary>
+        internal static string lgMapUnitPickFirst {
+            get {
+                return ResourceManager.GetString("lgMapUnitPickFirst", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The map is not used for these products: its rates are in another type of unit.
+        /// </summary>
+        internal static string lgMapUnitsWrong {
+            get {
+                return ResourceManager.GetString("lgMapUnitsWrong", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}, {1}: map {2}, product {3}
+        /// </summary>
+        internal static string lgMapUnitsLine {
+            get {
+                return ResourceManager.GetString("lgMapUnitsLine", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Map not used for {0}: it is in another type of unit.
+        /// </summary>
+        internal static string lgMapUnitsWrongShort {
+            get {
+                return ResourceManager.GetString("lgMapUnitsWrongShort", resourceCulture);
+            }
+        }
     }
 }

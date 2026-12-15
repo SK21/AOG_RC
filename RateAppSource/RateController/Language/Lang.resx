@@ -1279,4 +1279,19 @@ OK = use these units. Cancel = the map&apos;s rates are not used.</value>
   <data name="lgMapsNotConverted" xml:space="preserve">
     <value>These maps could not be converted: {0}. The originals are in {1}.</value>
   </data>
+  <data name="lgMapUnitPick" xml:space="preserve">
+    <value>Pick unit</value>
+  </data>
+  <data name="lgMapUnitPickFirst" xml:space="preserve">
+    <value>Product {0} has no unit yet. Pick it on the map page first.</value>
+  </data>
+  <data name="lgMapUnitsWrong" xml:space="preserve">
+    <value>The map is not used for these products: its rates are in another type of unit.</value>
+  </data>
+  <data name="lgMapUnitsLine" xml:space="preserve">
+    <value>{0}, {1}: map {2}, product {3}</value>
+  </data>
+  <data name="lgMapUnitsWrongShort" xml:space="preserve">
+    <value>Map not used for {0}: it is in another type of unit.</value>
+  </data>
 </root>

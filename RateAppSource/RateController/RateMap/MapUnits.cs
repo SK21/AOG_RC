@@ -10,6 +10,17 @@ namespace RateController.RateMap
     // used as a target, so a change of a product's unit never touches the map.
     public static class MapUnits
     {
+        // per product, how a form shows and enters the map's rates. Taken when the form fills its boxes and used again to save
+        // them, so a unit change while the form is open can't change a rate.
+        public class Shown
+        {
+            public double[] Factors;    // shown = stored / factor
+            public string[] Metric;     // the stored unit
+            public bool[] Picked;       // false = ISOBUS mode, the product never had a unit: pick one before entering a rate
+            public string[] Text;       // the shown unit, "" = none to show yet
+            public bool[] Wrong;        // the map is in another type of unit: shown in the map's unit, not used
+        }
+
         public const string Unknown = "?";      // a map from before units were saved, without a sidecar: not used until asked
         private const double AcresPerHa = 2.47105;
 

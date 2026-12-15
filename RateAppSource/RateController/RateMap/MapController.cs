@@ -381,7 +381,8 @@ namespace RateController.RateMap
             }
         }
 
-        public static double GetRate(int RateID)
+        /// <summary>The current zone's rate as the map page shows it, the base rate off the map.</summary>
+        public static double GetRate(int RateID, MapUnits.Shown Units)
         {
             double Result = 0.0;
 
@@ -391,7 +392,7 @@ namespace RateController.RateMap
                 if (CurrentZone.Zone.Rates.TryGetValue(productKey, out double value))
                 {
                     // a zone's rate is metric, the base-rate zone's is in the product's unit
-                    Result = CurrentZone.IsDefined ? value / ZnOverlays.UnitFactor(RateID) : value;
+                    Result = CurrentZone.IsDefined ? value / Units.Factors[RateID] : value;
                 }
             }
 
@@ -1031,6 +1032,20 @@ namespace RateController.RateMap
             catch (Exception ex)
             {
                 Props.WriteErrorLog("MapController/UpdateVariableRates: " + ex.Message);
+            }
+        }
+
+        /// <summary>VR turned on: says once which products the map isn't used for, its rates being in another type of unit.</summary>
+        public static void WarnMapUnits()
+        {
+            if (ZnOverlays != null && Props.VariableRateEnabled)
+            {
+                MapUnits.Shown Units = ZnOverlays.ShownUnits();
+                string Lines = string.Join("\n", Enumerable.Range(0, Units.Wrong.Length)
+                    .Where(i => Units.Wrong[i] && Core.Products.Item(i).Enabled)
+                    .Select(i => string.Format(Language.Lang.lgMapUnitsLine, (char)('A' + i), Core.Products.Item(i).ProductName,
+                        Units.Text[i], Core.Products.Item(i).RateUnitText())));
+                if (Lines != "") Props.ShowMessage(Language.Lang.lgMapUnitsWrong + "\n\n" + Lines, Language.Lang.lgMapUnitsTitle, 30000);
             }
         }
 

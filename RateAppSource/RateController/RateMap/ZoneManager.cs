@@ -4,6 +4,7 @@ using GMap.NET.WindowsForms.Markers;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.Index.Strtree;
 using RateController.Classes;
+using RateController.Classes.Isobus;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -151,6 +152,49 @@ namespace RateController.RateMap
             return UnitMatches(ProductID) ? MapUnits.FactorOf(Core.Products.Item(ProductID)) : 1;
         }
 
+        /// <summary>How a form shows and enters the rates now (MapUnits.Shown).</summary>
+        public MapUnits.Shown ShownUnits()
+        {
+            int Count = cMapUnits.Length;
+            MapUnits.Shown Result = new MapUnits.Shown
+            {
+                Factors = new double[Count],
+                Metric = new string[Count],
+                Picked = new bool[Count],
+                Text = new string[Count],
+                Wrong = new bool[Count]
+            };
+            for (int i = 0; i < Count; i++)
+            {
+                clsProduct Prd = Core.Products.Item(i);
+                bool Picked = clsIsobusProducts.UnitPicked(i);
+                // no unit picked yet: the product's is only a default, so a map with rates shows its own
+                bool MapsOwn = !UnitMatches(i) || (!Picked && cMapUnits[i] != "");
+                Result.Picked[i] = Picked;
+                Result.Factors[i] = MapsOwn ? 1 : MapUnits.FactorOf(Prd);
+                Result.Metric[i] = MapsOwn ? cMapUnits[i] : MapUnits.UnitOf(Prd);
+                Result.Text[i] = MapsOwn ? cMapUnits[i] : (Picked ? Prd.RateUnitText() : "");
+                Result.Wrong[i] = Picked && !UnitMatches(i);
+            }
+            return Result;
+        }
+
+        /// <summary>The metric rate to store in a zone for one on a form. The stored rate is kept when the number is still the
+        /// one shown, or when the map's unit isn't the one the form was filled with.</summary>
+        public double ToStore(double Value, MapZone Zone, int ProductID, MapUnits.Shown Units, bool WholeThousands = false)
+        {
+            double Stored = Zone != null && Zone.Rates.TryGetValue(ZoneFields.Products[ProductID], out double Rate) ? Rate : 0;
+            bool SameUnit = cMapUnits[ProductID] == "" || cMapUnits[ProductID] == Units.Metric[ProductID];
+            return SameUnit ? MapUnits.Entered(Value, Stored, Units.Factors[ProductID], WholeThousands) : Stored;
+        }
+
+        /// <summary>The type of unit (ISO rate DDI) the map has rates in for the product; 0 = any can be picked.</summary>
+        public ushort MapDDI(int ProductID)
+        {
+            string Quantity = cMapUnits[ProductID].Split('/')[0];
+            return (ushort)(Quantity == "L" ? 1 : (Quantity == "kg" ? 6 : (Quantity == "seeds" ? 11 : 0)));
+        }
+
         /// <summary>The units to save with the map: a product with no rates gets its own unit.</summary>
         public string[] UnitsToSave()
         {
@@ -174,14 +218,15 @@ namespace RateController.RateMap
             BuildTargetZonesIndex();
         }
 
-        // a product with no rates on the map has no unit, so any type can be entered; the first rate sets it
-        private void SettleUnits()
+        /// <summary>A product with no rates on the map has no unit, so any type can be entered. The first rate sets it: to the
+        /// unit it was entered in, or the product's.</summary>
+        public void SettleUnits(MapUnits.Shown Entered = null)
         {
             for (int i = 0; i < cMapUnits.Length; i++)
             {
                 bool HasRates = cTargetZonesList.Any(z => z.Rates.TryGetValue(ZoneFields.Products[i], out double Rate) && Rate != 0);
                 if (!HasRates) cMapUnits[i] = "";
-                else if (cMapUnits[i] == "") cMapUnits[i] = MapUnits.UnitOf(Core.Products.Item(i));
+                else if (cMapUnits[i] == "") cMapUnits[i] = Entered?.Metric[i] ?? MapUnits.UnitOf(Core.Products.Item(i));
             }
         }
 
@@ -407,7 +452,7 @@ namespace RateController.RateMap
             MapController.legendManager.LegendUpdated -= LegendManager_LegendUpdated;
         }
 
-        public bool CreateZone(string name, double Rt0, double Rt1, double Rt2, double Rt3, double Rt4, Color zoneColor, out int ErrorCode)
+        public bool CreateZone(string name, double Rt0, double Rt1, double Rt2, double Rt3, double Rt4, MapUnits.Shown Units, Color zoneColor, out int ErrorCode)
         {
             bool Result = false;
             ErrorCode = 0;
@@ -438,14 +483,13 @@ namespace RateController.RateMap
                     int productCount = Math.Min(ZoneFields.Products.Length, Props.MaxProducts - 2);
                     for (int p = 0; p < productCount; p++)
                     {
-                        // a map of another type isn't used for the product: no rate in the wrong unit
-                        rates[ZoneFields.Products[p]] = UnitMatches(p) ? rtArray[p] * UnitFactor(p) : 0;
+                        rates[ZoneFields.Products[p]] = ToStore(rtArray[p], null, p, Units);
                     }
 
                     MapZone NewZone = new MapZone(name, polygon, rates, zoneColor, ZoneType.Target);
 
                     cTargetZonesList.Add(NewZone);
-                    SettleUnits();
+                    SettleUnits(Units);
                     AddPolygons(cTargetOverlay, NewZone.ToGMapPolygons(Palette.TargetZoneTransparency));
 
                     NewZoneVertices.Clear();
@@ -538,7 +582,7 @@ namespace RateController.RateMap
             return Result;
         }
 
-        public bool EditZone(string name, double Rt0, double Rt1, double Rt2, double Rt3, double Rt4, Color zoneColor, out int ErrorCode)
+        public bool EditZone(string name, double Rt0, double Rt1, double Rt2, double Rt3, double Rt4, MapUnits.Shown Units, Color zoneColor, out int ErrorCode)
         {
             // rates, color
             bool Result = false;
@@ -566,13 +610,11 @@ namespace RateController.RateMap
                         int productCount = Math.Min(ZoneFields.Products.Length, Props.MaxProducts - 2);
                         for (int p = 0; p < productCount; p++)
                         {
-                            string Key = ZoneFields.Products[p];
-                            double Stored = ZoneToEdit.Rates.TryGetValue(Key, out double Rate) ? Rate : 0;
-                            NewRates[Key] = MapUnits.Entered(rtArray[p], Stored, UnitFactor(p));
+                            NewRates[ZoneFields.Products[p]] = ToStore(rtArray[p], ZoneToEdit, p, Units);
                         }
 
                         ZoneToEdit.Rates = NewRates;
-                        SettleUnits();
+                        SettleUnits(Units);
                         ZoneToEdit.ZoneColor = zoneColor;
 
                         // Refresh polygons in overlay to reflect new color

@@ -1670,8 +1670,13 @@ namespace RateController.Classes
         /// <summary>The rate unit with the gallons told apart, e.g. "US Gal/ac", "kg/ha"; an Other unit by its name.</summary>
         public string RateUnitText()
         {
-            string Quantity = (int)cQuantityUnit < UnitNames.Length ? UnitNames[(int)cQuantityUnit] : cQuantityDescription;
-            return Quantity + "/" + Props.CoverageAbbr[Math.Min(CoverageUnits, (byte)3)];
+            return RateUnitText(cQuantityUnit, CoverageUnits, cQuantityDescription);
+        }
+
+        public static string RateUnitText(QuantityUnits Unit, byte Coverage, string OtherName = "")
+        {
+            string Quantity = (int)Unit < UnitNames.Length ? UnitNames[(int)Unit] : OtherName;
+            return Quantity + "/" + Props.CoverageAbbr[Math.Min(Coverage, (byte)3)];
         }
 
         /// <summary>A rate unit text as RateUnitText writes it: litres, kg or seeds per hectare in one of its units, and its
