@@ -19,7 +19,7 @@ namespace RateController.Forms
 
         private int AlarmButtonCountDown = 5;
         private bool FlashState;
-        private bool NoteFlash;     // the product name line alternates with a share note
+        private bool NoteFlash;     // the product name line alternates with an output note
         private int LastAlarm = -1;
         private AlarmKind LastAlarmKind = AlarmKind.None;
         private bool LastAogConnected;
@@ -31,7 +31,10 @@ namespace RateController.Forms
         private Font TargetFont;            // the target box's normal font, put back when it shows a number again
         private Font ImplementFont;         // the largest size of it that fits "Implement" in the box
         private int ImplementFontWidth;     // the box width ImplementFont was fitted to
+        private Font NameFont;              // the product name line's normal font, and the one that fits its text now
+        private Font NameFitFont;
         private Point MouseDownLocation;
+        private Point NameDownForm;         // the form's place when the product name line was pressed: moved = a drag, not a tap
         private PictureBox[] ProductIcons;
 
         private readonly Image[] ImagesError = new Image[] { Properties.Resources.Error1, Properties.Resources.Error2,
@@ -276,6 +279,27 @@ namespace RateController.Forms
             return Core.Products.Item(ID).Enabled && Core.TCrate != null && Core.TCrate.ChannelDDI(ID) != 0;
         }
 
+        // the product name line while it shows "Check: tap": the check (No_Layout_No_Assign_Design.md § 4). OK = the product's
+        // record is its outputs now, Rx requests start again if VR is on
+        private void CheckProduct()
+        {
+            int ID = Props.CurrentProduct;
+            clsIsobusProducts IP = Core.TCrate?.IsobusProducts;
+            if (IP != null && Usable(ID) && IP.Reconfigured(ID))
+            {
+                using (var Hlp = new frmMsgBox(string.Format(Lang.lgChangedCheck, ID + 1).Replace("\r\n", "\n"), Lang.lgChangedTitle))
+                {
+                    Hlp.TopMost = true;
+                    Hlp.ShowDialog(this);
+                    if (Hlp.Result)
+                    {
+                        IP.Checked(ID);
+                        UpdateForm();
+                    }
+                }
+            }
+        }
+
         private void PickProduct(int ID)
         {
             if (Usable(ID))
@@ -390,6 +414,29 @@ namespace RateController.Forms
             return Math.Abs(Value) > Big ? Value.ToString("N0") : Value.ToString("N1");
         }
 
+        // the product name line, in the largest font from its normal size down to 10 pt that fits the text
+        private void ShowName(string Text)
+        {
+            if (NameFont == null) NameFont = lbProductName.Font;
+            if (lbProductName.Text != Text || NameFitFont == null)
+            {
+                const float SmallestSize = 10;
+                float FitSize = NameFont.Size;
+                Font Fit = NameFont;
+                while (FitSize > SmallestSize && TextRenderer.MeasureText(Text, Fit).Width > lbProductName.ClientSize.Width)
+                {
+                    FitSize = Math.Max(FitSize - 0.5F, SmallestSize);
+                    if (Fit != NameFont) Fit.Dispose();
+                    Fit = new Font(NameFont.FontFamily, FitSize, NameFont.Style);
+                }
+                Font Old = NameFitFont;
+                NameFitFont = Fit;
+                lbProductName.Font = Fit;
+                lbProductName.Text = Text;
+                if (Old != null && Old != NameFont && Old != Fit) Old.Dispose();
+            }
+        }
+
         private void UpdateProduct()
         {
             try
@@ -398,28 +445,25 @@ namespace RateController.Forms
                 clsIsobusProducts IP = Core.TCrate?.IsobusProducts;
                 bool Changed = IP != null && IP.Reconfigured(Prd.ID);
 
-                // shares (Products_Sections_Modules_Design.md § 3, § 7 item 4): Switch tank on a same-strip product; a
-                // module not applying its share alternates with the name ("Boom R not in use", "Boom R disabled on VT"; full
-                // text on the Assign page), and so does "2. Disabled on VT" when every output of the product is (plain status,
-                // no alarm)
-                string Note = "";
-                if (IP != null) IP.ShareNote(Prd.ID, out Note);
+                // a module of a grouped product not applying alternates with the name ("Boom R not in use", "Boom R
+                // disabled"), and so does "2. Disabled on VT" when every output of the product is (plain status, no alarm)
+                string Note = IP != null ? IP.OutputNote(Prd.ID) : "";
                 if (Note == "Disabled on VT") Note = (Prd.ID + 1).ToString() + ". " + Note;     // every output of the product
                 NoteFlash = !NoteFlash;
 
                 if (Changed)
                 {
-                    lbProductName.Text = (Prd.ID + 1).ToString() + ". Module changed";     // § 10 e: until Checked on the Assign page
+                    ShowName((Prd.ID + 1).ToString() + ". " + Lang.lgChangedTap);     // until checked: lbProductName_MouseUp
                 }
                 else if (Note != "" && NoteFlash)
                 {
-                    lbProductName.Text = Note;
+                    ShowName(Note);
                 }
                 else
                 {
-                    lbProductName.Text = Core.Tls.ClipText((Prd.ID + 1).ToString() + ". " + Prd.ProductName, 20);
+                    ShowName(Core.Tls.ClipText((Prd.ID + 1).ToString() + ". " + Prd.ProductName, 20));
                 }
-                lbProductName.ForeColor = Note != "" ? Color.OrangeRed : Properties.Settings.Default.DisplayForeColour;
+                lbProductName.ForeColor = Changed || Note != "" ? Color.OrangeRed : Properties.Settings.Default.DisplayForeColour;
 
                 // current rate: the implement's (0xF5); none while it isn't reporting (design § 6: never a working
                 // product at 0)
@@ -511,7 +555,7 @@ namespace RateController.Forms
             for (int i = 0; i < Products; i++)
             {
                 ProductState CurrentState = Usable(i) ? Core.Products.ProductsState(i) : ProductState.Off;
-                if (Core.TCrate?.IsobusProducts != null && Core.TCrate.IsobusProducts.Reconfigured(i)) CurrentState = ProductState.Error;  // module changed (§ 10 e)
+                if (Usable(i) && Core.TCrate.IsobusProducts != null && Core.TCrate.IsobusProducts.Reconfigured(i)) CurrentState = ProductState.Error;  // outputs changed, not checked
                 if (CurrentState != LastState[i] || ThemeChanged)
                 {
                     Image img;
@@ -610,6 +654,19 @@ namespace RateController.Forms
         private void Icon_MouseMove(object sender, MouseEventArgs e)
         {
             if (e.Button == MouseButtons.Right) Location = new Point(Left + e.X - MouseDownLocation.X, Top + e.Y - MouseDownLocation.Y);
+        }
+
+        private void lbProductName_MouseDown(object sender, MouseEventArgs e)
+        {
+            NameDownForm = Location;
+            mouseMove_MouseDown(sender, e);
+        }
+
+        // the line also moves the form: a tap may shift it a few pixels
+        private void lbProductName_MouseUp(object sender, MouseEventArgs e)
+        {
+            const int TapPixels = 10;
+            if (e.Button == MouseButtons.Left && Math.Abs(Left - NameDownForm.X) <= TapPixels && Math.Abs(Top - NameDownForm.Y) <= TapPixels) CheckProduct();
         }
 
         private void mouseMove_MouseDown(object sender, MouseEventArgs e)

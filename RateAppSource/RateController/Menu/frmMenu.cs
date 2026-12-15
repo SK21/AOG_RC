@@ -634,24 +634,6 @@ namespace RateController
             }
         }
 
-        private void butAssign_Click(object sender, EventArgs e)
-        {
-            SaveLastScreen("frmMenuIsobusAssign");
-            if (sender is Button button) HighlightButton(button);
-            Form fs = Props.IsFormOpen(cLastScreen);
-
-            if (fs == null)
-            {
-                Form frm = new frmMenuIsobusAssign(this);
-                frm.Owner = this;
-                frm.Show();
-            }
-            else
-            {
-                fs.Focus();
-            }
-        }
-
         private void butMode_Click(object sender, EventArgs e)
         {
             SaveLastScreen("frmMenuMode");
@@ -863,7 +845,6 @@ namespace RateController
                         butControl.Visible = !Expanded && !Props.IsobusMode;
                         butSettings.Visible = !Expanded;
                         butMode.Visible = !Expanded && !Props.IsobusMode;
-                        butAssign.Visible = !Expanded && Props.IsobusMode;     // module outputs ↔ products (§ 12a 4d)
                         butMonitor.Visible = !Expanded;
                         butData.Visible = !Expanded;
 
@@ -909,12 +890,6 @@ namespace RateController
                                 butMode.Left = butFile.Left + SubOffset;
                                 Pos += SubSpacing;
                                 butMode.Top = Pos;
-                            }
-                            else
-                            {
-                                butAssign.Left = butFile.Left + SubOffset;
-                                Pos += SubSpacing;
-                                butAssign.Top = Pos;
                             }
 
                             butMonitor.Left = butFile.Left + SubOffset;
@@ -1553,7 +1528,7 @@ namespace RateController
             {
                 string Last = Props.CurrentMenuName;
                 if (Props.IsobusMode && IsobusHiddenPage(Last)) Last = "";
-                if (!Props.IsobusMode && Last == "frmMenuIsobusAssign") Last = "";
+                if (Last == "frmMenuIsobusAssign") Last = "";     // page removed 2026-12-15
                 if (Props.IsFormNameValid(Last) || Last == "")
                 {
                     Form fs;
@@ -1597,15 +1572,6 @@ namespace RateController
                             fs.Owner = this;
                             SaveLastScreen(Last);
                             HighlightButton(butMode);
-                            fs.Show();
-                            break;
-
-                        case "frmMenuIsobusAssign":
-                            butProducts.PerformClick();
-                            fs = new frmMenuIsobusAssign(this);
-                            fs.Owner = this;
-                            SaveLastScreen(Last);
-                            HighlightButton(butAssign);
                             fs.Show();
                             break;
 

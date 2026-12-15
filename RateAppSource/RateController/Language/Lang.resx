@@ -1224,7 +1224,7 @@ The module stops controlling until the update is done.</value>
     <value>Check that AOG-TaskController is running.</value>
   </data>
   <data name="lgRxAdvCheckAssign" xml:space="preserve">
-    <value>Check that the module is connected and assigned (Assign page or VT).</value>
+    <value>Check that the module is connected and assigned on the VT.</value>
   </data>
   <data name="lgRxShared" xml:space="preserve">
     <value>shares RC control with another product on the module: it&apos;s on its default rate.</value>
@@ -1249,5 +1249,18 @@ The module stops controlling until the update is done.</value>
   </data>
   <data name="lgRxAdvLastRate" xml:space="preserve">
     <value>Set its rate on the module&apos;s screen.</value>
+  </data>
+  <data name="lgChangedTap" xml:space="preserve">
+    <value>Check: tap</value>
+  </data>
+  <data name="lgChangedTitle" xml:space="preserve">
+    <value>Product changed</value>
+  </data>
+  <data name="lgChangedCheck" xml:space="preserve">
+    <value>Product {0}: its outputs have changed since it was last checked (a new or different implement, an output removed, or a rate type changed).
+
+Check the product&apos;s settings and the implement&apos;s VT.
+
+OK = checked. Rx requests start again if VR is on.</value>
   </data>
 </root>

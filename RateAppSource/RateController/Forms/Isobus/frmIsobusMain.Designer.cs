@@ -163,8 +163,9 @@
             this.lbProductName.TabIndex = 8;
             this.lbProductName.Text = "Product";
             this.lbProductName.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
-            this.lbProductName.MouseDown += new System.Windows.Forms.MouseEventHandler(this.mouseMove_MouseDown);
+            this.lbProductName.MouseDown += new System.Windows.Forms.MouseEventHandler(this.lbProductName_MouseDown);
             this.lbProductName.MouseMove += new System.Windows.Forms.MouseEventHandler(this.mouseMove_MouseMove);
+            this.lbProductName.MouseUp += new System.Windows.Forms.MouseEventHandler(this.lbProductName_MouseUp);
             //
             // btAlarm
             //

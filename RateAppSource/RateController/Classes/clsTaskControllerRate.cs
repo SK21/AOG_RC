@@ -117,7 +117,6 @@ namespace RateController.Classes
             public const byte NotReleased = 0x02;   // the implement answered 1 or 2 to 158 = 0: it keeps RC control
             public const byte HeldRate = 0x04;      // a shared / not released element has no default rate: it keeps the last rate
             public const byte LastRate = 0x08;      // an element without 158 and without a default rate keeps the last rate
-            public const byte ShareKept = 0x10;     // part 2 (shares), not used yet
             public const byte Confirming = 0x20;    // a 158 command waits for its answer: the 158 bits may predate it
         }
 
@@ -141,7 +140,7 @@ namespace RateController.Classes
             if (Props.IsobusMode)
             {
                 IsobusProducts = new clsIsobusProducts(ImplementList,
-                    (E, Mode, Source, Share) => SetSource(E.Name, E.Element, E.DDI, Mode, Source, Share));
+                    (E, Mode, Source) => SetSource(E.Name, E.Element, E.DDI, Mode, Source));
             }
 
             // UI thread timer, like Core's MainTimer: products are read on the thread that edits them
@@ -621,6 +620,24 @@ namespace RateController.Classes
             return Result;
         }
 
+        // the DDI announced on the channel (0xF4): the channel's own while it's in use; else, in ISOBUS mode once an
+        // implement list has come, the product's stored rate type, so the TC's VT rate sources page offers products with
+        // nothing on them too (No_Layout_No_Assign_Design.md § 7 Q6). Not before the list: an older AOG-TaskController
+        // without it matches elements by type. Only the channel info: an empty product isn't "announced" for anything else.
+        private ushort InfoDDI(int ProductID)
+        {
+            ushort Result = 0;
+            if (Sending[ProductID])
+            {
+                Result = ChannelDDI(ProductID);
+            }
+            else if (IsobusProducts != null && ImplementList.Generation >= 0)
+            {
+                Result = Core.Products.Item(ProductID).TCddi();
+            }
+            return Result;
+        }
+
         /// <summary>ISOBUS mode, and AOG-TaskController has sent no implement list (0xF6) within NoListFallbackMs of RC's
         /// first 0xF4: products are announced by their own type (see NoListFallbackMs).</summary>
         public bool NoImplementList
@@ -637,13 +654,10 @@ namespace RateController.Classes
             SendFrame(BuildFrame(DDI, Value, Channel));
         }
 
-        public const byte ShareKeep = 0xFF;
-
         /// <summary>PGN 0xF7: puts an implement's rate element on a channel (Source), on none (None) or back to Auto
         /// (RC_Isobus_Mode_Design.md § 10.2). No reply: the result shows in the next implement list (0xF6).
-        /// Share: 0-100 % of the product's rate (Products_Sections_Modules_Design.md § 3), ShareKeep = unchanged (AOG-TC
-        /// sets 100 on a change of source).</summary>
-        public void SetSource(ulong ImplementName, ushort Element, ushort DDI, clsImplementList.AssignMode Mode, byte Source, byte Share = ShareKeep)
+        /// The last payload byte was a share of the rate (shares removed 2026-12-14): always 0xFF, AOG-TC ignores it.</summary>
+        public void SetSource(ulong ImplementName, ushort Element, ushort DDI, clsImplementList.AssignMode Mode, byte Source)
         {
             byte[] Data = new byte[21];
             Data[0] = 0x80;
@@ -659,7 +673,7 @@ namespace RateController.Classes
             Data[16] = (byte)(DDI >> 8);
             Data[17] = (byte)Mode;
             Data[18] = Mode == clsImplementList.AssignMode.Source ? Source : (byte)0;
-            Data[19] = Share <= 100 ? Share : ShareKeep;
+            Data[19] = 0xFF;
 
             int Sum = 0;
             for (int i = 2; i < Data.Length - 1; i++) Sum += Data[i];
@@ -667,19 +681,19 @@ namespace RateController.Classes
             SendFrame(Data);
         }
 
-        // every channel's type and name while any product sends: on a change and every InfoResendMs;
-        // when the last product stops, DDI 0 for every channel once
+        // every channel's type and name while any is announced (InfoDDI): on a change and every InfoResendMs;
+        // when the last one stops, DDI 0 for every channel once
         private void SendChannelInfo(DateTime Now)
         {
             bool Any = false;
-            for (int i = 0; i < RateProducts; i++) Any |= Sending[i];
+            for (int i = 0; i < RateProducts; i++) Any |= InfoDDI(i) != 0;
 
             if (Any || AnySending)
             {
                 for (int i = 0; i < RateProducts; i++)
                 {
                     clsProduct Prd = Core.Products.Item(i);
-                    ushort DDI = Sending[i] ? ChannelDDI(i) : (ushort)0;
+                    ushort DDI = InfoDDI(i);
                     string Name = DDI != 0 ? Prd.ProductName : "";
                     if (!Any || DDI != LastInfoDDI[i] || Name != LastInfoName[i] || (Now - LastInfoSent[i]).TotalMilliseconds >= InfoResendMs)
                     {
@@ -768,7 +782,7 @@ namespace RateController.Classes
                 // Step 3 (Group2_Step3_Prescription_State_Design.md): a channel is announced (0xF4) while its product
                 // is ISOBUS, enabled and its unit can be sent, whatever VR is. VR on: RC's rate as setpoints. VR off:
                 // DDI 158 = 0 every second, so the implement uses its own rate. A channel that stops gets no 0 setpoint:
-                // its 0xF4 with DDI 0 hands control back.
+                // its 0xF4 with DDI 0 hands control back. ISOBUS mode: a product with nothing on it is announced too, VR off.
                 DateTime Now = DateTime.Now;
                 IsobusProducts?.Update();
 
@@ -859,6 +873,13 @@ namespace RateController.Classes
                             Send(DDIrxState, VR ? RxOffMap : 0, Channel);
                             LastRxOffSent[i] = Now;
                         }
+                    }
+                    else if (InfoDDI(i) != 0 && (Now - LastRxOffSent[i]).TotalMilliseconds >= ResendMs)
+                    {
+                        // announced with nothing on it: VR off, or AOG-TC would keep the channel's last setpoint and give it
+                        // to an output put on it, and report RC lost when the setpoints stop
+                        Send(DDIrxState, 0, Channel);
+                        LastRxOffSent[i] = Now;
                     }
                 }
 

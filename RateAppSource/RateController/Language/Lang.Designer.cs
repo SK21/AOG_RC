@@ -3425,5 +3425,32 @@ namespace RateController.Language {
                 return ResourceManager.GetString("lgRxAdvLastRate", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Check: tap.
+        /// </summary>
+        internal static string lgChangedTap {
+            get {
+                return ResourceManager.GetString("lgChangedTap", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Product changed.
+        /// </summary>
+        internal static string lgChangedTitle {
+            get {
+                return ResourceManager.GetString("lgChangedTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Product {0}: its outputs have changed since it was last checked.
+        /// </summary>
+        internal static string lgChangedCheck {
+            get {
+                return ResourceManager.GetString("lgChangedCheck", resourceCulture);
+            }
+        }
     }
 }
