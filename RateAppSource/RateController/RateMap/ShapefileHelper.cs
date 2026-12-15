@@ -54,6 +54,101 @@ namespace RateController.RateMap
             return zones;
         }
 
+        /// <summary>A map RC saved: metric rates and their units. A file with the old columns (product units, no unit saved)
+        /// comes back with its rates as they are and the units Unknown.</summary>
+        public List<MapZone> LoadMapZones(string shapefilePath, out string[] Units)
+        {
+            Units = ZoneFields.Products.Select(p => "").ToArray();
+            Dictionary<string, string> Columns = null;
+            try
+            {
+                if (IsValidShapefile(shapefilePath))
+                {
+                    using (var shapefile = Shapefile.OpenRead(shapefilePath))
+                    {
+                        IFeature First = shapefile.FirstOrDefault();
+                        if (First != null)
+                        {
+                            bool HasUnits = First.Attributes.Exists(ZoneFields.UnitColumns[0]);
+                            if (HasUnits) Columns = new Dictionary<string, string>();
+                            for (int i = 0; i < Units.Length; i++)
+                            {
+                                Units[i] = HasUnits ? (First.Attributes[ZoneFields.UnitColumns[i]] ?? "").ToString().Trim() : MapUnits.Unknown;
+                                if (HasUnits) Columns[ZoneFields.Products[i]] = ZoneFields.RateColumns[i];
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("ShapefileHelper/LoadMapZones: " + ex.Message);
+            }
+            return CreateZoneList(shapefilePath, Columns);
+        }
+
+        /// <summary>One map from the old Maps folder to a metric one, with the units in its sidecar (Unknown without one).
+        /// False = it couldn't be read or written.</summary>
+        public bool ConvertOldMap(string OldPath, string NewPath)
+        {
+            bool Result = false;
+            try
+            {
+                string OldSidecar = clsProducts.SidecarPath(OldPath);
+                string Dbf = Path.ChangeExtension(OldPath, ".dbf");
+                if (!File.Exists(Dbf) || new FileInfo(Dbf).Length == 0)
+                {
+                    File.WriteAllText(NewPath, string.Empty);       // a map without zones yet
+                    Result = true;
+                }
+                else
+                {
+                    List<MapZone> Zones = CreateZoneList(OldPath);
+                    if (Zones.Count > 0)
+                    {
+                        string[] Units = new string[ZoneFields.Products.Length];
+                        double[] Factors = new double[ZoneFields.Products.Length];
+                        for (int i = 0; i < Units.Length; i++)
+                        {
+                            if (!clsProducts.SidecarUnit(OldPath, i, out Units[i], out Factors[i]))
+                            {
+                                Units[i] = MapUnits.Unknown;
+                                Factors[i] = 1;
+                            }
+                        }
+                        WriteZones(NewPath, MapUnits.Scaled(Zones, Factors), Units);
+                        Props.WriteActivityLog("Map converted to metric: " + OldPath + ", units " + string.Join(", ", Units));
+                        Result = true;
+                    }
+                }
+                if (Result && File.Exists(OldSidecar)) File.Copy(OldSidecar, clsProducts.SidecarPath(NewPath), true);
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("ShapefileHelper/ConvertOldMap: " + ex.Message);
+                Result = false;
+            }
+            return Result;
+        }
+
+        private static void WriteZones(string shapefilePath, List<MapZone> Zones, string[] Units)
+        {
+            var features = new List<IFeature>();
+            foreach (MapZone z in Zones)
+            {
+                var Attributes = new AttributesTable { { ZoneFields.Name, z.Name } };
+                for (int i = 0; i < ZoneFields.Products.Length; i++)
+                {
+                    Attributes.Add(ZoneFields.RateColumns[i], z.Rates[ZoneFields.Products[i]]);
+                    Attributes.Add(ZoneFields.UnitColumns[i], Units[i]);
+                }
+                Attributes.Add(ZoneFields.Color, ColorTranslator.ToHtml(z.ZoneColor));
+                Attributes.Add(ZoneFields.ZoneType, z.ZoneType.ToString());
+                features.Add(new Feature(z.Geometry, Attributes));
+            }
+            Shapefile.WriteAllFeatures(features, shapefilePath);
+        }
+
         public List<string> GetShapefileAttributes(string shapefilePath)
         {
             using (var shapefile = Shapefile.OpenRead(shapefilePath))
@@ -102,35 +197,14 @@ namespace RateController.RateMap
                 .ToList();
         }
 
-        public bool SaveMapZones(string shapefilePath, List<MapZone> ZonesToSave)
+        /// <summary>ZonesToSave: metric rates; Units: the metric unit of each product's rates.</summary>
+        public bool SaveMapZones(string shapefilePath, List<MapZone> ZonesToSave, string[] Units)
         {
             bool Result = false;
             try
             {
-                var features = new List<IFeature>();
-
                 // target zones
-                if (ZonesToSave != null && ZonesToSave.Count > 0)
-                {
-                    var targetZones = ZonesToSave.Where(z => z.ZoneType == ZoneType.Target).ToList();
-
-                    foreach (var z in targetZones)
-                    {
-                        features.Add(new Feature(
-                            z.Geometry,
-                            new AttributesTable
-                            {
-                            { ZoneFields.Name, z.Name },
-                            { ZoneFields.ProductA, z.Rates[ZoneFields.ProductA] },
-                            { ZoneFields.ProductB, z.Rates[ZoneFields.ProductB] },
-                            { ZoneFields.ProductC, z.Rates[ZoneFields.ProductC] },
-                            { ZoneFields.ProductD, z.Rates[ZoneFields.ProductD] },
-                            { ZoneFields.ProductE, z.Rates[ZoneFields.ProductE] },
-                            { ZoneFields.Color, ColorTranslator.ToHtml(z.ZoneColor) },
-                            { ZoneFields.ZoneType, ZoneType.Target.ToString() }
-                            }));
-                    }
-                }
+                var Zones = ZonesToSave == null ? new List<MapZone>() : ZonesToSave.Where(z => z.ZoneType == ZoneType.Target).ToList();
 
                 // applied zones
                 List<MapZone> AppliedZones = new List<MapZone>();
@@ -139,32 +213,11 @@ namespace RateController.RateMap
                     // use existing applied zones
                     if (ZonesToSave != null) AppliedZones = ZonesToSave.Where(z => z.ZoneType == ZoneType.Applied).ToList();
                 }
+                if (AppliedZones.Count > 0) Zones.AddRange(MergeApplied(AppliedZones));
 
-                if (AppliedZones.Count > 0)
+                if (Zones.Count > 0)
                 {
-                    AppliedZones = MergeApplied(AppliedZones);
-
-                    foreach (var z in AppliedZones)
-                    {
-                        features.Add(new Feature(
-                            z.Geometry,
-                            new AttributesTable
-                            {
-                            { ZoneFields.Name, z.Name },
-                            { ZoneFields.ProductA, z.Rates[ZoneFields.ProductA] },
-                            { ZoneFields.ProductB, z.Rates[ZoneFields.ProductB] },
-                            { ZoneFields.ProductC, z.Rates[ZoneFields.ProductC] },
-                            { ZoneFields.ProductD, z.Rates[ZoneFields.ProductD] },
-                            { ZoneFields.ProductE, z.Rates[ZoneFields.ProductE] },
-                            { ZoneFields.Color, ColorTranslator.ToHtml(z.ZoneColor) },
-                            { ZoneFields.ZoneType, ZoneType.Applied.ToString() }
-                            }));
-                    }
-                }
-
-                if (features.Count > 0)
-                {
-                    Shapefile.WriteAllFeatures(features, shapefilePath);
+                    WriteZones(shapefilePath, Zones, Units);
                     Result = true;
                 }
                 else

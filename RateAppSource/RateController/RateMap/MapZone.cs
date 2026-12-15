@@ -25,6 +25,10 @@ namespace RateController.RateMap
         public const string ZoneType = "ZoneType";
 
         public static readonly string[] Products = { ProductA, ProductB, ProductC, ProductD, ProductE };
+
+        // the columns in the file (Map_Units_Design.md § 3), in Products' order: the metric rate and its unit
+        public static readonly string[] RateColumns = { "RateA", "RateB", "RateC", "RateD", "RateE" };
+        public static readonly string[] UnitColumns = { "UnitA", "UnitB", "UnitC", "UnitD", "UnitE" };
     }
 
     public class MapZone

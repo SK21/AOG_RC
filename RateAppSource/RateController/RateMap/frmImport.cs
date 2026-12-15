@@ -140,7 +140,8 @@ namespace RateController.Forms
                             var helper = new ShapefileHelper();
                             var zonesToSave = _simplifiedZones ?? _mapZones;
 
-                            if (helper.SaveMapZones(MP, zonesToSave))
+                            // the file's rates are in the products' units (the unit choice is step 4, Map_Units_Design.md)
+                            if (helper.SaveMapZones(MP, MapUnits.Scaled(zonesToSave, MapUnits.ProductFactors()), MapUnits.ProductUnits()))
                             {
                                 MapController.LoadMap();
                                 JobManager.SetActivePrescription(JB.ID, Path.GetFileName(MP));

@@ -411,47 +411,38 @@ namespace RateController.Classes
             }
         }
 
-        /// <summary>ISOBUS mode, a map loaded: the product units follow the VT, not the sidecar. Each product's zone rates are
-        /// converted from the units in the sidecar to the product's own, then the sidecar is rewritten.</summary>
-        public void ConvertMapFromSidecar(string prescriptionPath)
+        /// <summary>The metric unit for a product's rates in an old map, and the factor to it, from the units in the map's
+        /// sidecar (Map_Units_Design.md § 6). False = no sidecar, or none for this product.</summary>
+        public static bool SidecarUnit(string prescriptionPath, int ProductID, out string Unit, out double Factor)
         {
-            try
+            bool Result = false;
+            Unit = "";
+            Factor = 1;
+            var data = ReadSidecar(SidecarPath(prescriptionPath));
+            string pfx = "Product_" + ProductID + "_";
+            data.TryGetValue(pfx + "QuantityDescription", out string Description);
+            QuantityUnits Quantity = QuantityUnits.Other;
+            bool HasUnit = data.TryGetValue(pfx + "QuantityUnit", out string qu) && Enum.TryParse(qu, true, out Quantity)
+                && Enum.IsDefined(typeof(QuantityUnits), Quantity);
+            if (!HasUnit) Quantity = clsProduct.UnitFromText(Description);     // an older sidecar has only the name (LoadSidecar)
+            if ((HasUnit || Description != null) && data.TryGetValue(pfx + "CoverageUnits", out string cu) && byte.TryParse(cu, out byte Coverage))
             {
-                var data = ReadSidecar(SidecarPath(prescriptionPath));
-                int rateProducts = Props.MaxProducts - 2;
-                for (int i = 0; i < rateProducts && i < cProducts.Count; i++)
+                ushort DDI = clsProduct.UnitDDI(Quantity);
+                double OtherFactor = 0;
+                if (Quantity == QuantityUnits.Other)
                 {
-                    var p = cProducts[i];
-                    string pfx = "Product_" + i + "_";
-                    if (data.TryGetValue(pfx + "QuantityUnit", out string qu) && Enum.TryParse(qu, true, out QuantityUnits quVal)
-                        && Enum.IsDefined(typeof(QuantityUnits), quVal)
-                        && data.TryGetValue(pfx + "CoverageUnits", out string cu) && byte.TryParse(cu, out byte cuVal))
-                    {
-                        double otherFactor = 0;
-                        if (data.TryGetValue(pfx + "QuantityFactor", out string qf)) double.TryParse(qf, NumberStyles.Any, CultureInfo.InvariantCulture, out otherFactor);
-                        // the same type only: a volume rate can't become a mass rate (Units_Plan.md § 11)
-                        ushort oldDDI = clsProduct.UnitDDI(quVal);
-                        if (quVal == QuantityUnits.Other && data.TryGetValue(pfx + "QuantityDDI", out string qd)) ushort.TryParse(qd, out oldDDI);
-                        bool sameType = oldDDI != 0 && oldDDI == p.QuantityDDI;
-                        double oldPerHa = (cuVal > 1 || !sameType) ? 0 : clsProduct.UnitFactor(quVal, otherFactor) * (cuVal == 0 ? 2.47105 : 1);
-                        double newPerHa = p.CoverageUnits > 1 ? 0 : p.QuantityFactor * (p.CoverageUnits == 0 ? 2.47105 : 1);
-                        if (oldPerHa > 0 && newPerHa > 0 && Math.Abs(oldPerHa / newPerHa - 1) > 1e-9)
-                        {
-                            RateMap.MapController.ScaleProductRates(i, oldPerHa / newPerHa);
-                            Props.WriteActivityLog("ISOBUS map: product " + (i + 1).ToString() + " rates converted from the map's " + qu
-                                + " per " + Props.CoverageAbbr[Math.Min(cuVal, (byte)3)] + ", x " + (oldPerHa / newPerHa).ToString("G6"));
-                        }
-                    }
+                    if (data.TryGetValue(pfx + "QuantityDDI", out string qd)) ushort.TryParse(qd, out DDI);
+                    if (data.TryGetValue(pfx + "QuantityFactor", out string qf)) double.TryParse(qf, NumberStyles.Any, CultureInfo.InvariantCulture, out OtherFactor);
                 }
-                SaveSidecar(prescriptionPath);
+                double One = clsProduct.UnitFactor(Quantity, OtherFactor);
+                Unit = RateMap.MapUnits.UnitOf(DDI, One, Coverage, Description);
+                Factor = RateMap.MapUnits.FactorOf(DDI, One, Coverage);
+                Result = true;
             }
-            catch (Exception ex)
-            {
-                Props.WriteErrorLog("clsProducts/ConvertMapFromSidecar: " + ex.Message);
-            }
+            return Result;
         }
 
-        private static string SidecarPath(string prescriptionPath)
+        public static string SidecarPath(string prescriptionPath)
             => Path.ChangeExtension(prescriptionPath, ".products");
 
         private static Dictionary<string, string> ReadSidecar(string path)

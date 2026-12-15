@@ -1266,4 +1266,17 @@ Check the product&apos;s settings and the implement&apos;s VT.
 
 OK = checked. Rx requests start again if VR is on.</value>
   </data>
+  <data name="lgMapUnitsTitle" xml:space="preserve">
+    <value>Map units</value>
+  </data>
+  <data name="lgMapUnitsAsk" xml:space="preserve">
+    <value>This map was saved without units. Are its rates in these units?
+
+{0}
+
+OK = use these units. Cancel = the map&apos;s rates are not used.</value>
+  </data>
+  <data name="lgMapsNotConverted" xml:space="preserve">
+    <value>These maps could not be converted: {0}. The originals are in {1}.</value>
+  </data>
 </root>

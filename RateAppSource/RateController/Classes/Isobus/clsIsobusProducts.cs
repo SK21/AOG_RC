@@ -562,10 +562,10 @@ namespace RateController.Classes.Isobus
             }
         }
 
-        // a product's units changed: the map's zone rates for it are converted so the applied rate stays the same
-        // (50 L/ha becomes 5.35 US gal/ac); the sidecar is rewritten by Save. A change of type (volume / mass / count)
-        // converts nothing: a volume can't become a mass, so the map, tank and applied keep their numbers (the product
-        // is marked changed, § 10 e, for the operator to set them).
+        // a product's units changed: the map is metric (Map_Units_Design.md), so its rates stay the same and only show in the
+        // new unit. Tank, applied and the job's readings are converted. A change of type (volume / mass / count) converts
+        // nothing: tank and applied keep their numbers, and the map isn't used for the product (the product is marked
+        // changed, § 10 e, for the operator to set them).
         private static void ApplyUnits(int ProductID, byte Coverage, QuantityUnits Unit)
         {
             clsProduct Prd = Core.Products.Item(ProductID);
@@ -581,7 +581,6 @@ namespace RateController.Classes.Isobus
                 double NewQuantity = Prd.QuantityFactor;
                 if (Old > 0 && New > 0 && Math.Abs(Old / New - 1) > 1e-9)
                 {
-                    RateMap.MapController.ScaleProductRates(ProductID, Old / New);
                     RateMap.MapController.RateCollector?.ScaleProduct(ProductID, Old / New, Prd.RateUnitText());   // the job's readings held now
                 }
 
@@ -592,10 +591,10 @@ namespace RateController.Classes.Isobus
 
                 string Now = Prd.RateUnitText();
                 Props.WriteActivityLog("ISOBUS product " + (ProductID + 1).ToString() + " units " + Was + " -> " + Now
-                    + (!SameType ? ", type changed: map, tank and applied not converted"
-                        : (Old > 0 && New > 0 ? ", map rates x " + (Old / New).ToString("G6") : "")
-                          + (QuantityChanged ? ", tank and applied x " + QuantityScale.ToString("G6") : "")));
+                    + (!SameType ? ", type changed: tank and applied not converted"
+                        : (QuantityChanged ? ", tank and applied x " + QuantityScale.ToString("G6") : "")));
                 Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (ProductID + 1).ToString() + " units " + Was + " -> " + Now);
+                RateMap.MapController.UnitsChanged();
             }
             Prd.Save();
         }

@@ -17,6 +17,7 @@ namespace RateController.RateMap
         private bool cEdited = false;
         private bool Initializing = false;
         private int _printRow;
+        private double[] cFactors;      // per product, shown = stored / factor, as when the list was filled: the units can change while it's open
 
         public frmZoneList()
         {
@@ -288,6 +289,7 @@ namespace RateController.RateMap
             try
             {
                 dataSet1.Clear();
+                cFactors = ZoneFields.Products.Select((p, i) => MapController.ZnOverlays?.UnitFactor(i) ?? 1).ToArray();
                 var zones = MapController.ZnOverlays?.TargetZoneslist;
                 if (zones != null && zones.Count > 0)
                 {
@@ -305,11 +307,11 @@ namespace RateController.RateMap
                             Rw[1] = (decimal)Core.Tls.Acres(zone.Hectares());
                         }
 
-                        Rw[2] = (decimal)(zone.Rates.TryGetValue(ZoneFields.ProductA, out double v2) ? v2 : 0);
-                        Rw[3] = (decimal)(zone.Rates.TryGetValue(ZoneFields.ProductB, out double v3) ? v3 : 0);
-                        Rw[4] = (decimal)(zone.Rates.TryGetValue(ZoneFields.ProductC, out double v4) ? v4 : 0);
-                        Rw[5] = (decimal)(zone.Rates.TryGetValue(ZoneFields.ProductD, out double v5) ? v5 : 0);
-                        Rw[6] = (decimal)(zone.Rates.TryGetValue(ZoneFields.ProductE, out double v6) ? v6 : 0);
+                        Rw[2] = (decimal)(zone.Rates.TryGetValue(ZoneFields.ProductA, out double v2) ? v2 / cFactors[0] : 0);
+                        Rw[3] = (decimal)(zone.Rates.TryGetValue(ZoneFields.ProductB, out double v3) ? v3 / cFactors[1] : 0);
+                        Rw[4] = (decimal)(zone.Rates.TryGetValue(ZoneFields.ProductC, out double v4) ? v4 / cFactors[2] : 0);
+                        Rw[5] = (decimal)(zone.Rates.TryGetValue(ZoneFields.ProductD, out double v5) ? v5 / cFactors[3] : 0);
+                        Rw[6] = (decimal)(zone.Rates.TryGetValue(ZoneFields.ProductE, out double v6) ? v6 / cFactors[4] : 0);
 
                         Rw[7] = zone.ZoneColor.ToArgb();
                         Rw[8] = false;
@@ -460,7 +462,9 @@ namespace RateController.RateMap
                                 case 6:
                                 case 7:
                                     double Amt = double.TryParse(val, out double v) ? v : 0;
-                                    zone.Rates[ZoneFields.Products[j - 3]] = Amt;
+                                    string Key = ZoneFields.Products[j - 3];
+                                    double Stored = zone.Rates.TryGetValue(Key, out double Rate) ? Rate : 0;
+                                    zone.Rates[Key] = MapUnits.Entered(Amt, Stored, cFactors[j - 3], true);
                                     break;
                             }
                         }

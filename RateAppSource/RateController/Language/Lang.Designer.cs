@@ -3452,5 +3452,32 @@ namespace RateController.Language {
                 return ResourceManager.GetString("lgChangedCheck", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Map units
+        /// </summary>
+        internal static string lgMapUnitsTitle {
+            get {
+                return ResourceManager.GetString("lgMapUnitsTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This map was saved without units. Are its rates in these units?
+        /// </summary>
+        internal static string lgMapUnitsAsk {
+            get {
+                return ResourceManager.GetString("lgMapUnitsAsk", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to These maps could not be converted: {0}. The originals are in {1}.
+        /// </summary>
+        internal static string lgMapsNotConverted {
+            get {
+                return ResourceManager.GetString("lgMapsNotConverted", resourceCulture);
+            }
+        }
     }
 }

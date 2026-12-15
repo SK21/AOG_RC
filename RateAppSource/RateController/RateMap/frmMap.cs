@@ -123,7 +123,7 @@ namespace RateController.Forms
                         }
 
                         Fname = Path.Combine(ParcelManager.MapsFolder(JB.FieldID), Fname + ".shp");
-                        JobManager.SetActivePrescription(JB.ID, Fname);
+                        JobManager.SetActivePrescription(JB.ID, Path.GetFileName(Fname));
                         UpdateForm();
                     }
                 }
