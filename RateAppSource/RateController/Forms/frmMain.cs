@@ -341,6 +341,7 @@ namespace RateController.Forms
         private void btnVR_Click(object sender, EventArgs e)
         {
             Props.VariableRateEnabled = !Props.VariableRateEnabled;
+            RateMap.MapController.WarnMapUnits();
             UpdateForm();
         }
 

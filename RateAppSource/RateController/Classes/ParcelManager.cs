@@ -71,8 +71,37 @@ namespace RateController.Classes
         // Backward-compat shim — returns the currently selected elevation path.
         public static string ElevationPath(int id) => SelectedElevationPath(id);
 
+        // the maps of a field from before rates were saved in metric (Map_Units_Design.md § 6): all converted once, when the
+        // new folder doesn't exist yet. The old folder isn't changed. Done in a temporary folder first, so a conversion
+        // that was cut short starts over.
+        private static void ConvertOldMaps(int id)
+        {
+            string OldFolder = Path.Combine(FieldFolder(id), "Maps");
+            string NewFolder = MapsFolder(id);
+            if (Directory.Exists(OldFolder) && !Directory.Exists(NewFolder))
+            {
+                string Temp = NewFolder + ".tmp";
+                if (Directory.Exists(Temp)) Directory.Delete(Temp, true);
+                Directory.CreateDirectory(Temp);
+
+                var Helper = new RateMap.ShapefileHelper();
+                List<string> Failed = new List<string>();
+                foreach (string OldFile in Directory.GetFiles(OldFolder, "*.shp"))
+                {
+                    if (!Helper.ConvertOldMap(OldFile, Path.Combine(Temp, Path.GetFileName(OldFile)))) Failed.Add(Path.GetFileName(OldFile));
+                }
+                Directory.Move(Temp, NewFolder);
+
+                if (Failed.Count > 0)
+                {
+                    Props.ShowMessage(string.Format(Language.Lang.lgMapsNotConverted, string.Join(", ", Failed), OldFolder), "", 20000, true, true);
+                }
+            }
+        }
+
         public static void EnsureFieldFolders(int id)
         {
+            ConvertOldMaps(id);
             foreach (string dir in new[]
             {
                 FieldFolder(id), MapsFolder(id), YieldFolder(id),
@@ -124,7 +153,7 @@ namespace RateController.Classes
 
         public static string KmlFolder(int id) => Path.Combine(FieldFolder(id), "Kml");
 
-        public static string MapsFolder(int id) => Path.Combine(FieldFolder(id), "Maps");
+        public static string MapsFolder(int id) => Path.Combine(FieldFolder(id), "MapsM");     // metric maps; "Maps" holds older RC versions' maps
 
         public static void SaveParcels(List<Parcel> mappings)
         {

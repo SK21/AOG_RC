@@ -420,7 +420,7 @@ namespace RateController.Classes
                 }
                 else
                 {
-                    Result = Path.Combine(ParcelManager.MapsFolder(JB.FieldID), JB.ActivePrescription);
+                    Result = Path.Combine(ParcelManager.MapsFolder(JB.FieldID), Path.GetFileName(JB.ActivePrescription));     // a copied map was stored with its folder
                 }
             }
             return Result;

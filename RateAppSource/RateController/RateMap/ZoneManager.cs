@@ -4,6 +4,7 @@ using GMap.NET.WindowsForms.Markers;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.Index.Strtree;
 using RateController.Classes;
+using RateController.Classes.Isobus;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -32,6 +33,7 @@ namespace RateController.RateMap
         private bool cShowTarget;
         private GMapOverlay cTargetOverlay;
         private List<MapZone> cTargetZonesList = new List<MapZone>();
+        private string[] cMapUnits = ZoneFields.Products.Select(p => "").ToArray();     // per product, the metric unit of the zones' rates; "" = none yet
         private int LastHistoryCount;
         private DateTime LastHistoryLastTimestamp;
         private string LastLoadedMapPath;
@@ -134,6 +136,121 @@ namespace RateController.RateMap
 
         public List<MapZone> TargetZoneslist
         { get { return cTargetZonesList; } }
+
+        #region map units (Map_Units_Design.md)
+
+        /// <summary>The map's rates for the product are in its type of unit: they can be used. Also when it has none.</summary>
+        public bool UnitMatches(int ProductID)
+        {
+            return cMapUnits[ProductID] == "" || cMapUnits[ProductID] == MapUnits.UnitOf(Core.Products.Item(ProductID));
+        }
+
+        /// <summary>One rate unit of the product in the map's unit: shown = stored / factor. 1 for a map of another type: its
+        /// rates show as they are.</summary>
+        public double UnitFactor(int ProductID)
+        {
+            return UnitMatches(ProductID) ? MapUnits.FactorOf(Core.Products.Item(ProductID)) : 1;
+        }
+
+        /// <summary>How a form shows and enters the rates now (MapUnits.Shown).</summary>
+        public MapUnits.Shown ShownUnits()
+        {
+            int Count = cMapUnits.Length;
+            MapUnits.Shown Result = new MapUnits.Shown
+            {
+                Factors = new double[Count],
+                Metric = new string[Count],
+                Picked = new bool[Count],
+                Text = new string[Count],
+                Wrong = new bool[Count]
+            };
+            for (int i = 0; i < Count; i++)
+            {
+                clsProduct Prd = Core.Products.Item(i);
+                bool Picked = clsIsobusProducts.UnitPicked(i);
+                // no unit picked yet: the product's is only a default, so a map with rates shows its own
+                bool MapsOwn = !UnitMatches(i) || (!Picked && cMapUnits[i] != "");
+                Result.Picked[i] = Picked;
+                Result.Factors[i] = MapsOwn ? 1 : MapUnits.FactorOf(Prd);
+                Result.Metric[i] = MapsOwn ? cMapUnits[i] : MapUnits.UnitOf(Prd);
+                Result.Text[i] = MapsOwn ? cMapUnits[i] : (Picked ? Prd.RateUnitText() : "");
+                Result.Wrong[i] = Picked && !UnitMatches(i);
+            }
+            return Result;
+        }
+
+        /// <summary>The metric rate to store in a zone for one on a form. The stored rate is kept when the number is still the
+        /// one shown, or when the map's unit isn't the one the form was filled with.</summary>
+        public double ToStore(double Value, MapZone Zone, int ProductID, MapUnits.Shown Units, bool WholeThousands = false)
+        {
+            double Stored = Zone != null && Zone.Rates.TryGetValue(ZoneFields.Products[ProductID], out double Rate) ? Rate : 0;
+            bool SameUnit = cMapUnits[ProductID] == "" || cMapUnits[ProductID] == Units.Metric[ProductID];
+            return SameUnit ? MapUnits.Entered(Value, Stored, Units.Factors[ProductID], WholeThousands) : Stored;
+        }
+
+        /// <summary>The type of unit (ISO rate DDI) the map has rates in for the product; 0 = any can be picked.</summary>
+        public ushort MapDDI(int ProductID)
+        {
+            string Quantity = cMapUnits[ProductID].Split('/')[0];
+            return (ushort)(Quantity == "L" ? 1 : (Quantity == "kg" ? 6 : (Quantity == "seeds" ? 11 : 0)));
+        }
+
+        /// <summary>The units to save with the map: a product with no rates gets its own unit.</summary>
+        public string[] UnitsToSave()
+        {
+            SettleUnits();
+            string[] Own = MapUnits.ProductUnits();
+            return cMapUnits.Select((U, i) => U == "" ? Own[i] : U).ToArray();
+        }
+
+        public List<int> ProductsWithUnknownUnit()
+        {
+            return Enumerable.Range(0, cMapUnits.Length).Where(i => cMapUnits[i] == MapUnits.Unknown).ToList();
+        }
+
+        /// <summary>The operator says these products' rates are in the products' units: made metric.</summary>
+        public void SetUnknownUnits(List<int> Products)
+        {
+            double[] Factors = MapUnits.ProductFactors().Select((F, i) => Products.Contains(i) ? F : 1).ToArray();
+            cTargetZonesList = MapUnits.Scaled(cTargetZonesList, Factors);
+            cAppliedZonesList = MapUnits.Scaled(cAppliedZonesList, Factors);
+            foreach (int i in Products) cMapUnits[i] = MapUnits.UnitOf(Core.Products.Item(i));
+            BuildTargetZonesIndex();
+        }
+
+        /// <summary>A product with no rates on the map has no unit, so any type can be entered. The first rate sets it: to the
+        /// unit it was entered in, or the product's.</summary>
+        public void SettleUnits(MapUnits.Shown Entered = null)
+        {
+            for (int i = 0; i < cMapUnits.Length; i++)
+            {
+                bool HasRates = cTargetZonesList.Any(z => z.Rates.TryGetValue(ZoneFields.Products[i], out double Rate) && Rate != 0);
+                if (!HasRates) cMapUnits[i] = "";
+                else if (cMapUnits[i] == "") cMapUnits[i] = Entered?.Metric[i] ?? MapUnits.UnitOf(Core.Products.Item(i));
+            }
+        }
+
+        // a product's target, in its own unit: the zone's rate, or the base rate off the map and for a map of another type
+        private double ZoneTarget(int ProductID, MapZone Zone, bool OnMap, out bool InZone)
+        {
+            double Result = 0;
+            InZone = false;
+            if (OnMap && UnitMatches(ProductID))
+            {
+                if (Zone?.Rates != null && Zone.Rates.TryGetValue(ZoneFields.Products[ProductID], out double Rate))
+                {
+                    Result = Rate / UnitFactor(ProductID);
+                    InZone = true;
+                }
+            }
+            else
+            {
+                Result = Core.Products.BaseRates()[ProductID];
+            }
+            return Result;
+        }
+
+        #endregion map units (Map_Units_Design.md)
 
         /// <summary>
         /// Creates a deep copy of the given zone for use as the CurrentZone.
@@ -252,7 +369,8 @@ namespace RateController.RateMap
                         {
                             rates[ZoneFields.Products[p]] = 0.0;
                         }
-                        rates[ZoneFields.Products[ProductFilter]] = rate;
+                        // recorded in the product's unit; one column per product, so not on a map of another type
+                        rates[ZoneFields.Products[ProductFilter]] = UnitMatches(ProductFilter) ? rate * UnitFactor(ProductFilter) : 0;
 
                         overlay.Polygons[i].Tag = rates;
                     }
@@ -334,7 +452,7 @@ namespace RateController.RateMap
             MapController.legendManager.LegendUpdated -= LegendManager_LegendUpdated;
         }
 
-        public bool CreateZone(string name, double Rt0, double Rt1, double Rt2, double Rt3, double Rt4, Color zoneColor, out int ErrorCode)
+        public bool CreateZone(string name, double Rt0, double Rt1, double Rt2, double Rt3, double Rt4, MapUnits.Shown Units, Color zoneColor, out int ErrorCode)
         {
             bool Result = false;
             ErrorCode = 0;
@@ -365,12 +483,13 @@ namespace RateController.RateMap
                     int productCount = Math.Min(ZoneFields.Products.Length, Props.MaxProducts - 2);
                     for (int p = 0; p < productCount; p++)
                     {
-                        rates[ZoneFields.Products[p]] = rtArray[p];
+                        rates[ZoneFields.Products[p]] = ToStore(rtArray[p], null, p, Units);
                     }
 
                     MapZone NewZone = new MapZone(name, polygon, rates, zoneColor, ZoneType.Target);
 
                     cTargetZonesList.Add(NewZone);
+                    SettleUnits(Units);
                     AddPolygons(cTargetOverlay, NewZone.ToGMapPolygons(Palette.TargetZoneTransparency));
 
                     NewZoneVertices.Clear();
@@ -463,7 +582,7 @@ namespace RateController.RateMap
             return Result;
         }
 
-        public bool EditZone(string name, double Rt0, double Rt1, double Rt2, double Rt3, double Rt4, Color zoneColor, out int ErrorCode)
+        public bool EditZone(string name, double Rt0, double Rt1, double Rt2, double Rt3, double Rt4, MapUnits.Shown Units, Color zoneColor, out int ErrorCode)
         {
             // rates, color
             bool Result = false;
@@ -491,10 +610,11 @@ namespace RateController.RateMap
                         int productCount = Math.Min(ZoneFields.Products.Length, Props.MaxProducts - 2);
                         for (int p = 0; p < productCount; p++)
                         {
-                            NewRates[ZoneFields.Products[p]] = rtArray[p];
+                            NewRates[ZoneFields.Products[p]] = ToStore(rtArray[p], ZoneToEdit, p, Units);
                         }
 
                         ZoneToEdit.Rates = NewRates;
+                        SettleUnits(Units);
                         ZoneToEdit.ZoneColor = zoneColor;
 
                         // Refresh polygons in overlay to reflect new color
@@ -559,41 +679,20 @@ namespace RateController.RateMap
                         if (lookAheadZone == null)
                         {
                             // use base rate at projected point
-                            var rates = Core.Products.BaseRates();
-                            targetRate = rates[productIndex];
+                            targetRate = ZoneTarget(productIndex, null, false, out inZone);
                         }
                         else
                         {
                             // use zone rate at project point
                             zoneToUse = lookAheadZone;
-                            if (zoneToUse != null && zoneToUse.Rates != null)
-                            {
-                                string productKey = ZoneFields.Products[productIndex];
-
-                                double value;
-                                if (zoneToUse.Rates.TryGetValue(productKey, out value))
-                                {
-                                    targetRate = value;
-                                    inZone = true;
-                                }
-                            }
+                            targetRate = ZoneTarget(productIndex, zoneToUse, true, out inZone);
                         }
                     }
                     else
                     {
-                        // use current rate (the base-rate zone when the tractor is in no zone)
+                        // use current rate (the base rate when the tractor is in no zone)
                         zoneToUse = CurrentZone.Zone;
-                        if (zoneToUse != null && zoneToUse.Rates != null)
-                        {
-                            string productKey = ZoneFields.Products[productIndex];
-
-                            double value;
-                            if (zoneToUse.Rates.TryGetValue(productKey, out value))
-                            {
-                                targetRate = value;
-                                inZone = CurrentZone.IsDefined;
-                            }
-                        }
+                        targetRate = ZoneTarget(productIndex, zoneToUse, CurrentZone.IsDefined, out inZone);
                     }
                     if (productIndex < cInZone.Length) cInZone[productIndex] = inZone;
                     if (productIndex < cRateSource.Length)
@@ -601,6 +700,7 @@ namespace RateController.RateMap
                         string Path = (productIndex < cLookAheadSeconds.Length && cLookAheadSeconds[productIndex] > 0 && speedMetersPerSecond > 0.0)
                             ? "look-ahead " + cLookAheadSeconds[productIndex].ToString("N1") + " s" : "current position";
                         cRateSource[productIndex] = Path + ", " + (zoneToUse != null ? "zone \"" + zoneToUse.Name + "\"" : "no zone (base rate)")
+                            + (UnitMatches(productIndex) ? "" : ", map in " + cMapUnits[productIndex] + " not used")
                             + (inZone ? "" : ", not in a zone") + ", rate " + targetRate.ToString("G6");
                     }
 
@@ -619,11 +719,12 @@ namespace RateController.RateMap
         public void LoadZones()
         {
             var shapefileHelper = new ShapefileHelper();
-            List<MapZone> mapZones = shapefileHelper.CreateZoneList(JobManager.CurrentMapPath);
+            List<MapZone> mapZones = shapefileHelper.LoadMapZones(JobManager.CurrentMapPath, out cMapUnits);
 
             // split zones by type
             cTargetZonesList = mapZones.Where(z => z.ZoneType == ZoneType.Target).ToList();
             cAppliedZonesList = mapZones.Where(z => z.ZoneType == ZoneType.Applied).ToList();
+            SettleUnits();
 
             BuildTargetZonesIndex();
             ShowTargetOverlay();
@@ -854,7 +955,7 @@ namespace RateController.RateMap
                     TuningLoopTime = DateTime.Now;
                     if (cAutoTune && Props.Speed_KMH > 3)
                     {
-                        double CZR = CurrentZone.Zone.Rates[ZoneFields.Products[ProductID]];    // current zone target rate
+                        double CZR = ZoneTarget(ProductID, CurrentZone.Zone, CurrentZone.IsDefined, out _);    // current zone target rate
                         double LZR = LookAheadTargetRate;      // look-ahead zone target rate
 
                         switch (TuningState[ProductID])

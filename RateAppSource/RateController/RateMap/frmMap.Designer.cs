@@ -56,6 +56,12 @@
             this.lbP2 = new System.Windows.Forms.Label();
             this.tbP2 = new System.Windows.Forms.TextBox();
             this.lbP1 = new System.Windows.Forms.Label();
+            this.lbU1 = new System.Windows.Forms.Label();
+            this.lbU2 = new System.Windows.Forms.Label();
+            this.lbU3 = new System.Windows.Forms.Label();
+            this.lbU4 = new System.Windows.Forms.Label();
+            this.lbU5 = new System.Windows.Forms.Label();
+            this.lbUnitWarning = new System.Windows.Forms.Label();
             this.tbP1 = new System.Windows.Forms.TextBox();
             this.tbName = new System.Windows.Forms.TextBox();
             this.tabControl1 = new System.Windows.Forms.TabControl();
@@ -597,6 +603,12 @@
             // tabZones
             // 
             this.tabZones.BorderStyle = System.Windows.Forms.BorderStyle.Fixed3D;
+            this.tabZones.Controls.Add(this.lbU1);
+            this.tabZones.Controls.Add(this.lbU2);
+            this.tabZones.Controls.Add(this.lbU3);
+            this.tabZones.Controls.Add(this.lbU4);
+            this.tabZones.Controls.Add(this.lbU5);
+            this.tabZones.Controls.Add(this.lbUnitWarning);
             this.tabZones.Controls.Add(this.btnFiles);
             this.tabZones.Controls.Add(this.lbP5);
             this.tabZones.Controls.Add(this.tbP5);
@@ -626,6 +638,65 @@
             this.tabZones.TabIndex = 0;
             this.tabZones.Text = "Zones";
             this.tabZones.UseVisualStyleBackColor = true;
+            // 
+            // lbU1
+            // 
+            this.lbU1.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
+            this.lbU1.Location = new System.Drawing.Point(328, 163);
+            this.lbU1.Name = "lbU1";
+            this.lbU1.Size = new System.Drawing.Size(88, 29);
+            this.lbU1.TabIndex = 351;
+            this.lbU1.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lbU1.Click += new System.EventHandler(this.lbU_Click);
+            // 
+            // lbU2
+            // 
+            this.lbU2.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
+            this.lbU2.Location = new System.Drawing.Point(328, 205);
+            this.lbU2.Name = "lbU2";
+            this.lbU2.Size = new System.Drawing.Size(88, 29);
+            this.lbU2.TabIndex = 352;
+            this.lbU2.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lbU2.Click += new System.EventHandler(this.lbU_Click);
+            // 
+            // lbU3
+            // 
+            this.lbU3.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
+            this.lbU3.Location = new System.Drawing.Point(328, 247);
+            this.lbU3.Name = "lbU3";
+            this.lbU3.Size = new System.Drawing.Size(88, 29);
+            this.lbU3.TabIndex = 353;
+            this.lbU3.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lbU3.Click += new System.EventHandler(this.lbU_Click);
+            // 
+            // lbU4
+            // 
+            this.lbU4.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
+            this.lbU4.Location = new System.Drawing.Point(328, 289);
+            this.lbU4.Name = "lbU4";
+            this.lbU4.Size = new System.Drawing.Size(88, 29);
+            this.lbU4.TabIndex = 354;
+            this.lbU4.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lbU4.Click += new System.EventHandler(this.lbU_Click);
+            // 
+            // lbU5
+            // 
+            this.lbU5.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
+            this.lbU5.Location = new System.Drawing.Point(328, 331);
+            this.lbU5.Name = "lbU5";
+            this.lbU5.Size = new System.Drawing.Size(88, 29);
+            this.lbU5.TabIndex = 355;
+            this.lbU5.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lbU5.Click += new System.EventHandler(this.lbU_Click);
+            // 
+            // lbUnitWarning
+            // 
+            this.lbUnitWarning.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75F);
+            this.lbUnitWarning.ForeColor = System.Drawing.Color.Red;
+            this.lbUnitWarning.Location = new System.Drawing.Point(114, 84);
+            this.lbUnitWarning.Name = "lbUnitWarning";
+            this.lbUnitWarning.Size = new System.Drawing.Size(302, 34);
+            this.lbUnitWarning.TabIndex = 356;
             // 
             // btnFiles
             // 
@@ -1476,6 +1547,12 @@
         private System.Windows.Forms.Label lbP2;
         private System.Windows.Forms.TextBox tbP2;
         private System.Windows.Forms.Label lbP1;
+        private System.Windows.Forms.Label lbU1;
+        private System.Windows.Forms.Label lbU2;
+        private System.Windows.Forms.Label lbU3;
+        private System.Windows.Forms.Label lbU4;
+        private System.Windows.Forms.Label lbU5;
+        private System.Windows.Forms.Label lbUnitWarning;
         private System.Windows.Forms.TextBox tbP1;
         private System.Windows.Forms.TextBox tbName;
         private System.Windows.Forms.Button btnCancel;

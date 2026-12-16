@@ -381,14 +381,19 @@ namespace RateController.RateMap
             }
         }
 
-        public static double GetRate(int RateID)
+        /// <summary>The current zone's rate as the map page shows it, the base rate off the map.</summary>
+        public static double GetRate(int RateID, MapUnits.Shown Units)
         {
             double Result = 0.0;
 
             if (RateID >= 0 && RateID < ZoneFields.Products.Length)
             {
                 string productKey = ZoneFields.Products[RateID];
-                if (CurrentZone.Zone.Rates.TryGetValue(productKey, out double value)) Result = value;
+                if (CurrentZone.Zone.Rates.TryGetValue(productKey, out double value))
+                {
+                    // a zone's rate is metric, the base-rate zone's is in the product's unit
+                    Result = CurrentZone.IsDefined ? value / Units.Factors[RateID] : value;
+                }
             }
 
             return Result;
@@ -487,7 +492,7 @@ namespace RateController.RateMap
             {
                 string rxPath = JobManager.MapPath(JobManager.CurrentJob?.ID ?? -1);
                 bool VR = Props.VariableRateEnabled;   // one VR in both modes (Rx_HandBack_vs_OffMap_Design.md § 7.1)
-                // ISOBUS mode: product units follow the VT, so the sidecar never sets them; the map is converted instead
+                // ISOBUS mode: product units follow the VT, so the sidecar never sets them
                 bool applySidecar = ApplySidecar && VR && !string.IsNullOrEmpty(rxPath) && !Props.IsobusMode;
 
                 if (applySidecar && Core.Products.ProductsAreOn())
@@ -506,8 +511,7 @@ namespace RateController.RateMap
 
                 if (applySidecar)
                     Core.Products.LoadSidecar(rxPath);
-                else if (Props.IsobusMode && !string.IsNullOrEmpty(rxPath))
-                    Core.Products.ConvertMapFromSidecar(rxPath);
+                AskMapUnits();
 
                 // kml
                 ReloadJobKML();
@@ -532,6 +536,27 @@ namespace RateController.RateMap
                 Props.WriteErrorLog("MapController/LoadMap: " + ex.Message);
             }
             return Result;
+        }
+
+        // a map from before units were saved, with no sidecar: its rates aren't used until the operator says they are in the
+        // products' units (asked again on each load)
+        private static void AskMapUnits()
+        {
+            List<int> Ask = ZnOverlays.ProductsWithUnknownUnit();
+            if (Ask.Count > 0)
+            {
+                string Lines = string.Join("\n", Ask.Select(i => (char)('A' + i) + ": " + Core.Products.Item(i).RateUnitText()));
+                using (var dlg = new frmMsgBox(string.Format(Language.Lang.lgMapUnitsAsk, Lines).Replace("\r\n", "\n"), Language.Lang.lgMapUnitsTitle))
+                {
+                    dlg.TopMost = true;
+                    dlg.ShowDialog();
+                    if (dlg.Result)
+                    {
+                        ZnOverlays.SetUnknownUnits(Ask);
+                        SaveMap();
+                    }
+                }
+            }
         }
 
         public static void Refresh()
@@ -590,7 +615,7 @@ namespace RateController.RateMap
                 zones.AddRange(ZnOverlays.AppliedZonesList);
 
                 var shapefileHelper = new ShapefileHelper();
-                bool Result = shapefileHelper.SaveMapZones(filePath, zones);
+                bool Result = shapefileHelper.SaveMapZones(filePath, zones, ZnOverlays.UnitsToSave());
 
             }
             catch (Exception ex)
@@ -1010,38 +1035,27 @@ namespace RateController.RateMap
             }
         }
 
-        /// <summary>ISOBUS mode: a product's units changed (they follow the VT): its zone rates (target and applied) are
-        /// multiplied by Factor so they mean the same rate in the new unit, and the map is saved.</summary>
-        public static void ScaleProductRates(int ProductID, double Factor)
+        /// <summary>VR turned on: says once which products the map isn't used for, its rates being in another type of unit.</summary>
+        public static void WarnMapUnits()
         {
-            try
+            if (ZnOverlays != null && Props.VariableRateEnabled)
             {
-                if (ZnOverlays != null && ProductID >= 0 && ProductID < ZoneFields.Products.Length && Factor > 0)
-                {
-                    string Key = ZoneFields.Products[ProductID];
-                    int Count = 0;
-                    foreach (MapZone Zone in ZnOverlays.TargetZoneslist.Concat(ZnOverlays.AppliedZonesList))
-                    {
-                        if (Zone.Rates != null && Zone.Rates.TryGetValue(Key, out double Rate))
-                        {
-                            Zone.Rates[Key] = Rate * Factor;
-                            Count++;
-                        }
-                    }
-
-                    if (Count > 0 && !string.IsNullOrEmpty(JobManager.CurrentMapPath))
-                    {
-                        SaveMap();
-                        ZnOverlays.ShowTargetOverlay();
-                        UpdateVariableRates();
-                        gmap?.Refresh();
-                        MapChanged?.Invoke(null, EventArgs.Empty);
-                    }
-                }
+                MapUnits.Shown Units = ZnOverlays.ShownUnits();
+                string Lines = string.Join("\n", Enumerable.Range(0, Units.Wrong.Length)
+                    .Where(i => Units.Wrong[i] && Core.Products.Item(i).Enabled)
+                    .Select(i => string.Format(Language.Lang.lgMapUnitsLine, (char)('A' + i), Core.Products.Item(i).ProductName,
+                        Units.Text[i], Core.Products.Item(i).RateUnitText())));
+                if (Lines != "") Props.ShowMessage(Language.Lang.lgMapUnitsWrong + "\n\n" + Lines, Language.Lang.lgMapUnitsTitle, 30000);
             }
-            catch (Exception ex)
+        }
+
+        /// <summary>A product's units changed: the map is metric and stays as it is, only what is shown changes.</summary>
+        public static void UnitsChanged()
+        {
+            if (ZnOverlays != null && gmap != null)
             {
-                Props.WriteErrorLog("MapController/ScaleProductRates: " + ex.Message);
+                UpdateVariableRates();
+                Refresh();
             }
         }
 

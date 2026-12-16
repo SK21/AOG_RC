@@ -1266,4 +1266,41 @@ Check the product&apos;s settings and the implement&apos;s VT.
 
 OK = checked. Rx requests start again if VR is on.</value>
   </data>
+  <data name="lgMapUnitsTitle" xml:space="preserve">
+    <value>Map units</value>
+  </data>
+  <data name="lgMapUnitsAsk" xml:space="preserve">
+    <value>This map was saved without units. Are its rates in these units?
+
+{0}
+
+OK = use these units. Cancel = the map&apos;s rates are not used.</value>
+  </data>
+  <data name="lgMapsNotConverted" xml:space="preserve">
+    <value>These maps could not be converted: {0}. The originals are in {1}.</value>
+  </data>
+  <data name="lgMapUnitPick" xml:space="preserve">
+    <value>Pick unit</value>
+  </data>
+  <data name="lgMapUnitPickFirst" xml:space="preserve">
+    <value>Product {0} has no unit yet. Pick it on the map page first.</value>
+  </data>
+  <data name="lgMapUnitsWrong" xml:space="preserve">
+    <value>The map is not used for these products: its rates are in another type of unit.</value>
+  </data>
+  <data name="lgMapUnitsLine" xml:space="preserve">
+    <value>{0}, {1}: map {2}, product {3}</value>
+  </data>
+  <data name="lgMapUnitsWrongShort" xml:space="preserve">
+    <value>Map not used for {0}: it is in another type of unit.</value>
+  </data>
+  <data name="lgImportUnit" xml:space="preserve">
+    <value>Unit</value>
+  </data>
+  <data name="lgImportPickUnits" xml:space="preserve">
+    <value>Pick the unit the rates are in first, for product: {0}</value>
+  </data>
+  <data name="lgImportWrongType" xml:space="preserve">
+    <value>The map will not be used for these products: its rates are in another type of unit. Save it?</value>
+  </data>
 </root>

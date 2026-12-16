@@ -3452,5 +3452,104 @@ namespace RateController.Language {
                 return ResourceManager.GetString("lgChangedCheck", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Map units
+        /// </summary>
+        internal static string lgMapUnitsTitle {
+            get {
+                return ResourceManager.GetString("lgMapUnitsTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This map was saved without units. Are its rates in these units?
+        /// </summary>
+        internal static string lgMapUnitsAsk {
+            get {
+                return ResourceManager.GetString("lgMapUnitsAsk", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to These maps could not be converted: {0}. The originals are in {1}.
+        /// </summary>
+        internal static string lgMapsNotConverted {
+            get {
+                return ResourceManager.GetString("lgMapsNotConverted", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pick unit
+        /// </summary>
+        internal static string lgMapUnitPick {
+            get {
+                return ResourceManager.GetString("lgMapUnitPick", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Product {0} has no unit yet. Pick it on the map page first.
+        /// </summary>
+        internal static string lgMapUnitPickFirst {
+            get {
+                return ResourceManager.GetString("lgMapUnitPickFirst", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The map is not used for these products: its rates are in another type of unit.
+        /// </summary>
+        internal static string lgMapUnitsWrong {
+            get {
+                return ResourceManager.GetString("lgMapUnitsWrong", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0}, {1}: map {2}, product {3}
+        /// </summary>
+        internal static string lgMapUnitsLine {
+            get {
+                return ResourceManager.GetString("lgMapUnitsLine", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Map not used for {0}: it is in another type of unit.
+        /// </summary>
+        internal static string lgMapUnitsWrongShort {
+            get {
+                return ResourceManager.GetString("lgMapUnitsWrongShort", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Unit
+        /// </summary>
+        internal static string lgImportUnit {
+            get {
+                return ResourceManager.GetString("lgImportUnit", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Pick the unit the rates are in first, for product: {0}
+        /// </summary>
+        internal static string lgImportPickUnits {
+            get {
+                return ResourceManager.GetString("lgImportPickUnits", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The map will not be used for these products: its rates are in another type of unit. Save it?
+        /// </summary>
+        internal static string lgImportWrongType {
+            get {
+                return ResourceManager.GetString("lgImportWrongType", resourceCulture);
+            }
+        }
     }
 }
