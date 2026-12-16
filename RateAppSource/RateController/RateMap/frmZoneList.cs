@@ -194,7 +194,7 @@ namespace RateController.RateMap
                         row.Cells[0].Value = AllSelected;
                     }
                 }
-                else
+                else if (e.RowIndex >= 0 && e.ColumnIndex >= 0)     // -1 = a header
                 {
                     string val = DGV.Rows[e.RowIndex].Cells[e.ColumnIndex].EditedFormattedValue.ToString();
                     switch (e.ColumnIndex)

@@ -24,12 +24,14 @@ namespace RateController.RateMap
             // 
             // lstUnits
             // 
+            this.lstUnits.ColumnWidth = 155;
             this.lstUnits.FormattingEnabled = true;
             this.lstUnits.ItemHeight = 29;
             this.lstUnits.Font = new System.Drawing.Font("Microsoft Sans Serif", 18F);
             this.lstUnits.Location = new System.Drawing.Point(12, 12);
+            this.lstUnits.MultiColumn = true;
             this.lstUnits.Name = "lstUnits";
-            this.lstUnits.Size = new System.Drawing.Size(230, 236);
+            this.lstUnits.Size = new System.Drawing.Size(316, 236);
             this.lstUnits.TabIndex = 0;
             this.lstUnits.SelectedIndexChanged += new System.EventHandler(this.lstUnits_SelectedIndexChanged);
             // 
@@ -40,7 +42,7 @@ namespace RateController.RateMap
             this.btnCancel.FlatAppearance.BorderSize = 0;
             this.btnCancel.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnCancel.Image = global::RateController.Properties.Resources.Cancel64;
-            this.btnCancel.Location = new System.Drawing.Point(92, 254);
+            this.btnCancel.Location = new System.Drawing.Point(178, 254);
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(72, 72);
             this.btnCancel.TabIndex = 1;
@@ -53,7 +55,7 @@ namespace RateController.RateMap
             this.btnOK.FlatAppearance.BorderSize = 0;
             this.btnOK.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnOK.Image = global::RateController.Properties.Resources.OK;
-            this.btnOK.Location = new System.Drawing.Point(170, 254);
+            this.btnOK.Location = new System.Drawing.Point(256, 254);
             this.btnOK.Name = "btnOK";
             this.btnOK.Size = new System.Drawing.Size(72, 72);
             this.btnOK.TabIndex = 2;
@@ -64,7 +66,7 @@ namespace RateController.RateMap
             this.AutoScaleDimensions = new System.Drawing.SizeF(11F, 24F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.btnCancel;
-            this.ClientSize = new System.Drawing.Size(254, 332);
+            this.ClientSize = new System.Drawing.Size(340, 332);
             this.Controls.Add(this.lstUnits);
             this.Controls.Add(this.btnCancel);
             this.Controls.Add(this.btnOK);
