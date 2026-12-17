@@ -20,7 +20,7 @@ namespace RateController.Forms
 
         private int AlarmButtonCountDown = 5;
         private bool FlashState;
-        private bool NoteFlash;     // the product name line alternates with an output note
+        private int NoteStep;       // the product name line alternates with its notes
         private int LastAlarm = -1;
         private AlarmKind LastAlarmKind = AlarmKind.None;
         private bool LastAogConnected;
@@ -281,6 +281,36 @@ namespace RateController.Forms
             return Core.Products.Item(ID).Enabled && Core.TCrate != null && Core.TCrate.ChannelDDI(ID) != 0;
         }
 
+        // VR on: the products the map isn't used for, its rates being in another type of unit (Map_Units_Design.md § 4); they
+        // run at the implement's own rate
+        private List<int> MapNotUsed()
+        {
+            List<int> Result = new List<int>();
+            if (Props.VariableRateEnabled && MapController.ZnOverlays != null)
+            {
+                for (int i = 0; i < Products; i++)
+                {
+                    if (Usable(i) && !MapController.ZnOverlays.UnitMatches(i)) Result.Add(i);
+                }
+            }
+            return Result;
+        }
+
+        // a tap on the product name line: the check first, else the map page's zones tab while a map note shows
+        private void NameTapped()
+        {
+            clsIsobusProducts IP = Core.TCrate?.IsobusProducts;
+            if (IP != null && Usable(Props.CurrentProduct) && IP.Reconfigured(Props.CurrentProduct))
+            {
+                CheckProduct();
+            }
+            else if (MapNotUsed().Count > 0)
+            {
+                btnMap_Click(this, EventArgs.Empty);
+                if (Props.IsFormOpen("frmMap") is frmMap Map) Map.ShowZones();
+            }
+        }
+
         // the product name line while it shows "Check: tap": the check (No_Layout_No_Assign_Design.md § 4). OK = the product's
         // record is its outputs now, Rx requests start again if VR is on
         private void CheckProduct()
@@ -452,21 +482,25 @@ namespace RateController.Forms
                 // disabled"), and so does "2. Disabled on VT" when every output of the product is (plain status, no alarm)
                 string Note = IP != null ? IP.OutputNote(Prd.ID) : "";
                 if (Note == "Disabled on VT") Note = (Prd.ID + 1).ToString() + ". " + Note;     // every output of the product
-                NoteFlash = !NoteFlash;
+
+                // and so does "2. Map not used", for any product, whichever is shown; with several notes, one after the other
+                List<string> Notes = MapNotUsed().ConvertAll(i => (i + 1).ToString() + ". " + Lang.lgMapNotUsedNote);
+                if (Note != "") Notes.Insert(0, Note);
+                NoteStep = (NoteStep + 1) % Math.Max(2 * Notes.Count, 1);       // even = the name, odd = a note
 
                 if (Changed)
                 {
                     ShowName((Prd.ID + 1).ToString() + ". " + Lang.lgChangedTap);     // until checked: lbProductName_MouseUp
                 }
-                else if (Note != "" && NoteFlash)
+                else if (NoteStep % 2 == 1)
                 {
-                    ShowName(Note);
+                    ShowName(Notes[NoteStep / 2]);
                 }
                 else
                 {
                     ShowName(Core.Tls.ClipText((Prd.ID + 1).ToString() + ". " + Prd.ProductName, 20));
                 }
-                lbProductName.ForeColor = Changed || Note != "" ? Color.OrangeRed : Properties.Settings.Default.DisplayForeColour;
+                lbProductName.ForeColor = Changed || Notes.Count > 0 ? Color.OrangeRed : Properties.Settings.Default.DisplayForeColour;
 
                 // current rate: the implement's (0xF5); none while it isn't reporting (design § 6: never a working
                 // product at 0)
@@ -669,7 +703,7 @@ namespace RateController.Forms
         private void lbProductName_MouseUp(object sender, MouseEventArgs e)
         {
             const int TapPixels = 10;
-            if (e.Button == MouseButtons.Left && Math.Abs(Left - NameDownForm.X) <= TapPixels && Math.Abs(Top - NameDownForm.Y) <= TapPixels) CheckProduct();
+            if (e.Button == MouseButtons.Left && Math.Abs(Left - NameDownForm.X) <= TapPixels && Math.Abs(Top - NameDownForm.Y) <= TapPixels) NameTapped();
         }
 
         private void mouseMove_MouseDown(object sender, MouseEventArgs e)

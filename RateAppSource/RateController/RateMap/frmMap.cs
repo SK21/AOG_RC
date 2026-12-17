@@ -1517,6 +1517,14 @@ namespace RateController.Forms
             }
         }
 
+        /// <summary>The full map page, not the mini map, with the zones tab selected.</summary>
+        public void ShowZones()
+        {
+            if (!UseMaxView) SetMaxView(true);
+            tabControl1.SelectedTab = tabZones;
+            Focus();
+        }
+
         private void SetMaxView(bool UseMax = true, bool Initialize = false)
         {
             if (UseMaxView)

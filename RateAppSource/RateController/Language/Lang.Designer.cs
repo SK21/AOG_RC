@@ -3526,6 +3526,15 @@ namespace RateController.Language {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Map not used
+        /// </summary>
+        internal static string lgMapNotUsedNote {
+            get {
+                return ResourceManager.GetString("lgMapNotUsedNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Tap its unit to clear.
         /// </summary>
         internal static string lgMapClearHint {

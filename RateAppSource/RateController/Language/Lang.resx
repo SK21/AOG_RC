@@ -1294,6 +1294,9 @@ OK = use these units. Cancel = the map&apos;s rates are not used.</value>
   <data name="lgMapUnitsWrongShort" xml:space="preserve">
     <value>Map not used for {0}: it is in another type of unit.</value>
   </data>
+  <data name="lgMapNotUsedNote" xml:space="preserve">
+    <value>Map not used</value>
+  </data>
   <data name="lgMapClearHint" xml:space="preserve">
     <value>Tap its unit to clear.</value>
   </data>
