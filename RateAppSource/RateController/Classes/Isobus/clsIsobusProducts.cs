@@ -40,6 +40,7 @@ namespace RateController.Classes.Isobus
         private readonly bool[] cReconfigured;
         private ushort[] cChannelDDI;           // per product, the type of the outputs on it or driven by it now
         private ushort[] cOwnDDI;               // the same without outputs the TC drives by itself on Auto: names and units follow these
+        private ushort[] cOfferedDDI;           // per product with nothing on it, the type it is offered to the VT for
         private readonly string[] cDvpSeen;     // per product, the DVP text | scale (or "none") last followed (Units_Plan.md § 11)
         private readonly string[] cDvpUnknown;  // per product, the last DVP noted as fitting no unit
 
@@ -49,6 +50,7 @@ namespace RateController.Classes.Isobus
             SetSource = Assign;
             cChannelDDI = new ushort[RateProducts];
             cOwnDDI = new ushort[RateProducts];
+            cOfferedDDI = new ushort[RateProducts];
             cNotes = Enumerable.Repeat("", RateProducts).ToArray();
             cDvpSeen = Enumerable.Repeat("", RateProducts).ToArray();
             cDvpUnknown = Enumerable.Repeat("", RateProducts).ToArray();
@@ -137,6 +139,41 @@ namespace RateController.Classes.Isobus
         public ushort ChannelDDI(int ProductID)
         {
             return ProductID >= 0 && ProductID < RateProducts ? cChannelDDI[ProductID] : (ushort)0;
+        }
+
+        /// <summary>The rate DDI a product with nothing on it is announced with, so the TC's VT offers it to outputs of that
+        /// type; its units follow the output once one is on it (No_Layout_No_Assign_Design.md § 7 Q6).</summary>
+        public ushort OfferedDDI(int ProductID)
+        {
+            return ProductID >= 0 && ProductID < RateProducts ? cOfferedDDI[ProductID] : (ushort)0;
+        }
+
+        // an empty product keeps its stored type while a connected output has that type; the others go to the types with the
+        // fewest empty products. A type without one takes the highest empty product of a type that has more than one. With no
+        // outputs connected: the stored types.
+        private ushort[] OfferTypes(List<clsImplementList.ImplementElement> Elements, ushort[] Channel)
+        {
+            ushort[] Result = new ushort[RateProducts];
+            List<ushort> Types = Elements.Select(E => E.DDI).Distinct().OrderBy(D => D).ToList();
+            List<int> Empty = Enumerable.Range(0, RateProducts).Where(i => Channel[i] == 0).ToList();
+            foreach (int i in Empty)
+            {
+                ushort Stored = Core.Products.Item(i).TCddi();
+                if (Types.Count == 0 || Types.Contains(Stored)) Result[i] = Stored;
+            }
+            if (Types.Count > 0)
+            {
+                foreach (int i in Empty.Where(p => Result[p] == 0))
+                {
+                    Result[i] = Types.OrderBy(T => Empty.Count(p => Result[p] == T)).First();
+                }
+                foreach (ushort Type in Types.Where(T => !Empty.Any(p => Result[p] == T)))
+                {
+                    int Spare = Empty.Where(p => Empty.Count(q => Result[q] == Result[p]) > 1).DefaultIfEmpty(-1).Max();
+                    if (Spare >= 0) Result[Spare] = Type;
+                }
+            }
+            return Result;
         }
 
         // the connected outputs on a product, in list order
@@ -235,6 +272,7 @@ namespace RateController.Classes.Isobus
                 }
                 cOwnDDI = Own;
                 cChannelDDI = Channel;
+                cOfferedDDI = OfferTypes(Elements, Channel);
 
                 if (Fresh)
                 {

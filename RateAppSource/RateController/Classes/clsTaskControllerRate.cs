@@ -621,9 +621,10 @@ namespace RateController.Classes
         }
 
         // the DDI announced on the channel (0xF4): the channel's own while it's in use; else, in ISOBUS mode once an
-        // implement list has come, the product's stored rate type, so the TC's VT rate sources page offers products with
-        // nothing on them too (No_Layout_No_Assign_Design.md § 7 Q6). Not before the list: an older AOG-TaskController
-        // without it matches elements by type. Only the channel info: an empty product isn't "announced" for anything else.
+        // implement list has come, a type the connected outputs have (clsIsobusProducts.OfferedDDI), so the TC's VT rate
+        // sources page offers products with nothing on them too, whatever unit they had last (No_Layout_No_Assign_Design.md
+        // § 7 Q6). Not before the list: an older AOG-TaskController without it matches elements by type. Only the channel
+        // info: an empty product isn't "announced" for anything else.
         private ushort InfoDDI(int ProductID)
         {
             ushort Result = 0;
@@ -633,7 +634,8 @@ namespace RateController.Classes
             }
             else if (IsobusProducts != null && ImplementList.Generation >= 0)
             {
-                Result = Core.Products.Item(ProductID).TCddi();
+                Result = IsobusProducts.ChannelDDI(ProductID);      // an output on it, the product not enabled yet
+                if (Result == 0) Result = IsobusProducts.OfferedDDI(ProductID);
             }
             return Result;
         }

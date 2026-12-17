@@ -3526,6 +3526,33 @@ namespace RateController.Language {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Tap its unit to clear.
+        /// </summary>
+        internal static string lgMapClearHint {
+            get {
+                return ResourceManager.GetString("lgMapClearHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Remove the {2} rates for product {0} ({1}) from this map? New rates can then be entered in {3}.
+        /// </summary>
+        internal static string lgMapClearAsk {
+            get {
+                return ResourceManager.GetString("lgMapClearAsk", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Close the Zone List first.
+        /// </summary>
+        internal static string lgMapClearCloseList {
+            get {
+                return ResourceManager.GetString("lgMapClearCloseList", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Unit
         /// </summary>
         internal static string lgImportUnit {

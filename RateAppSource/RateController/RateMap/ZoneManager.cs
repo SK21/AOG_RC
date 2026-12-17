@@ -230,12 +230,22 @@ namespace RateController.RateMap
             }
         }
 
-        // a product's target, in its own unit: the zone's rate, or the base rate off the map and for a map of another type
+        /// <summary>Removes the product's rates from every zone, so rates in another type of unit can be entered.</summary>
+        public void ClearRates(int ProductID)
+        {
+            string Key = ZoneFields.Products[ProductID];
+            foreach (MapZone Zone in cTargetZonesList.Concat(cAppliedZonesList)) Zone.Rates[Key] = 0;
+            cMapUnits[ProductID] = "";
+        }
+
+        // a product's target, in its own unit: the zone's rate, or the base rate off the map and for a map of another type.
+        // ISOBUS mode: a product with no rates on the map is off the map too, so the implement uses its own rate, not 0.
         private double ZoneTarget(int ProductID, MapZone Zone, bool OnMap, out bool InZone)
         {
             double Result = 0;
             InZone = false;
-            if (OnMap && UnitMatches(ProductID))
+            bool NotOnMap = Props.IsobusMode && cMapUnits[ProductID] == "";
+            if (OnMap && UnitMatches(ProductID) && !NotOnMap)
             {
                 if (Zone?.Rates != null && Zone.Rates.TryGetValue(ZoneFields.Products[ProductID], out double Rate))
                 {

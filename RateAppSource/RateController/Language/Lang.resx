@@ -1294,6 +1294,17 @@ OK = use these units. Cancel = the map&apos;s rates are not used.</value>
   <data name="lgMapUnitsWrongShort" xml:space="preserve">
     <value>Map not used for {0}: it is in another type of unit.</value>
   </data>
+  <data name="lgMapClearHint" xml:space="preserve">
+    <value>Tap its unit to clear.</value>
+  </data>
+  <data name="lgMapClearAsk" xml:space="preserve">
+    <value>Remove the {2} rates for product {0} ({1}) from this map? New rates can then be entered in {3}.
+
+This can't be undone.</value>
+  </data>
+  <data name="lgMapClearCloseList" xml:space="preserve">
+    <value>Close the Zone List first.</value>
+  </data>
   <data name="lgImportUnit" xml:space="preserve">
     <value>Unit</value>
   </data>

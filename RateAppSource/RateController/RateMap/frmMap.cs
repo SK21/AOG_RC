@@ -2043,25 +2043,64 @@ namespace RateController.Forms
         }
 
         // the unit beside each rate box: the one the box is in. Red = the map is in another type of unit and isn't used; the
-        // line above the boxes says so. With a border = it can be picked (ISOBUS mode, no output on the product).
+        // line above the boxes says so. With a border = it can be tapped, ISOBUS mode: to pick it (no output on the product), or
+        // when red to clear the map's rates for the product.
         private void ShowUnits(bool ZoneRates)
         {
             for (int i = 0; i < UnitLabels.Length; i++)
             {
-                bool CanPick = clsIsobusProducts.CanPickUnit(i);
+                bool CanClear = Props.IsobusMode && cShown.Wrong[i];
+                bool CanPick = CanClear || clsIsobusProducts.CanPickUnit(i);
                 string Unit = ZoneRates || !cShown.Picked[i] ? cShown.Text[i] : Core.Products.Item(i).RateUnitText();
                 UnitLabels[i].Text = Unit != "" ? Unit : Lang.lgMapUnitPick;
-                UnitLabels[i].ForeColor = ZoneRates && cShown.Wrong[i] ? Color.Red : SystemColors.ControlText;
+                UnitLabels[i].ForeColor = CanClear || (ZoneRates && cShown.Wrong[i]) ? Color.Red : SystemColors.ControlText;
                 UnitLabels[i].BorderStyle = CanPick ? BorderStyle.FixedSingle : BorderStyle.None;
             }
 
             string Wrong = string.Join(", ", Enumerable.Range(0, cShown.Wrong.Length).Where(i => cShown.Wrong[i]).Select(i => (char)('A' + i)));
-            lbUnitWarning.Text = Wrong == "" ? "" : string.Format(Lang.lgMapUnitsWrongShort, Wrong);
+            lbUnitWarning.Text = Wrong == "" ? "" : string.Format(Lang.lgMapUnitsWrongShort, Wrong)
+                + (Props.IsobusMode ? " " + Lang.lgMapClearHint : "");
         }
 
         private void lbU_Click(object sender, EventArgs e)
         {
-            PickUnit(Array.IndexOf(UnitLabels, sender));
+            int ProductID = Array.IndexOf(UnitLabels, sender);
+            if (ProductID >= 0 && Props.IsobusMode && MapController.ZnOverlays.ShownUnits().Wrong[ProductID])
+            {
+                ClearRates(ProductID);
+            }
+            else
+            {
+                PickUnit(ProductID);
+            }
+        }
+
+        // the map has rates for the product in another type of unit: asks, then removes them, so rates in the product's unit
+        // can be entered. Not with the Zone List open: saving it would put the old rates back.
+        private void ClearRates(int ProductID)
+        {
+            if (Props.IsFormOpen("frmZoneList", false) != null)
+            {
+                Props.ShowMessage(Lang.lgMapClearCloseList, Lang.lgMapUnitsTitle, 10000);
+            }
+            else
+            {
+                string Letter = ((char)('A' + ProductID)).ToString();
+                clsProduct Prd = Core.Products.Item(ProductID);
+                string Message = string.Format(Lang.lgMapClearAsk, Letter, Prd.ProductName,
+                    MapController.ZnOverlays.ShownUnits().Text[ProductID], Prd.RateUnitText());
+                using (var MB = new frmMsgBox(Message, Lang.lgMapUnitsTitle))
+                {
+                    MB.ShowDialog(this);
+                    if (MB.Result)
+                    {
+                        MapController.ZnOverlays.ClearRates(ProductID);
+                        MapController.SaveMap();
+                        MapController.UnitsChanged();
+                        UnitChanged(ProductID);
+                    }
+                }
+            }
         }
 
         // a rate is entered only in a unit that was picked; false = the operator didn't pick one
@@ -2084,34 +2123,40 @@ namespace RateController.Forms
                 {
                     if (Dlg.ShowDialog(this) == DialogResult.OK)
                     {
-                        MapUnits.Shown Old = cShown;
                         clsIsobusProducts.PickUnit(ProductID, Dlg.Coverage, Dlg.Unit);
-                        if (EditInProgress)
-                        {
-                            // the box being edited: the same rate in the new unit, the others as they are
-                            MapUnits.Shown New = MapController.ZnOverlays.ShownUnits();
-                            double.TryParse(RateBoxes[ProductID].Text, out double Value);
-                            if (Old.Metric[ProductID] == New.Metric[ProductID] && Old.Text[ProductID] != "")
-                            {
-                                RateBoxes[ProductID].Text = (Value * Old.Factors[ProductID] / New.Factors[ProductID]).ToString("N1");
-                            }
-                            else
-                            {
-                                RateBoxes[ProductID].Text = 0.ToString("N1");
-                            }
-                            Old.Factors[ProductID] = New.Factors[ProductID];
-                            Old.Metric[ProductID] = New.Metric[ProductID];
-                            Old.Picked[ProductID] = New.Picked[ProductID];
-                            Old.Text[ProductID] = New.Text[ProductID];
-                            Old.Wrong[ProductID] = New.Wrong[ProductID];
-                            ShowUnits(true);
-                        }
-                        else
-                        {
-                            UpdateForm();
-                        }
+                        UnitChanged(ProductID);
                     }
                 }
+            }
+        }
+
+        // the page after a product's unit was picked or its rates cleared
+        private void UnitChanged(int ProductID)
+        {
+            if (EditInProgress)
+            {
+                // the box being edited: the same rate in the new unit, the others as they are
+                MapUnits.Shown Old = cShown;
+                MapUnits.Shown New = MapController.ZnOverlays.ShownUnits();
+                double.TryParse(RateBoxes[ProductID].Text, out double Value);
+                if (Old.Metric[ProductID] == New.Metric[ProductID] && Old.Text[ProductID] != "")
+                {
+                    RateBoxes[ProductID].Text = (Value * Old.Factors[ProductID] / New.Factors[ProductID]).ToString("N1");
+                }
+                else
+                {
+                    RateBoxes[ProductID].Text = 0.ToString("N1");
+                }
+                Old.Factors[ProductID] = New.Factors[ProductID];
+                Old.Metric[ProductID] = New.Metric[ProductID];
+                Old.Picked[ProductID] = New.Picked[ProductID];
+                Old.Text[ProductID] = New.Text[ProductID];
+                Old.Wrong[ProductID] = New.Wrong[ProductID];
+                ShowUnits(true);
+            }
+            else
+            {
+                UpdateForm();
             }
         }
 
