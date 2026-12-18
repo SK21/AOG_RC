@@ -134,12 +134,12 @@ const uint16_t VT_ID_FFRAME_270 = 128;		// 270 x 20
 const uint16_t VT_ID_FFRAME_120 = 129;		// 120 x 20
 const uint16_t VT_ID_FFRAME_256 = 130;		// 256 x 20
 const uint16_t VT_ID_FFRAME_276 = 131;		// 276 x 20
-const uint16_t VT_ID_BFRAME_PM = 132;		// product page + / - buttons 44 x 32: teal face, edge (§ 21.18)
+const uint16_t VT_ID_BFRAME_PM = 132;		// product page + / - buttons 60 x 44: teal face, edge (§ 21.18)
 const uint16_t VT_ID_BFRAME_WIDE = 133;		// product page Tank / Area buttons 170 x 34: teal face, edge (§ 23)
 const uint16_t VT_ID_BFRAME_BAR = 134;		// tank bar frame 44 x 220 (vertical, user 2026-11-30), 1 px, no fill
 const uint16_t VT_ID_FILL_BAR_EMPTY = 136;	// tank bar's empty part: silver, as the mask
 // the PWM line's own objects: only the - / + faces change with auto / manual (user 2026-12-01)
-const uint16_t VT_ID_FILL_BUTTON_PM = 137;	// - / + face: teal, grey in auto
+const uint16_t VT_ID_FILL_BUTTON_PM = 137;	// - / + face: teal (both modes, V4)
 const uint16_t VT_ID_FFRAME_PWM = 138;		// the PWM value's frame 64 x 24
 const uint16_t VT_ID_LINE_PWM = 139;		// its line: black
 const uint16_t VT_ID_FILL_BAR = 135;		// tank bar fill: green, red below 10 %
@@ -346,7 +346,7 @@ const uint16_t VT_ID_P_BAR_PCT = 2554;		// level as one text, "62%", centred ove
 const uint16_t VT_ID_P_RATE_C = 2558;		// Fan_Monitor_Design.md: everything after Actual, hidden for a fan
 const uint16_t VT_ID_SKM_PRODUCT_FAN = 1113;	// the product page's keys for a fan: Home, Setup
 const uint16_t VT_ID_SKM_PSET_FAN = 1114;		// the settings page's keys for a fan: Home, Back
-const uint16_t VT_ID_P_PWM_CONTAINER = 2557;	// PWM label, value, % and - / +: always shown and active; - / + disabled in auto
+const uint16_t VT_ID_P_PWM_CONTAINER = 2557;	// PWM label, value, % and - / +: always shown and active; - / + active in both modes (V4)
 const uint8_t VT_KEYCODE_P_TANK = 82;
 const uint8_t VT_KEYCODE_P_AREA = 83;
 const uint16_t VT_BAR_WIDTH = 40;			// inside the 44 x 220 frame, 2 px from each side (vertical bar)
@@ -797,6 +797,9 @@ const uint32_t VT_HOLD_TIMEOUT_MS = 1500;
 const uint32_t VT_MESSAGE_MS = 4000;
 const uint32_t VT_NO_TC_AFTER_MS = 10000;	// the No TC warning waits until the TC has been down this long (§ 21.15 F5)
 const char* const VT_NO_TC_TEXT = "No TC: AOG rates and sections stopped";
+const char* const VT_NO_TC_MANUAL_TEXT = "No TC: manual, not recorded";	// V3: manual sections keep applying
+bool VT_HeldAuto = false;				// + / - held in auto: the base rate steps (V4), saved on release
+uint8_t VT_HeldProduct = 0;				// the product whose base rate is held
 const uint32_t VT_NO_TC_RATE_AFTER_MS = 3000;	// "No TC rate" waits this long, so the 158 handshake doesn't flash it
 isobus::EventCallbackHandle VT_KeyListener;
 isobus::EventCallbackHandle VT_NumberListener;
@@ -1689,8 +1692,8 @@ FLASHMEM void VT_BuildPool()
 	w.FontAttributes(VT_ID_FONT_KEY, VT_FONT_12X16, VT_WHITE);
 	w.FontAttributes(VT_ID_FONT_KEY_BLACK, VT_FONT_12X16);	// keys only (K3)
 	w.FontAttributes(VT_ID_FONT_BUTTON_LARGE, VT_FONT_16X24, VT_WHITE);
-	w.FillAttributes(VT_ID_FILL_BUTTON_PM, VT_TEAL);	// own fill: greyed in auto
-	w.Rectangle(VT_ID_BFRAME_PM, 40, 32, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON_PM, VT_SUPPRESS_TOP_LEFT);	// 40 wide: beside the tank bar
+	w.FillAttributes(VT_ID_FILL_BUTTON_PM, VT_TEAL);	// own fill (teal in both modes since V4)
+	w.Rectangle(VT_ID_BFRAME_PM, 60, 44, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON_PM, VT_SUPPRESS_TOP_LEFT);	// 60 x 44 (user 2026-12-18): + ends at 400, left of the tank bar (436)
 	w.LineAttributes(VT_ID_LINE_PWM, VT_BLACK, 1);
 	w.Rectangle(VT_ID_FFRAME_PWM, 60 + 2 * VT_FRAME, 20 + 2 * VT_FRAME, VT_ID_LINE_PWM, isobus::NULL_OBJECT_ID);	// value 60 wide ("-100")
 	w.Rectangle(VT_ID_BFRAME_WIDE, 170, 34, VT_ID_LINE_EDGE, VT_ID_FILL_BUTTON, VT_SUPPRESS_TOP_LEFT);	// Tank / Area (§ 23)
@@ -1976,27 +1979,27 @@ FLASHMEM void VT_BuildPool()
 	w.Rectangle(VT_ID_P_BAR_EMPTY, VT_BAR_WIDTH, VT_BAR_HEIGHT, VT_ID_LINE_BLACK, VT_ID_FILL_BAR_EMPTY, 0x0F);	// empty until the scan sizes it
 	w.FillAttributes(VT_ID_FILL_BAR_EMPTY, VT_SILVER);
 	w.OutputString(VT_ID_P_BAR_PCT, 48, 20, VT_ID_FONT_NORMAL, 4, "", VT_CENTRE_MIDDLE);	// "100%" fits
-	// the PWM line in a container, always shown; - / + disabled in auto
+	// the PWM line in a container, always shown; - / + active in both modes (V4)
 	const VT_Child pwmLine[] = {
 		{ VT_ID_P_LABEL_BASE + 2, 5, 8 },
 		{ VT_ID_FFRAME_PWM, 184 - VT_FRAME, 8 - VT_FRAME },	// its own frame, always black
 		{ VT_ID_P_PWM, 184, 8 },	// 60 wide, left edge under the Area value (user 2026-12-06)
 		{ VT_ID_P_PWM_UNIT, 250, 8 },
-		{ VT_ID_P_MINUS, 268, 2 },	// beside PWM output (§ 21.18 P2), 40 wide, the same spacing as before
-		{ VT_ID_P_PLUS, 314, 2 } };
-	w.Container(VT_ID_P_PWM_CONTAINER, VT_MASK_SIZE, 36, pwmLine, 6);	// always shown; the scan disables - / + in auto
+		{ VT_ID_P_MINUS, 268, 2 },	// beside PWM output (§ 21.18 P2), 60 x 44 (user 2026-12-18), 12 apart
+		{ VT_ID_P_PLUS, 340, 2 } };
+	w.Container(VT_ID_P_PWM_CONTAINER, VT_MASK_SIZE, 48, pwmLine, 6);	// always shown; page y 240-288, inside the rate block (to 290)
 	// operator rate in tenths per ha, 0 - 10,000,000 (TC_MaxOperatorRate); on the product settings page now (V6)
 	w.InputNumber(VT_ID_P_OPRATE, 110, 24, VT_ID_FONT_NORMAL, VT_ID_P_OPRATE_VAR, 0, 100000000UL, 0.1f, 1);
 	w.NumberVariable(VT_ID_P_OPRATE_VAR);
 	w.OutputNumber(VT_ID_P_PWM, 60, 20, VT_ID_FONT_PWM, VT_ID_P_PWM_VAR, -100, 1.0f, 0);
 	w.NumberVariable(VT_ID_P_PWM_VAR);
 	w.OutputString(VT_ID_P_PWM_UNIT, 24, 20, VT_ID_FONT_PWM, 1, "%");
-	// + / - (§ 21.18 P2): teal buttons with the edge, the sign centred on the face (42 x 30 above the 2 px edge);
+	// + / - (§ 21.18 P2): teal buttons with the edge, the sign centred on the face (58 x 42 above the 2 px edge);
 	// pressed / still held / released as the old soft keys, so hold-to-repeat works as before
-	w.Button(VT_ID_P_MINUS, 40, 32, VT_KEYCODE_P_MINUS, VT_ID_P_MINUS_LABEL, 0, 0, VT_ID_BFRAME_PM, VT_TEAL);
-	w.OutputString(VT_ID_P_MINUS_LABEL, 38, 30, VT_ID_FONT_BUTTON_LARGE, 1, "-", VT_CENTRE_MIDDLE);
-	w.Button(VT_ID_P_PLUS, 40, 32, VT_KEYCODE_P_PLUS, VT_ID_P_PLUS_LABEL, 0, 0, VT_ID_BFRAME_PM, VT_TEAL);
-	w.OutputString(VT_ID_P_PLUS_LABEL, 38, 30, VT_ID_FONT_BUTTON_LARGE, 1, "+", VT_CENTRE_MIDDLE);
+	w.Button(VT_ID_P_MINUS, 60, 44, VT_KEYCODE_P_MINUS, VT_ID_P_MINUS_LABEL, 0, 0, VT_ID_BFRAME_PM, VT_TEAL);
+	w.OutputString(VT_ID_P_MINUS_LABEL, 58, 42, VT_ID_FONT_BUTTON_LARGE, 1, "-", VT_CENTRE_MIDDLE);
+	w.Button(VT_ID_P_PLUS, 60, 44, VT_KEYCODE_P_PLUS, VT_ID_P_PLUS_LABEL, 0, 0, VT_ID_BFRAME_PM, VT_TEAL);
+	w.OutputString(VT_ID_P_PLUS_LABEL, 58, 42, VT_ID_FONT_BUTTON_LARGE, 1, "+", VT_CENTRE_MIDDLE);
 
 	// tank page (§ 23 V5, from the product page's Tank key): In tank (input), Tank size, Applied, Area applied;
 	// label at x 5, value at x 200, a line every 44 from y 56
@@ -3042,13 +3045,12 @@ void VT_ScanProduct(uint8_t& budget)
 		if (ISOBUSvt->send_change_size_command(VT_ID_P_BAR_EMPTY, VT_BAR_WIDTH, empty)) VT_SentPBarWidth = empty;	// sent value: the cover's height
 	}
 
-	// PWM line: label, value and frame always active (user 2026-12-01); only - / + follow auto / manual: disabled in
-	// auto with grey faces and silver signs, enabled in manual with teal faces and white signs
-	bool manual = !AutoOn[r];
-	VT_SendEnabled(VT_ID_P_MINUS, manual, VT_SentPMinusEnabled, budget);
-	VT_SendEnabled(VT_ID_P_PLUS, manual, VT_SentPPlusEnabled, budget);
-	VT_SendColour(VT_ID_FILL_BUTTON_PM, manual ? VT_TEAL : VT_GREY, VT_SentPPmFace, budget);
-	uint8_t sign = manual ? VT_WHITE : VT_SILVER;
+	// PWM line: label, value and frame always active (user 2026-12-01). - / + are enabled in both modes, teal faces
+	// and white signs: manual steps the PWM, auto the base rate (Board_Auto_Manual_Sections_Design.md V4)
+	VT_SendEnabled(VT_ID_P_MINUS, true, VT_SentPMinusEnabled, budget);
+	VT_SendEnabled(VT_ID_P_PLUS, true, VT_SentPPlusEnabled, budget);
+	VT_SendColour(VT_ID_FILL_BUTTON_PM, VT_TEAL, VT_SentPPmFace, budget);
+	uint8_t sign = VT_WHITE;
 	if (sign != VT_SentPPmText && budget > 0)
 	{
 		budget--;
@@ -3571,6 +3573,12 @@ void VT_Scan()
 	VT_Want(VT_SLOT_DESIGNATOR, text);
 	// message bar (§ 21.15): a message for 4 s, else the No TC warning (TC down 10 s), else hidden
 	if (VT_MessageUntil != 0 && static_cast<int32_t>(millis() - VT_MessageUntil) >= 0) VT_MessageUntil = 0;
+	// V2: the TC changed auto / manual (AOG's ISOBUS button, a field opened, a connect), so the operator sees why
+	if (TC_AutoSecByTC != 0)
+	{
+		VT_Message((TC_AutoSecByTC == 1) ? "Sections: auto (TC)" : "Sections: manual (TC)");
+		TC_AutoSecByTC = 0;
+	}
 	// F5: only after 10 s down in a row, so a boot connect or a DDOP re-upload (a units change) doesn't show it
 	static uint32_t tcDownSince = 0;	// 0 = connected
 	bool noTC = false;
@@ -3610,7 +3618,7 @@ void VT_Scan()
 	// § 23 V4: on the product page the bar shows the product's status when nothing else is up
 	bool status = (VT_ActiveMask == VT_ID_MASK_PRODUCT);
 	if (VT_MessageUntil != 0) VT_Want(VT_SLOT_MESSAGE, VT_MessageText);
-	else if (noTC) VT_Want(VT_SLOT_MESSAGE, VT_NO_TC_TEXT);
+	else if (noTC) VT_Want(VT_SLOT_MESSAGE, TC_AutoSections ? VT_NO_TC_TEXT : VT_NO_TC_MANUAL_TEXT);
 	else if (TC_PrimeOn)
 	{
 		// Prime_Isobus_Design.md V3: the countdown; with end on movement the time counts while below the end speed
@@ -3892,25 +3900,31 @@ void VT_StopHold()
 	if (VT_HeldDir != 0)
 	{
 		VT_HeldDir = 0;
-		if (TC_IsValveType(VT_Selected)) TC_SetManualPWM(VT_Selected, 0);	// released: the valve holds
+		if (VT_HeldAuto) TC_SaveOperatorRate(VT_HeldProduct);	// V4: the base rate stored once, on release
+		else if (TC_IsValveType(VT_Selected)) TC_SetManualPWM(VT_Selected, 0);	// released: the valve holds
 	}
 }
 
-// + / - held: RC's rate buttons in manual (clsRateAdjustController), every 250 ms
+// + / - held: RC's rate buttons (clsRateAdjustController), every 250 ms. Manual: the PWM; auto: the base rate (V4)
 void VT_UpdateHold()
 {
 	if (VT_HeldDir != 0)
 	{
 		uint8_t r = VT_Selected;
-		if (millis() - VT_HeldLastEvent >= VT_HOLD_TIMEOUT_MS || VT_ActiveMask != VT_ID_MASK_PRODUCT || AutoOn[r])
+		if (millis() - VT_HeldLastEvent >= VT_HOLD_TIMEOUT_MS || VT_ActiveMask != VT_ID_MASK_PRODUCT || AutoOn[r] != VT_HeldAuto || r != VT_HeldProduct)
 		{
-			VT_StopHold();	// release lost, page left or back in auto
+			VT_StopHold();	// release lost, page or product left, or auto / manual changed
 		}
 		else if (millis() - VT_HeldLastStep >= VT_HOLD_TICK_MS)
 		{
 			VT_HeldLastStep = millis();
 			if (VT_HeldStep == 0 || (millis() - VT_HeldSince >= static_cast<uint32_t>(VT_HeldStep) * VT_HOLD_STEP_MS && VT_HeldStep < VT_HOLD_MAX_STEP)) VT_HeldStep++;
-			if (TC_IsValveType(r))
+			if (VT_HeldAuto)
+			{
+				// § 4.6: x or / (1 + 0.025 x step), as RC's Rate Set; from 0 it starts at 1 in the shown unit
+				TC_StepOperatorRate(r, VT_HeldDir, VT_HeldStep, VT_RateIn(r, 1.0f));
+			}
+			else if (TC_IsValveType(r))
 			{
 				int16_t magnitude = abs(TC_ManualPWM[r]);
 				if (magnitude < Sensor[r].MinPWM) magnitude = Sensor[r].MinPWM;	// first: jump to the minimum
@@ -3931,9 +3945,11 @@ void VT_PlusMinus(int8_t dir, isobus::VirtualTerminalClient::KeyActivationCode c
 	uint8_t r = VT_Selected;
 	if (code == Code::ButtonPressedOrLatched)
 	{
-		if (AutoOn[r]) VT_Refused("Auto: press Auto");
+		if (TC_IsFan(r)) VT_Refused("A fan is monitor only");	// Fan_Monitor_Design.md: no rate, no PWM
 		else
 		{
+			VT_HeldAuto = AutoOn[r];		// V4: auto steps the base rate, manual the PWM
+			VT_HeldProduct = r;
 			VT_HeldDir = dir;
 			VT_HeldSince = millis();
 			VT_HeldLastEvent = millis();
@@ -3982,8 +3998,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				break;
 			case VT_KEY_MASTER:
 				if (!TC_SetMaster(!MasterOn)) VT_Refused("Calibrating");
-				else if (MasterOn && !TC_ProcessDataReady()) VT_Message("Master on: no TC");
-				else if (MasterOn && !TC_AogTcSeen()) VT_Message("Sections: on terminal");	// not AOG-TC: no PGN 234 to AOG
+				else if (MasterOn && TC_AutoSections && !TC_ProcessDataReady()) VT_Message("Master on: no TC");	// V1: in manual the board applies
 				break;
 			case VT_KEY_SETUP:
 				VT_ShowMask(VT_ID_MASK_SETUP);
@@ -4019,9 +4034,9 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				TC_ToggleAutoAll();
 				break;
 			case VT_KEY_AUTO_SEC:
-				TC_SetAutoSections(!TC_AutoSections);
-				if (!TC_ProcessDataReady()) VT_Message("No TC");
-				else if (!TC_AogTcSeen()) VT_Message("Sections: on terminal");	// not AOG-TC: only the local off mask works
+				// V2: the board's own auto / manual (DDI 160), the last press wins
+				TC_SetAutoSections(!TC_AutoSections, false);
+				VT_Message(TC_AutoSections ? "Sections: auto" : "Sections: manual");
 				break;
 			case VT_KEY_AUTO:
 				if (TC_IsFan(r)) VT_Refused("A fan is monitor only");	// Fan_Monitor_Design.md

@@ -56,6 +56,7 @@ const uint16_t TC_OBJ_SECTION_BASE = 200;
 const uint16_t TC_OBJ_DPD_SETPOINT_WORK_STATE = 1000;
 const uint16_t TC_OBJ_DPD_ACTUAL_WORK_STATE = 1001;
 const uint16_t TC_OBJ_DPD_WORK_STATE = 1002;		// DDI 141 on the boom = master (Group3_Step2 design § 16 B2)
+const uint16_t TC_OBJ_DPD_SECTION_CONTROL = 1003;	// DDI 160 on the boom = auto / manual sections (Board_Auto_Manual_Sections_Design.md B1)
 const uint16_t TC_OBJ_DPD_ACTUAL_SPEED = 1004;
 const uint16_t TC_OBJ_DPD_ACTUAL_WIDTH = 1005;		// DDI 67 on the boom: width of the sections on (RC_Isobus_Mode_Design.md § 12b)
 const uint16_t TC_OBJ_DPD_SETPOINT_RATE_BASE = 1010;
@@ -323,7 +324,9 @@ byte TC_SectionHi = 0;
 // Terminal mode, the operator's section switches (Group3_Step2 design § 17, batch 15b), RAM only: back to
 // all on + auto at power-up and on a mode change, kept through a TC loss or join (Q2)
 uint16_t TC_SectionSwitchOff = 0;		// a 1 = section switched off on the VT: held off on the board and in AOG
-bool TC_AutoSections = true;			// true = AOG's section control, false = manual sections (ON bits to AOG)
+bool TC_AutoSections = true;			// true = auto: the TC's sections; false = manual: every section switched on
+										// (DDI 160, Board_Auto_Manual_Sections_Design.md); the last change wins, VT key or TC
+uint8_t TC_AutoSecByTC = 0;				// the TC changed it: 1 to auto, 2 to manual, until the VT shows it (V2); 0 = none
 bool TC_LinkChanged = false;			// a switch or Auto Sec changed: the master message goes at once
 int16_t TC_ManualPWM[TCmaxRates];		// Terminal mode, manual: the operator's PWM (-255 to 255), driven only
 										// while master and a section are on (Group3_Step2 design § 14 G7)
@@ -2149,11 +2152,15 @@ void TC_SetManualPWM(uint8_t r, int16_t PWM)
 
 // ---- section switches, Auto Sec, auto / manual for all products (§ 17, batch 15b) ----
 
-// the TC's sections the operator hasn't switched off (Terminal mode, before the master gate)
+// the sections on before the master gate (Terminal mode): auto = the TC's sections the operator hasn't switched off;
+// manual = every configured section not switched off, whatever the TC says (Board_Auto_Manual_Sections_Design.md B5)
 void TC_SwitchedSections(byte& Lo, byte& Hi)
 {
-	Lo = TC_SectionLo & static_cast<byte>(~TC_SectionSwitchOff & 0xFF);
-	Hi = TC_SectionHi & static_cast<byte>((~TC_SectionSwitchOff >> 8) & 0xFF);
+	uint16_t Wanted = static_cast<uint16_t>(TC_SectionLo | (static_cast<uint16_t>(TC_SectionHi) << 8));
+	if (!TC_AutoSections) Wanted = (TCset.SectionCount >= 16) ? 0xFFFF : static_cast<uint16_t>((1U << TCset.SectionCount) - 1);
+	Wanted &= static_cast<uint16_t>(~TC_SectionSwitchOff);
+	Lo = Wanted & 0xFF;
+	Hi = (Wanted >> 8) & 0xFF;
 }
 
 // ---- prime (Prime_Isobus_Design.md): the board primes on its own, under any TC ----
@@ -2549,12 +2556,19 @@ const char* TC_SetRelays(const uint8_t* Types, const uint8_t* Sections)
 	return Result;
 }
 
-// Auto Sec: AOG's section control (true) or manual sections
-bool TC_SetAutoSections(bool On)
+// Auto Sec: auto (the TC's sections) or manual (every section switched on). ByTC = a 160 command from the TC; the
+// VT shows "(TC)" then (V2). A change is reported to the TC as DDI 160, whoever made it (B4)
+bool TC_SetAutoSections(bool On, bool ByTC)
 {
-	TC_AutoSections = On;
-	TC_LinkChanged = true;
-	Serial.println(On ? F("TC: sections auto (AOG's section control)") : F("TC: sections manual"));
+	if (On != TC_AutoSections)
+	{
+		TC_AutoSections = On;
+		TC_LinkChanged = true;
+		if (ByTC) TC_AutoSecByTC = On ? 1 : 2;
+		if (ISOBUStc->get_is_connected()) ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, static_cast<std::uint16_t>(isobus::DataDescriptionIndex::SectionControlState));
+	}
+	Serial.print(On ? F("TC: sections auto") : F("TC: sections manual"));
+	Serial.println(ByTC ? F(" (TC)") : F(""));
 	return true;
 }
 
@@ -2610,6 +2624,38 @@ void TC_SetOperatorRate(uint8_t r, float Rate)
 	else
 	{
 		Serial.println(F("TC: operator rate out of range"));
+	}
+}
+
+// + / - held in auto (Board_Auto_Manual_Sections_Design.md § 4.6, V4): the base rate x or / (1 + 0.025 x step) in RAM
+// only; TC_SaveOperatorRate stores it once, on release. A base rate of 0 starts at Start (1 in the shown unit)
+void TC_StepOperatorRate(uint8_t r, int8_t Dir, uint8_t Step, float Start)
+{
+	if (r < TCmaxRates)
+	{
+		float Rate = TCset.OperatorRate[r];
+		float Factor = 1.0f + 0.025f * Step;
+		if (Rate <= 0.0f) Rate = (Dir > 0) ? Start : 0.0f;
+		else Rate = (Dir > 0) ? Rate * Factor : Rate / Factor;
+		if (Rate > TC_MaxOperatorRate) Rate = TC_MaxOperatorRate;
+		TCset.OperatorRate[r] = Rate;
+	}
+}
+
+// the held base rate stored, and sent to a TC as the default rate (as TC_SetOperatorRate)
+void TC_SaveOperatorRate(uint8_t r)
+{
+	if (r < TCmaxRates)
+	{
+		TC_SaveSettings();
+#if TC_RX_DDIS
+		if (TC_DefaultOn && TC_IsBin(r) && ISOBUStc->get_is_connected()) ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TCset.RateDDI[r] + 2);
+#endif
+		Serial.print(F("TC: operator rate "));
+		Serial.print(r + 1);
+		Serial.print(F(": "));
+		Serial.print(TCset.OperatorRate[r], 2);
+		Serial.println(TC_RateUnit(r));
 	}
 }
 
@@ -3197,6 +3243,10 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			{
 				value = TC_WorkStateOn() ? 1 : 0;	// the implement's work state = master (both modes), 0 while calibrating or priming
 			}
+			else if (DDI == static_cast<std::uint16_t>(isobus::DataDescriptionIndex::SectionControlState))
+			{
+				value = TC_AutoSections ? 1 : 0;	// B2: 1 auto, 0 manual
+			}
 			else if (DDI == TC_DDI_ACTUAL_WIDTH)
 			{
 				// mm: the width the rates use; 0 while priming, as its sections are reported off (§ 10)
@@ -3266,6 +3316,15 @@ bool TC_ValueCommand(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 		if (elementNumber == TC_ELEMENT_BOOM && DDI == static_cast<std::uint16_t>(isobus::DataDescriptionIndex::SetpointCondensedWorkState1_16))
 		{
 			TC_ApplyCondensedWorkState(value);
+			Result = true;
+		}
+		else if (elementNumber == TC_ELEMENT_BOOM && DDI == static_cast<std::uint16_t>(isobus::DataDescriptionIndex::SectionControlState))
+		{
+			// B3: AOG's ISOBUS button, or the TC by itself (field opened, connect): 1 auto, 0 manual; 2 / 3 change nothing.
+			// Always answered with a report, also when nothing changed, so the TC sees the state it really is
+			bool Changes = (value == 0 || value == 1) && ((value == 1) != TC_AutoSections);
+			if (Changes) TC_SetAutoSections(value == 1, true);		// reports the change itself (B4)
+			else ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, static_cast<std::uint16_t>(isobus::DataDescriptionIndex::SectionControlState));
 			Result = true;
 		}
 #if TC_RX_DDIS
@@ -3425,8 +3484,9 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	// layout letter: change by hand when the DDOP's layout changes (the code above has no room left), so a TC
 	// that keeps pools by label asks for the new one. C = Group 3 step 2a, D = with DDI 141 on the boom (15a),
 	// E = DDI 67 / 70 on the boom, DDI 116 per bin (VT build), bin names from the VT (§ 12b), F = rate DVPs (§ 12c),
-	// G = the default rate as process data (on change) instead of a property (Rx_HandBack_vs_OffMap_Design.md § 7.3)
-	const char LayoutLetter = 'G';
+	// G = the default rate as process data (on change) instead of a property (Rx_HandBack_vs_OffMap_Design.md § 7.3),
+	// H = DDI 160 section control state on the boom (Board_Auto_Manual_Sections_Design.md B1)
+	const char LayoutLetter = 'H';
 	char structureLabel[8] = { 'R',LayoutLetter,0,0,0,0,0,0 };
 	for (int8_t i = 6; i >= 2; i--)
 	{
@@ -3451,6 +3511,8 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	ddop->add_device_process_data("Actual Speed", static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualSpeed), isobus::NULL_OBJECT_ID, measurement, onChange, TC_OBJ_DPD_ACTUAL_SPEED);
 	// work state = master; not settable, so a TC records it but doesn't use it for section control
 	ddop->add_device_process_data("Work State", static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualWorkState), isobus::NULL_OBJECT_ID, measurement, onChange, TC_OBJ_DPD_WORK_STATE);
+	// B1: auto / manual sections; settable, so the TC (AOG's ISOBUS button) can set it, on change so a VT key press reaches it
+	ddop->add_device_process_data("Section Control", static_cast<std::uint16_t>(isobus::DataDescriptionIndex::SectionControlState), isobus::NULL_OBJECT_ID, settable, onChange, TC_OBJ_DPD_SECTION_CONTROL);
 	// § 12b: the width of the sections on (the width the rates use) and every section's width, so a TC can record
 	// width and area per implement
 	ddop->add_device_process_data("Actual Width", TC_DDI_ACTUAL_WIDTH, TC_OBJ_DVP_WIDTH, measurement, onChange, TC_OBJ_DPD_ACTUAL_WIDTH);
@@ -3463,6 +3525,7 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 		boom->add_reference_to_child_object(TC_OBJ_DPD_ACTUAL_WORK_STATE);
 		boom->add_reference_to_child_object(TC_OBJ_DPD_ACTUAL_SPEED);
 		boom->add_reference_to_child_object(TC_OBJ_DPD_WORK_STATE);
+		boom->add_reference_to_child_object(TC_OBJ_DPD_SECTION_CONTROL);
 		boom->add_reference_to_child_object(TC_OBJ_DPD_ACTUAL_WIDTH);
 		boom->add_reference_to_child_object(TC_OBJ_DPT_MAX_WIDTH);
 	}
@@ -3862,7 +3925,7 @@ void TC_SerialCommands()
 				}
 				else if (Cmd == 'S')
 				{
-					TC_SetAutoSections(!TC_AutoSections);
+					TC_SetAutoSections(!TC_AutoSections, false);
 				}
 				else if (Cmd == 'c' && Len == 1)
 				{
