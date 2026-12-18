@@ -1974,12 +1974,25 @@ void TC_ClearCommands()
 	}
 }
 
-// TC joins or is lost: its sections and process data go, the operator's master stays
+// TC joins or is lost: its sections and process data go; the operator's master, each product's auto / manual rate
+// and manual PWM stay (user 2026-12-18: manual rate came back as auto after a TC restart)
 void TC_ClearTCState()
 {
 	bool Master = MasterOn;
+	bool Auto[TCmaxRates];
+	int16_t PWM[TCmaxRates];
+	for (uint8_t r = 0; r < TCmaxRates; r++)
+	{
+		Auto[r] = AutoOn[r];
+		PWM[r] = TC_ManualPWM[r];
+	}
 	TC_ClearCommands();
 	MasterOn = Master;
+	for (uint8_t r = 0; r < TCmaxRates; r++)
+	{
+		AutoOn[r] = Auto[r];
+		TC_ManualPWM[r] = PWM[r];
+	}
 }
 
 // the TC's first value command: the TC commands
