@@ -1,3 +1,4 @@
+using RateController.Language;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,7 +13,7 @@ namespace RateController.Classes
         public string Name = "";
         public List<int> Products = new List<int>();    // product IDs, 0-based, no fans
         public List<int[]> Runs = new List<int[]>();    // { start, end } strip IDs, 0-based; empty = one section per strip
-        public int SwitchID = -1;               // boom switch, -1 = none (used from P3)
+        public int SwitchID = -1;               // boom switch, 0-15 (shown 1-16), -1 = none
 
         // the boom's sections as strip runs: the stored runs, or one per strip (follows the Sections page)
         public List<int[]> Sections()
@@ -55,6 +56,60 @@ namespace RateController.Classes
                 {
                     Result = Bm;
                     break;
+                }
+            }
+            return Result;
+        }
+
+        // the boom's switch is on, or it has none (on while calibrating, as every switchbox switch)
+        public bool BoomSwitchOn(clsBoom Bm)
+        {
+            return Bm.SwitchID < 0 || Core.SwitchBox.SectionSwitchOn(Bm.SwitchID);
+        }
+
+        // the boom (0-based ID) whose switch is Sw (0-15), -1 = none
+        public int BoomWithSwitch(int Sw)
+        {
+            int Result = -1;
+            foreach (clsBoom Bm in cBooms)
+            {
+                if (Sw >= 0 && Bm.SwitchID == Sw)
+                {
+                    Result = Bm.ID;
+                    break;
+                }
+            }
+            return Result;
+        }
+
+        // where the Sections page uses switch Sw (0-15): "Zone 2" with zones on, else "Section 3"; "" = not used.
+        // One target per switch: a strip / zone or a boom (plan § 3, decided 2026-12-19).
+        public static string SwitchOnSections(int Sw)
+        {
+            string Result = "";
+            if (Sw >= 0)
+            {
+                if (Props.UseZones)
+                {
+                    foreach (clsZone Zn in Core.Zones.Items)
+                    {
+                        if (Zn.Enabled && Zn.SwitchID == Sw)
+                        {
+                            Result = Lang.lgZone + " " + (Zn.ID + 1).ToString();
+                            break;
+                        }
+                    }
+                }
+                else
+                {
+                    foreach (clsSection Sec in Core.Sections.Items)
+                    {
+                        if (Sec.Enabled && Sec.SwitchID == Sw)
+                        {
+                            Result = Lang.lgSection + " " + (Sec.ID + 1).ToString();
+                            break;
+                        }
+                    }
                 }
             }
             return Result;
@@ -163,8 +218,9 @@ namespace RateController.Classes
             return Result;
         }
 
-        // width of the product's boom sections that are on (master on, any strip of the section on); a strip in none
-        // of the boom's sections (the strip count grew) counts as its own section, so no width is lost
+        // width of the product's boom sections that are on (master on, boom switch on, any strip of the section on); a
+        // strip in none of the boom's sections (the strip count grew) counts as its own section, so no width is lost.
+        // Boom switch off: 0, so the product has no target and is off; AOG's sections and the strips aren't touched.
         public float ProductWorkingWidth(int ProductID, bool ReturnFeet = false)
         {
             float Result = 0;
@@ -173,7 +229,7 @@ namespace RateController.Classes
             {
                 Result = Core.Sections.WorkingWidth(ReturnFeet);
             }
-            else if (Core.SwitchBox.MasterOn && SectionsReady())
+            else if (Core.SwitchBox.MasterOn && BoomSwitchOn(Bm) && SectionsReady())
             {
                 float cm = 0;
                 foreach (int[] Run in Bm.Sections())

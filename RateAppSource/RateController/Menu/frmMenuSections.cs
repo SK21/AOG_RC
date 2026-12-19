@@ -35,6 +35,75 @@ namespace RateController.Menu
         {
             try
             {
+                // a switch that is a boom's switch: refused, nothing saved (one target per switch, booms plan § 3)
+                string Refused = BoomSwitchUsed();
+                if (Refused != "")
+                {
+                    Props.ShowMessage(Refused, this.Text, 15000);
+                }
+                else
+                {
+                    SaveChanges();
+                }
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("frmMenuSections/btnOk_Click: " + ex.Message);
+            }
+        }
+
+        // the switch a strip / zone gets on Save that is a boom's switch: "Switch 5 is Boom 2's switch."; "" = none.
+        // Read from the grid as staged (strips past the old grid, and zones the Save rebuilds, keep their stored switch).
+        private string BoomSwitchUsed()
+        {
+            string Result = "";
+            int.TryParse(tbSectionCount.Text, out int Count);
+            List<int> Switches = new List<int>();      // 0-15
+            if (UseZones)
+            {
+                int.TryParse(tbSectionsPerZone.Text, out int PerZone);
+                int Zones = 0;
+                if (SectionCountChanged || SectionsPerZoneChanged)
+                {
+                    if (PerZone > 0) Zones = Math.Min((Count + PerZone - 1) / PerZone, 8);
+                }
+                for (int z = 0; z < 8; z++)
+                {
+                    bool Used = (SectionCountChanged || SectionsPerZoneChanged) ? z < Zones : Core.Zones.Item(z).Enabled;
+                    if (Used)
+                    {
+                        int Sw = Core.Zones.Item(z).SwitchID;
+                        if (z < DGV2.Rows.Count && int.TryParse(DGV2.Rows[z].Cells[4].EditedFormattedValue.ToString(), out int Shown) && Shown > 0) Sw = Shown - 1;
+                        Switches.Add(Sw);
+                    }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < Count && i < Props.MaxSections; i++)
+                {
+                    int Sw = Core.Sections.Item(i).SwitchID;
+                    if (i < DGV.Rows.Count && int.TryParse(DGV.Rows[i].Cells[2].EditedFormattedValue.ToString(), out int Shown) && Shown > 0) Sw = Shown - 1;
+                    Switches.Add(Sw);
+                }
+            }
+
+            foreach (int Sw in Switches)
+            {
+                int Boom = Core.Booms.BoomWithSwitch(Sw);
+                if (Boom >= 0)
+                {
+                    Result = string.Format(Lang.lgSwitchOnBoom, Sw + 1, Lang.lgBoom + " " + (Boom + 1).ToString());
+                    break;
+                }
+            }
+            return Result;
+        }
+
+        private void SaveChanges()
+        {
+            try
+            {
                 // save changes
                 SetSectionCount();
                 if (UseZones)
@@ -93,7 +162,7 @@ namespace RateController.Menu
             }
             catch (Exception ex)
             {
-                Props.WriteErrorLog("frmMenuSections/btnOk_Click: " + ex.Message);
+                Props.WriteErrorLog("frmMenuSections/SaveChanges: " + ex.Message);
             }
         }
 

@@ -1292,4 +1292,10 @@ De module regelt niet tot de update klaar is.</value>
   <data name="lgBoomsUsage" xml:space="preserve">
     <value>Vink Afsluiten per strook uit bij een boom en tik tussen twee stroken om ze samen te voegen of te splitsen.</value>
   </data>
+  <data name="lgSwitchOnSections" xml:space="preserve">
+    <value>Schakelaar {0} wordt al gebruikt op de pagina Secties: {1}.</value>
+  </data>
+  <data name="lgSwitchOnBoom" xml:space="preserve">
+    <value>Schakelaar {0} is de schakelaar van {1}.</value>
+  </data>
 </root>

@@ -1292,4 +1292,10 @@
   <data name="lgBoomsUsage" xml:space="preserve">
     <value>Снимите Отключение по полосам у штанги, затем нажмите между двумя полосами, чтобы объединить или разделить их.</value>
   </data>
+  <data name="lgSwitchOnSections" xml:space="preserve">
+    <value>Переключатель {0} уже используется на странице Секции: {1}.</value>
+  </data>
+  <data name="lgSwitchOnBoom" xml:space="preserve">
+    <value>Переключатель {0} — переключатель {1}.</value>
+  </data>
 </root>

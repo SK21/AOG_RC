@@ -1398,4 +1398,10 @@ This can't be undone.</value>
   <data name="lgBoomsUsage" xml:space="preserve">
     <value>Untick Shut-off per strip on a boom, then tap between two strips to join or split them.</value>
   </data>
+  <data name="lgSwitchOnSections" xml:space="preserve">
+    <value>Switch {0} is already used on the Sections page: {1}.</value>
+  </data>
+  <data name="lgSwitchOnBoom" xml:space="preserve">
+    <value>Switch {0} is {1}&apos;s switch.</value>
+  </data>
 </root>

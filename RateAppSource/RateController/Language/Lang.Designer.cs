@@ -1607,6 +1607,24 @@ namespace RateController.Language {
                 return ResourceManager.GetString("lgSwitch", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Switch {0} is {1}&apos;s switch..
+        /// </summary>
+        internal static string lgSwitchOnBoom {
+            get {
+                return ResourceManager.GetString("lgSwitchOnBoom", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Switch {0} is already used on the Sections page: {1}..
+        /// </summary>
+        internal static string lgSwitchOnSections {
+            get {
+                return ResourceManager.GetString("lgSwitchOnSections", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Hold Master to start Prime.

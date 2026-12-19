@@ -375,6 +375,24 @@ namespace RateController.Classes
                     }
                 }
             }
+
+            // and the boom switches: without a switchbox or the switch panel a boom with a switch could never come on
+            foreach (clsBoom Bm in Core.Booms.Items)
+            {
+                int ID = Bm.SwitchID;
+                if (ID >= 0 && ID < Props.MaxSwitches)
+                {
+                    cSwitch[ID] = true;
+                    if (ID < 8)
+                    {
+                        PGNdata[3] = (byte)(PGNdata[3] | (byte)(Math.Pow(2, ID)));
+                    }
+                    else
+                    {
+                        PGNdata[4] = (byte)(PGNdata[4] | (byte)(Math.Pow(2, ID - 8)));
+                    }
+                }
+            }
         }
     }
 }

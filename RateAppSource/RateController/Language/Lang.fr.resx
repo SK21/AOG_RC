@@ -1292,4 +1292,10 @@ Le module ne régule plus jusqu'à la fin de la mise à jour.</value>
   <data name="lgBoomsUsage" xml:space="preserve">
     <value>Décochez Coupure par bande sur une rampe, puis touchez entre deux bandes pour les joindre ou les séparer.</value>
   </data>
+  <data name="lgSwitchOnSections" xml:space="preserve">
+    <value>L&apos;interrupteur {0} est déjà utilisé sur la page Tronçons : {1}.</value>
+  </data>
+  <data name="lgSwitchOnBoom" xml:space="preserve">
+    <value>L&apos;interrupteur {0} est celui de {1}.</value>
+  </data>
 </root>

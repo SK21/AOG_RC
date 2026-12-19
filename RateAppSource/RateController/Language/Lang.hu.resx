@@ -1292,4 +1292,10 @@ A modul a frissítés végéig nem szabályoz.</value>
   <data name="lgBoomsUsage" xml:space="preserve">
     <value>Vegye ki az Elzárás sávonként jelölést, majd koppintson két sáv közé az összevonáshoz vagy szétválasztáshoz.</value>
   </data>
+  <data name="lgSwitchOnSections" xml:space="preserve">
+    <value>A(z) {0}. kapcsoló már használatban van a Szakaszok oldalon: {1}.</value>
+  </data>
+  <data name="lgSwitchOnBoom" xml:space="preserve">
+    <value>A(z) {0}. kapcsoló a(z) {1} kapcsolója.</value>
+  </data>
 </root>

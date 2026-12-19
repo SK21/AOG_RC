@@ -22,7 +22,9 @@ namespace RateController.Menu
         private const int LabelH = 24;
         private const int MinColW = 30;
         private const int RulerH = 40;
+        private const int SwitchW = 110;        // "Switch: n" at the right end of the name line: a tap opens the number pad
 
+        private int[] BoomSwitch = new int[clsBooms.MaxBooms];          // 0-15, -1 = none
         private bool cEdited;
         private int ColW = MinColW;
         private Font DrawFont = new Font("Microsoft Sans Serif", 9.75F);
@@ -56,10 +58,24 @@ namespace RateController.Menu
         {
             try
             {
-                Core.Booms.SetBooms(BuildBooms());
-                Core.Booms.Save();
-                SetButtons(false);
-                UpdateForm();
+                // a switch taken on the Sections page since it was set here: refused, the page stays as it is
+                string Refused = "";
+                foreach (int b in UsedBooms())
+                {
+                    if (Refused == "") Refused = SwitchRefused(b, BoomSwitch[b]);
+                }
+
+                if (Refused == "")
+                {
+                    Core.Booms.SetBooms(BuildBooms());
+                    Core.Booms.Save();
+                    SetButtons(false);
+                    UpdateForm();
+                }
+                else
+                {
+                    Props.ShowMessage(Refused, Lang.lgBooms, 15000);
+                }
             }
             catch (Exception ex)
             {
@@ -75,6 +91,7 @@ namespace RateController.Menu
             {
                 clsBoom Bm = new clsBoom();
                 Bm.Name = Lang.lgBoom + " " + (NewBooms.Count + 1).ToString();
+                Bm.SwitchID = BoomSwitch[b];
                 for (int p = 0; p < ProductBoom.Length; p++)
                 {
                     if (ProductBoom[p] == b + 1) Bm.Products.Add(p);
@@ -239,7 +256,31 @@ namespace RateController.Menu
                 if (e.Y >= RulerH && Slot < Used.Count && n > 0)
                 {
                     int b = Used[Slot];
-                    if (InSlot < LabelH)
+                    if (InSlot < LabelH && e.X >= pnlBooms.ClientSize.Width - SwitchW)
+                    {
+                        // the boom switch: 1-16, 0 = none; refused when the Sections page or another boom uses it
+                        using (var form = new FormNumeric(0, Props.MaxSwitches, BoomSwitch[b] + 1))
+                        {
+                            if (form.ShowDialog() == DialogResult.OK)
+                            {
+                                int Sw = (int)form.ReturnValue - 1;
+                                string Refused = SwitchRefused(b, Sw);
+                                if (Refused == "")
+                                {
+                                    if (BoomSwitch[b] != Sw)
+                                    {
+                                        BoomSwitch[b] = Sw;
+                                        SetButtons(true);
+                                    }
+                                }
+                                else
+                                {
+                                    Props.ShowMessage(Refused, Lang.lgBooms, 15000);
+                                }
+                            }
+                        }
+                    }
+                    else if (InSlot < LabelH)
                     {
                         // name line: Per strip on / off; off starts with one section per column
                         PerStrip[b] = !PerStrip[b];
@@ -314,7 +355,19 @@ namespace RateController.Menu
                     string Products = string.Join(", ", Enumerable.Range(0, ProductBoom.Length)
                         .Where(p => ProductBoom[p] == b + 1 && ProductEnabled(p)).Select(p => Core.Products.Item(p).ProductName));
                     SizeF PerSize = g.MeasureString(Lang.lgPerStrip, DrawFont);
-                    g.DrawString(Products, DrawFont, Brushes.DarkBlue, Box.Right + 3 + PerSize.Width + 10, TextY);
+                    float ProductsX = Box.Right + 3 + PerSize.Width + 10;
+                    int SwitchX = pnlBooms.ClientSize.Width - SwitchW;
+                    using (StringFormat Clip = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
+                    {
+                        g.DrawString(Products, DrawFont, Brushes.DarkBlue, new RectangleF(ProductsX, TextY, Math.Max(SwitchX - 6 - ProductsX, 0), LabelH), Clip);
+                    }
+
+                    // the boom switch, at the right end: "Switch: n", "Switch: -" for none
+                    string SwitchText = Lang.lgSwitch + ": " + (BoomSwitch[b] < 0 ? "-" : (BoomSwitch[b] + 1).ToString());
+                    Rectangle SwitchBox = new Rectangle(SwitchX, Top + 1, SwitchW - 2, LabelH - 2);
+                    g.FillRectangle(SystemBrushes.Control, SwitchBox);
+                    g.DrawRectangle(Pens.Gray, SwitchBox);
+                    g.DrawString(SwitchText, DrawFont, Brushes.Black, SwitchBox, Centre);
 
                     int BarTop = Top + LabelH + LabelGap;
 
@@ -510,6 +563,12 @@ namespace RateController.Menu
                 ProductBoom[p] = (Bm == null) ? 1 : Bm.ID + 1;
             }
 
+            for (int b = 0; b < clsBooms.MaxBooms; b++) BoomSwitch[b] = -1;
+            foreach (clsBoom Bm in Core.Booms.Items)
+            {
+                if (Bm.ID < clsBooms.MaxBooms) BoomSwitch[Bm.ID] = Bm.SwitchID;
+            }
+
             // a boom whose stored sections don't fit the strips / zones is drawn red (the Sections page already said so):
             // reset to per strip when they can't be shown, else shown with an uncovered strip as its own section
             for (int b = 0; b < clsBooms.MaxBooms; b++) Mismatch[b] = false;
@@ -536,6 +595,33 @@ namespace RateController.Menu
             // a boom that doesn't fit the strips: what to do; otherwise how to join strips
             lbHint.Text = ShownBooms().Any(b => Mismatch[b]) ? Lang.lgBoomsHint : Lang.lgBoomsUsage;
             Initializing = false;
+        }
+
+        // why boom b (0-based) can't have switch Sw (0-15): used on the Sections page or by another boom on this page;
+        // "" = allowed (also for none). One target per switch (plan § 3).
+        private string SwitchRefused(int b, int Sw)
+        {
+            string Result = "";
+            if (Sw >= 0)
+            {
+                string OnSections = clsBooms.SwitchOnSections(Sw);
+                if (OnSections != "")
+                {
+                    Result = string.Format(Lang.lgSwitchOnSections, Sw + 1, OnSections);
+                }
+                else
+                {
+                    foreach (int Other in UsedBooms())
+                    {
+                        if (Other != b && BoomSwitch[Other] == Sw)
+                        {
+                            Result = string.Format(Lang.lgSwitchOnBoom, Sw + 1, Lang.lgBoom + " " + (Other + 1).ToString());
+                            break;
+                        }
+                    }
+                }
+            }
+            return Result;
         }
 
         // boom indexes (0-based) that have a product, enabled or not, in order: the booms saved
