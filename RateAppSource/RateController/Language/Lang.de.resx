@@ -1275,4 +1275,19 @@ Das Modul regelt nicht, bis das Update fertig ist.</value>
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Fensterdeckkraft</value>
   </data>
+  <data name="lgBooms" xml:space="preserve">
+    <value>Ausleger</value>
+  </data>
+  <data name="lgBoom" xml:space="preserve">
+    <value>Ausleger</value>
+  </data>
+  <data name="lgPerStrip" xml:space="preserve">
+    <value>Abschaltung je Streifen</value>
+  </data>
+  <data name="lgBoomsCheck" xml:space="preserve">
+    <value>Teilbreiten geändert: die Abschnitte von {0} passen nicht mehr zu den Streifen. Bitte die Ausleger-Seite prüfen.</value>
+  </data>
+  <data name="lgBoomsHint" xml:space="preserve">
+    <value>Rote Ausleger passen nicht mehr zu den Streifen. Abschnitte prüfen und speichern.</value>
+  </data>
 </root>

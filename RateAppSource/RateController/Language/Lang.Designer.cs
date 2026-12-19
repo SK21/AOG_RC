@@ -1951,6 +1951,51 @@ namespace RateController.Language {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Boom.
+        /// </summary>
+        internal static string lgBoom {
+            get {
+                return ResourceManager.GetString("lgBoom", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Booms.
+        /// </summary>
+        internal static string lgBooms {
+            get {
+                return ResourceManager.GetString("lgBooms", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Sections changed: the sections of {0} no longer match the strips. Check the Booms page..
+        /// </summary>
+        internal static string lgBoomsCheck {
+            get {
+                return ResourceManager.GetString("lgBoomsCheck", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Red booms no longer match the strips. Check their sections and Save..
+        /// </summary>
+        internal static string lgBoomsHint {
+            get {
+                return ResourceManager.GetString("lgBoomsHint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Shut-off per strip.
+        /// </summary>
+        internal static string lgPerStrip {
+            get {
+                return ResourceManager.GetString("lgPerStrip", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Zone.
         /// </summary>
         internal static string lgZone {

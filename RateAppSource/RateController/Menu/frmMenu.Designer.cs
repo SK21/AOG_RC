@@ -39,6 +39,7 @@
             this.butCalibrate = new System.Windows.Forms.Button();
             this.butRelays = new System.Windows.Forms.Button();
             this.butSections = new System.Windows.Forms.Button();
+            this.butBooms = new System.Windows.Forms.Button();
             this.butValves = new System.Windows.Forms.Button();
             this.butRelayPins = new System.Windows.Forms.Button();
             this.butPins = new System.Windows.Forms.Button();
@@ -254,6 +255,25 @@
             this.butSections.UseVisualStyleBackColor = false;
             this.butSections.Visible = false;
             this.butSections.Click += new System.EventHandler(this.butSections_Click);
+            //
+            // butBooms
+            //
+            this.butBooms.BackColor = System.Drawing.Color.Transparent;
+            this.butBooms.FlatAppearance.BorderSize = 0;
+            this.butBooms.FlatAppearance.MouseDownBackColor = System.Drawing.Color.DarkSlateBlue;
+            this.butBooms.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.butBooms.Font = new System.Drawing.Font("Microsoft Sans Serif", 15.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.butBooms.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.butBooms.Location = new System.Drawing.Point(609, 58);
+            this.butBooms.Name = "butBooms";
+            this.butBooms.Size = new System.Drawing.Size(158, 49);
+            this.butBooms.TabIndex = 18;
+            this.butBooms.Text = "Booms";
+            this.butBooms.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.butBooms.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.butBooms.UseVisualStyleBackColor = false;
+            this.butBooms.Visible = false;
+            this.butBooms.Click += new System.EventHandler(this.butBooms_Click);
             // 
             // butValves
             // 
@@ -773,6 +793,7 @@
             this.Controls.Add(this.butCalibrate);
             this.Controls.Add(this.butRelays);
             this.Controls.Add(this.butSections);
+            this.Controls.Add(this.butBooms);
             this.Controls.Add(this.butMonitor);
             this.Controls.Add(this.butMode);
             this.Controls.Add(this.butSettings);
@@ -815,6 +836,7 @@
         private System.Windows.Forms.Button butCalibrate;
         private System.Windows.Forms.Button butRelays;
         private System.Windows.Forms.Button butSections;
+        private System.Windows.Forms.Button butBooms;
         private System.Windows.Forms.Button butValves;
         private System.Windows.Forms.Button butRelayPins;
         private System.Windows.Forms.Button butPins;

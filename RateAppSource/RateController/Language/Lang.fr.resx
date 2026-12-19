@@ -1274,4 +1274,19 @@ Le module ne régule plus jusqu'à la fin de la mise à jour.</value>
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Opacité de la fenêtre</value>
   </data>
+  <data name="lgBooms" xml:space="preserve">
+    <value>Rampes</value>
+  </data>
+  <data name="lgBoom" xml:space="preserve">
+    <value>Rampe</value>
+  </data>
+  <data name="lgPerStrip" xml:space="preserve">
+    <value>Coupure par bande</value>
+  </data>
+  <data name="lgBoomsCheck" xml:space="preserve">
+    <value>Tronçons modifiés : les tronçons de {0} ne correspondent plus aux bandes. Vérifiez la page Rampes.</value>
+  </data>
+  <data name="lgBoomsHint" xml:space="preserve">
+    <value>Les rampes en rouge ne correspondent plus aux bandes. Vérifiez leurs tronçons et enregistrez.</value>
+  </data>
 </root>

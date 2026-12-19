@@ -1274,4 +1274,19 @@ Modulis nevaldo, kol atnaujinimas baigsis.</value>
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Lango nepermatomumas</value>
   </data>
+  <data name="lgBooms" xml:space="preserve">
+    <value>Strėlės</value>
+  </data>
+  <data name="lgBoom" xml:space="preserve">
+    <value>Strėlė</value>
+  </data>
+  <data name="lgPerStrip" xml:space="preserve">
+    <value>Išjungimas pagal juostą</value>
+  </data>
+  <data name="lgBoomsCheck" xml:space="preserve">
+    <value>Sekcijos pakeistos: {0} sekcijos nebeatitinka juostų. Patikrinkite Strėlių puslapį.</value>
+  </data>
+  <data name="lgBoomsHint" xml:space="preserve">
+    <value>Raudonos strėlės nebeatitinka juostų. Patikrinkite jų sekcijas ir išsaugokite.</value>
+  </data>
 </root>

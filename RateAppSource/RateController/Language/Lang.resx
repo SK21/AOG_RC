@@ -1380,4 +1380,19 @@ This can't be undone.</value>
   <data name="lgImportWrongType" xml:space="preserve">
     <value>The map will not be used for these products: its rates are in another type of unit. Save it?</value>
   </data>
+  <data name="lgBooms" xml:space="preserve">
+    <value>Booms</value>
+  </data>
+  <data name="lgBoom" xml:space="preserve">
+    <value>Boom</value>
+  </data>
+  <data name="lgPerStrip" xml:space="preserve">
+    <value>Shut-off per strip</value>
+  </data>
+  <data name="lgBoomsCheck" xml:space="preserve">
+    <value>Sections changed: the sections of {0} no longer match the strips. Check the Booms page.</value>
+  </data>
+  <data name="lgBoomsHint" xml:space="preserve">
+    <value>Red booms no longer match the strips. Check their sections and Save.</value>
+  </data>
 </root>

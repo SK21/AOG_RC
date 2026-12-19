@@ -1274,4 +1274,19 @@ De module regelt niet tot de update klaar is.</value>
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Vensterdekking</value>
   </data>
+  <data name="lgBooms" xml:space="preserve">
+    <value>Bomen</value>
+  </data>
+  <data name="lgBoom" xml:space="preserve">
+    <value>Boom</value>
+  </data>
+  <data name="lgPerStrip" xml:space="preserve">
+    <value>Afsluiten per strook</value>
+  </data>
+  <data name="lgBoomsCheck" xml:space="preserve">
+    <value>Secties gewijzigd: de secties van {0} passen niet meer bij de stroken. Controleer de pagina Bomen.</value>
+  </data>
+  <data name="lgBoomsHint" xml:space="preserve">
+    <value>Rode bomen passen niet meer bij de stroken. Controleer hun secties en sla op.</value>
+  </data>
 </root>

@@ -324,6 +324,12 @@
     <Compile Include="Menu\frmMenu.Designer.cs">
       <DependentUpon>frmMenu.cs</DependentUpon>
     </Compile>
+    <Compile Include="Menu\frmMenuBooms.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Menu\frmMenuBooms.Designer.cs">
+      <DependentUpon>frmMenuBooms.cs</DependentUpon>
+    </Compile>
     <Compile Include="Menu\frmMenuCalibrate.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -656,6 +662,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Menu\frmMenu.resx">
       <DependentUpon>frmMenu.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Menu\frmMenuBooms.resx">
+      <DependentUpon>frmMenuBooms.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Menu\frmMenuCalibrate.resx">
       <DependentUpon>frmMenuCalibrate.cs</DependentUpon>

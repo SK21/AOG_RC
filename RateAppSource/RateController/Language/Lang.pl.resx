@@ -1274,4 +1274,19 @@ Moduł nie steruje do końca aktualizacji.</value>
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Krycie okna</value>
   </data>
+  <data name="lgBooms" xml:space="preserve">
+    <value>Belki</value>
+  </data>
+  <data name="lgBoom" xml:space="preserve">
+    <value>Belka</value>
+  </data>
+  <data name="lgPerStrip" xml:space="preserve">
+    <value>Odcięcie na pas</value>
+  </data>
+  <data name="lgBoomsCheck" xml:space="preserve">
+    <value>Sekcje zmienione: sekcje {0} nie pasują już do pasów. Sprawdź stronę Belki.</value>
+  </data>
+  <data name="lgBoomsHint" xml:space="preserve">
+    <value>Czerwone belki nie pasują już do pasów. Sprawdź ich sekcje i zapisz.</value>
+  </data>
 </root>

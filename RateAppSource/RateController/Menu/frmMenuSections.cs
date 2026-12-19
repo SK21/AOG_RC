@@ -2,6 +2,7 @@
 using RateController.Classes;
 using RateController.Language;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Linq;
@@ -81,6 +82,14 @@ namespace RateController.Menu
                 Core.Sections.CheckSwitchDefinitions();
                 SetButtons(false);
                 UpdateForm();
+
+                // a boom with its own sections that no longer match the strips / zones: remind to check the Booms page
+                List<int> Invalid = Core.Booms.InvalidBooms();
+                if (Invalid.Count > 0)
+                {
+                    string Names = string.Join(", ", Invalid.Select(b => Lang.lgBoom + " " + b.ToString()));
+                    Props.ShowMessage(string.Format(Lang.lgBoomsCheck, Names), Lang.lgBooms, 20000);
+                }
             }
             catch (Exception ex)
             {

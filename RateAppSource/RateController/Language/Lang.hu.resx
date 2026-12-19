@@ -1274,4 +1274,19 @@ A modul a frissítés végéig nem szabályoz.</value>
   <data name="lgRateOnly" xml:space="preserve">
     <value>Csak dózis</value>
   </data>
+  <data name="lgBooms" xml:space="preserve">
+    <value>Keretek</value>
+  </data>
+  <data name="lgBoom" xml:space="preserve">
+    <value>Keret</value>
+  </data>
+  <data name="lgPerStrip" xml:space="preserve">
+    <value>Elzárás sávonként</value>
+  </data>
+  <data name="lgBoomsCheck" xml:space="preserve">
+    <value>A szakaszok megváltoztak: {0} szakaszai már nem illeszkednek a sávokhoz. Ellenőrizze a Keretek oldalt.</value>
+  </data>
+  <data name="lgBoomsHint" xml:space="preserve">
+    <value>A piros keretek már nem illeszkednek a sávokhoz. Ellenőrizze a szakaszaikat, és mentsen.</value>
+  </data>
 </root>

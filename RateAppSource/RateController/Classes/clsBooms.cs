@@ -97,7 +97,74 @@ namespace RateController.Classes
             }
         }
 
-        // width of the product's boom sections that are on (master on, any strip of the section on)
+        // the Boom page's columns: one per zone when zones are on (and built), else one per strip; { first, last } strip, 0-based
+        public static List<int[]> Columns()
+        {
+            List<int[]> Result = new List<int[]>();
+            if (Props.UseZones)
+            {
+                foreach (clsZone Zn in Core.Zones.Items)
+                {
+                    if (Zn.Start > 0 && Zn.End >= Zn.Start && Zn.End <= Core.Sections.Count)
+                    {
+                        Result.Add(new int[] { Zn.Start - 1, Zn.End - 1 });
+                    }
+                }
+            }
+            if (Result.Count == 0)
+            {
+                for (int i = 0; i < Core.Sections.Count; i++) Result.Add(new int[] { i, i });
+            }
+            return Result;
+        }
+
+        // booms (1-based numbers) whose sections no longer match the strips / zones, e.g. after a Sections page change
+        public List<int> InvalidBooms()
+        {
+            List<int> Result = new List<int>();
+            List<int[]> Cols = Columns();
+            foreach (clsBoom Bm in cBooms)
+            {
+                if (!Matches(Bm, Cols)) Result.Add(Bm.ID + 1);
+            }
+            return Result;
+        }
+
+        // a boom matches when its sections cover every strip exactly once and, unless every section is a single strip,
+        // start and end on column edges (zones). No stored sections = one per strip: always matches.
+        public bool Matches(clsBoom Bm, List<int[]> Cols)
+        {
+            bool Result = true;
+            if (Bm.Runs.Count > 0)
+            {
+                int Count = Core.Sections.Count;
+                int[] Hits = new int[Count];
+                foreach (int[] Run in Bm.Runs)
+                {
+                    if (Run[1] >= Count)
+                    {
+                        Result = false;
+                    }
+                    else
+                    {
+                        for (int s = Run[0]; s <= Run[1]; s++) Hits[s]++;
+                    }
+                }
+                if (Hits.Any(h => h != 1)) Result = false;
+
+                if (Result && !Bm.Runs.All(Rn => Rn[0] == Rn[1]))
+                {
+                    foreach (int[] Run in Bm.Runs)
+                    {
+                        if (!Cols.Any(c => c[0] == Run[0]) || !Cols.Any(c => c[1] == Run[1])) Result = false;
+                    }
+                }
+            }
+            return Result;
+        }
+
+        // width of the product's boom sections that are on (master on, any strip of the section on); a strip in none
+        // of the boom's sections (the strip count grew) counts as its own section, so no width is lost
         public float ProductWorkingWidth(int ProductID, bool ReturnFeet = false)
         {
             float Result = 0;
@@ -113,12 +180,16 @@ namespace RateController.Classes
                 {
                     if (RunIsOn(Run)) cm += RunWidth_cm(Run);
                 }
+                foreach (int s in UncoveredStrips(Bm))
+                {
+                    if (Core.Sections.Item(s).IsON) cm += Core.Sections.Item(s).Width_cm;
+                }
                 Result = ToUnits(cm, ReturnFeet);
             }
             return Result;
         }
 
-        // full width of the product's boom
+        // full width of the product's boom, strips in none of its sections included
         public float ProductTotalWidth(int ProductID, bool ReturnFeet = false)
         {
             float Result = 0;
@@ -133,6 +204,10 @@ namespace RateController.Classes
                 foreach (int[] Run in Bm.Sections())
                 {
                     cm += RunWidth_cm(Run);
+                }
+                foreach (int s in UncoveredStrips(Bm))
+                {
+                    cm += Core.Sections.Item(s).Width_cm;
                 }
                 Result = ToUnits(cm, ReturnFeet);
             }
@@ -287,6 +362,21 @@ namespace RateController.Classes
             Bm.Name = "Boom 1";
             for (int p = 0; p < MaxBoomProducts; p++) Bm.Products.Add(p);
             cBooms.Add(Bm);
+        }
+
+        // enabled strips in none of the boom's sections; none for a boom with no stored sections (one per strip)
+        private List<int> UncoveredStrips(clsBoom Bm)
+        {
+            List<int> Result = new List<int>();
+            if (Bm.Runs.Count > 0)
+            {
+                int Count = Core.Sections.Count;
+                for (int s = 0; s < Count; s++)
+                {
+                    if (!Bm.Runs.Any(Rn => s >= Rn[0] && s <= Rn[1])) Result.Add(s);
+                }
+            }
+            return Result;
         }
 
         private static float ToUnits(float cm, bool ReturnFeet)

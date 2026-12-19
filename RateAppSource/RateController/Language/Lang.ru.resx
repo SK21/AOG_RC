@@ -1274,4 +1274,19 @@
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Непрозрачность окна</value>
   </data>
+  <data name="lgBooms" xml:space="preserve">
+    <value>Штанги</value>
+  </data>
+  <data name="lgBoom" xml:space="preserve">
+    <value>Штанга</value>
+  </data>
+  <data name="lgPerStrip" xml:space="preserve">
+    <value>Отключение по полосам</value>
+  </data>
+  <data name="lgBoomsCheck" xml:space="preserve">
+    <value>Секции изменены: секции {0} больше не совпадают с полосами. Проверьте страницу Штанги.</value>
+  </data>
+  <data name="lgBoomsHint" xml:space="preserve">
+    <value>Красные штанги больше не совпадают с полосами. Проверьте их секции и сохраните.</value>
+  </data>
 </root>

@@ -556,6 +556,7 @@ namespace RateController
                     try
                     {
                         butSections.Visible = !Expanded;
+                        butBooms.Visible = !Expanded;
                         butRelays.Visible = !Expanded;
                         butCalibrate.Visible = !Expanded;
                         butSwitches.Visible = !Expanded;
@@ -596,6 +597,11 @@ namespace RateController
                             butSwitches.Left = butFile.Left + SubOffset;
                             Pos += SubSpacing;
                             butSwitches.Top = Pos;
+
+                            // booms are optional (the default boom = today), so after the pages every machine needs
+                            butBooms.Left = butFile.Left + SubOffset;
+                            Pos += SubSpacing;
+                            butBooms.Top = Pos;
 
                             btnPressure.Left = butFile.Left + SubOffset;
                             Pos += SubSpacing;
@@ -977,6 +983,24 @@ namespace RateController
             if (fs == null)
             {
                 Form frm = new frmMenuRelays(this);
+                frm.Owner = this;
+                frm.Show();
+            }
+            else
+            {
+                fs.Focus();
+            }
+        }
+
+        private void butBooms_Click(object sender, EventArgs e)
+        {
+            SaveLastScreen("frmMenuBooms");
+            if (sender is Button button) HighlightButton(button);
+            Form fs = Props.IsFormOpen(cLastScreen);
+
+            if (fs == null)
+            {
+                Form frm = new frmMenuBooms(this);
                 frm.Owner = this;
                 frm.Show();
             }
@@ -1511,6 +1535,7 @@ namespace RateController
                 case "frmMenuCalibrate":
                 case "frmMenuRateGraph":
                 case "frmMenuSections":
+                case "frmMenuBooms":
                 case "frmMenuRelays":
                 case "frmMenuSwitches":
                 case "frmMenuPrimed":
@@ -1596,6 +1621,15 @@ namespace RateController
                         case "frmMenuSections":
                             butMachine.PerformClick();  // frmMenuSections opened by default
                             HighlightButton(butSections);
+                            break;
+
+                        case "frmMenuBooms":
+                            butMachine.PerformClick();
+                            fs = new frmMenuBooms(this);
+                            fs.Owner = this;
+                            SaveLastScreen(Last);
+                            HighlightButton(butBooms);
+                            fs.Show();
                             break;
 
                         case "frmMenuRelays":
@@ -1785,6 +1819,7 @@ namespace RateController
             butMap.Text = Lang.lgRateMap;
 
             butSections.Text = Lang.lgSections;
+            butBooms.Text = Lang.lgBooms;
             butRelays.Text = Lang.lgRelays;
             butSwitches.Text = Lang.lgSwitches;
             butPrimed.Text = Lang.lgPrimedStart;
