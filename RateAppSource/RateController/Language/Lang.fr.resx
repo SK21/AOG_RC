@@ -486,6 +486,18 @@
   <data name="lgHintNone" xml:space="preserve">
     <value>Non utilisé.</value>
   </data>
+  <data name="lgMainValve2WireNote" xml:space="preserve">
+    <value>Vanne principale : 2 fils ne fonctionne qu&apos;avec un seul relais Vanne principale ; ce module en a {0}.</value>
+  </data>
+  <data name="lgMainValve2WireRefused" xml:space="preserve">
+    <value>La vanne principale est réglée sur 2 fils, qui ne fonctionne qu&apos;avec un seul relais Vanne principale. Réglez la vanne principale sur 3 fils, ou utilisez un seul relais Vanne principale.</value>
+  </data>
+  <data name="lgHintMainValve2Wire" xml:space="preserve">
+    <value>2 fils : un relais ouvre et ferme la vanne. Exemple : une vanne à boisseau motorisée 2 fils.</value>
+  </data>
+  <data name="lgHintMainValve3Wire" xml:space="preserve">
+    <value>3 fils : le relais donne un signal, la vanne a sa propre alimentation. Exemple : une vanne à boisseau motorisée 3 fils.</value>
+  </data>
   <data name="lgInvert" xml:space="preserve">
     <value>Inverser</value>
   </data>
@@ -511,13 +523,13 @@
     <value>Vanne principale</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
-    <value>Vanne 2 fils (un relais ouvre et ferme)</value>
+    <value>2 fils</value>
   </data>
   <data name="lgFlowMaster2WireInvert" xml:space="preserve">
     <value>Vanne 2 fils (2 relais : FlowMaster ouvre, Invert_FlowMaster ferme)</value>
   </data>
   <data name="lgFlowMaster3Wire" xml:space="preserve">
-    <value>Vanne 3 fils (signal relais, vanne auto-alimentée)</value>
+    <value>3 fils</value>
   </data>
   <data name="lgJobs" xml:space="preserve">
     <value>Travaux</value>

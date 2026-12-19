@@ -543,6 +543,18 @@
   <data name="lgHintNone" xml:space="preserve">
     <value>Nenaudojama.</value>
   </data>
+  <data name="lgMainValve2WireNote" xml:space="preserve">
+    <value>Pagrindinis vožtuvas: 2 laidų veikia tik su viena pagrindinio vožtuvo rele; šis modulis turi {0}.</value>
+  </data>
+  <data name="lgMainValve2WireRefused" xml:space="preserve">
+    <value>Pagrindinis vožtuvas nustatytas 2 laidų, o tai veikia tik su viena pagrindinio vožtuvo rele. Nustatykite pagrindinį vožtuvą 3 laidų arba naudokite vieną pagrindinio vožtuvo relę.</value>
+  </data>
+  <data name="lgHintMainValve2Wire" xml:space="preserve">
+    <value>2 laidų: viena relė atidaro ir uždaro vožtuvą. Pavyzdys: 2 laidų motorizuotas rutulinis vožtuvas.</value>
+  </data>
+  <data name="lgHintMainValve3Wire" xml:space="preserve">
+    <value>3 laidų: relė duoda signalą, vožtuvas turi savo maitinimą. Pavyzdys: 3 laidų motorizuotas rutulinis vožtuvas.</value>
+  </data>
   <data name="lgInvert" xml:space="preserve">
     <value>Invertuoti</value>
   </data>
@@ -568,13 +580,13 @@
     <value>Pagrindinis vožtuvas</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
-    <value>2 laidų vožtuvas (viena relė atidaro ir uždaro)</value>
+    <value>2 laidų</value>
   </data>
   <data name="lgFlowMaster2WireInvert" xml:space="preserve">
     <value>2 laidų vožtuvas (2 relės: FlowMaster atidaro, Invert_FlowMaster uždaro)</value>
   </data>
   <data name="lgFlowMaster3Wire" xml:space="preserve">
-    <value>3 laidų vožtuvas (relės signalas, vožtuvas su savo maitinimu)</value>
+    <value>3 laidų</value>
   </data>
   <data name="lgJobs" xml:space="preserve">
     <value>Darbai</value>

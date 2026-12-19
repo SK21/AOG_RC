@@ -427,6 +427,18 @@
   <data name="lgHintNone" xml:space="preserve">
     <value>Nicht verwendet.</value>
   </data>
+  <data name="lgMainValve2WireNote" xml:space="preserve">
+    <value>Hauptventil: 2-Draht funktioniert nur mit einem Hauptventil-Relais; dieses Modul hat {0}.</value>
+  </data>
+  <data name="lgMainValve2WireRefused" xml:space="preserve">
+    <value>Das Hauptventil ist auf 2-Draht gestellt, das nur mit einem Hauptventil-Relais funktioniert. Stellen Sie das Hauptventil auf 3-Draht oder verwenden Sie ein Hauptventil-Relais.</value>
+  </data>
+  <data name="lgHintMainValve2Wire" xml:space="preserve">
+    <value>2-Draht: ein Relais fährt das Ventil auf und zu. Beispiel: ein 2-Draht-Motorkugelhahn.</value>
+  </data>
+  <data name="lgHintMainValve3Wire" xml:space="preserve">
+    <value>3-Draht: das Relais gibt ein Signal, das Ventil hat eigene Versorgung. Beispiel: ein 3-Draht-Motorkugelhahn.</value>
+  </data>
   <data name="lgInvert" xml:space="preserve">
     <value>Invertieren</value>
   </data>
@@ -455,13 +467,13 @@
     <value>Hauptventil</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
-    <value>2-Draht-Ventil (ein Relais öffnet und schließt)</value>
+    <value>2-Draht</value>
   </data>
   <data name="lgFlowMaster2WireInvert" xml:space="preserve">
     <value>2-Draht-Ventil (2 Relais: FlowMaster öffnet, Invert_FlowMaster schließt)</value>
   </data>
   <data name="lgFlowMaster3Wire" xml:space="preserve">
-    <value>3-Draht-Ventil (Relaissignal, Ventil eigenversorgt)</value>
+    <value>3-Draht</value>
   </data>
   <data name="lgJobs" xml:space="preserve">
     <value>Aufträge</value>

@@ -28,9 +28,9 @@
         /// </summary>
         private void InitializeComponent()
         {
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle1 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle9 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle7 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle8 = new System.Windows.Forms.DataGridViewCellStyle();
             this.dataSet1 = new System.Data.DataSet();
             this.dataTable1 = new System.Data.DataTable();
             this.dataRelay = new System.Data.DataColumn();
@@ -180,9 +180,9 @@
             // lbTypeHint
             // 
             this.lbTypeHint.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lbTypeHint.Location = new System.Drawing.Point(29, 535);
+            this.lbTypeHint.Location = new System.Drawing.Point(29, 501);
             this.lbTypeHint.Name = "lbTypeHint";
-            this.lbTypeHint.Size = new System.Drawing.Size(471, 62);
+            this.lbTypeHint.Size = new System.Drawing.Size(471, 96);
             this.lbTypeHint.TabIndex = 183;
             this.lbTypeHint.Text = "hint";
             // 
@@ -232,15 +232,15 @@
             this.ColInvert});
             this.DGV.DataMember = "Table1";
             this.DGV.DataSource = this.dataSet1;
-            dataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle3.BackColor = System.Drawing.SystemColors.Window;
-            dataGridViewCellStyle3.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle3.ForeColor = System.Drawing.SystemColors.ControlText;
-            dataGridViewCellStyle3.NullValue = "<dbnull>";
-            dataGridViewCellStyle3.SelectionBackColor = System.Drawing.SystemColors.Highlight;
-            dataGridViewCellStyle3.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
-            dataGridViewCellStyle3.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
-            this.DGV.DefaultCellStyle = dataGridViewCellStyle3;
+            dataGridViewCellStyle9.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle9.BackColor = System.Drawing.SystemColors.Window;
+            dataGridViewCellStyle9.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle9.ForeColor = System.Drawing.SystemColors.ControlText;
+            dataGridViewCellStyle9.NullValue = "<dbnull>";
+            dataGridViewCellStyle9.SelectionBackColor = System.Drawing.SystemColors.Highlight;
+            dataGridViewCellStyle9.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
+            dataGridViewCellStyle9.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
+            this.DGV.DefaultCellStyle = dataGridViewCellStyle9;
             this.DGV.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnKeystroke;
             this.DGV.Location = new System.Drawing.Point(29, 53);
             this.DGV.Margin = new System.Windows.Forms.Padding(11);
@@ -251,14 +251,14 @@
             this.DGV.TabIndex = 0;
             this.DGV.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.DGV_CellClick);
             this.DGV.CellValueChanged += new System.Windows.Forms.DataGridViewCellEventHandler(this.DGV_CellValueChanged);
+            this.DGV.CurrentCellChanged += new System.EventHandler(this.DGV_CurrentCellChanged);
             this.DGV.DataError += new System.Windows.Forms.DataGridViewDataErrorEventHandler(this.DGV_DataError);
-            this.DGV.SelectionChanged += new System.EventHandler(this.DGV_SelectionChanged);
             // 
             // ColRelay
             // 
             this.ColRelay.DataPropertyName = "cRelay";
-            dataGridViewCellStyle1.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-            this.ColRelay.DefaultCellStyle = dataGridViewCellStyle1;
+            dataGridViewCellStyle7.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
+            this.ColRelay.DefaultCellStyle = dataGridViewCellStyle7;
             this.ColRelay.HeaderText = "Relay";
             this.ColRelay.Name = "ColRelay";
             this.ColRelay.ReadOnly = true;
@@ -284,8 +284,8 @@
             // 
             this.ColSection.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
             this.ColSection.DataPropertyName = "cSection";
-            dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-            this.ColSection.DefaultCellStyle = dataGridViewCellStyle2;
+            dataGridViewCellStyle8.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
+            this.ColSection.DefaultCellStyle = dataGridViewCellStyle8;
             this.ColSection.HeaderText = "Number";
             this.ColSection.Name = "ColSection";
             // 
@@ -303,18 +303,18 @@
             this.gbFlowMasterValve.Controls.Add(this.rbFlowMaster3Wire);
             this.gbFlowMasterValve.Controls.Add(this.rbFlowMaster2Wire);
             this.gbFlowMasterValve.Enabled = false;
-            this.gbFlowMasterValve.Location = new System.Drawing.Point(19, 419);
+            this.gbFlowMasterValve.Location = new System.Drawing.Point(29, 419);
             this.gbFlowMasterValve.Name = "gbFlowMasterValve";
-            this.gbFlowMasterValve.Size = new System.Drawing.Size(498, 110);
+            this.gbFlowMasterValve.Size = new System.Drawing.Size(471, 66);
             this.gbFlowMasterValve.TabIndex = 182;
             this.gbFlowMasterValve.TabStop = false;
-            this.gbFlowMasterValve.Text = "FlowMaster valve";
+            this.gbFlowMasterValve.Text = "Main valve";
             this.gbFlowMasterValve.Paint += new System.Windows.Forms.PaintEventHandler(this.gbFlowMasterValve_Paint);
             // 
             // rbFlowMaster3Wire
             // 
             this.rbFlowMaster3Wire.AutoSize = true;
-            this.rbFlowMaster3Wire.Location = new System.Drawing.Point(13, 66);
+            this.rbFlowMaster3Wire.Location = new System.Drawing.Point(223, 24);
             this.rbFlowMaster3Wire.Name = "rbFlowMaster3Wire";
             this.rbFlowMaster3Wire.Size = new System.Drawing.Size(127, 28);
             this.rbFlowMaster3Wire.TabIndex = 1;

@@ -31,6 +31,9 @@ namespace RateController.Menu
 
         private bool cEdited;
         private bool Initializing = false;
+        private int LastEditedColumn = 0;
+        private int LastEditedRow = -1;     // reselected after Save
+        private bool ValveChoiceHint;       // a main valve choice was just picked: its example shows until the row changes
         private frmMenu MainMenu;
 
         public frmMenuRelays(frmMenu menu)
@@ -51,10 +54,30 @@ namespace RateController.Menu
         {
             try
             {
-                SaveData();
-                Core.SendRelays();
-                SetButtons(false);
-                UpdateForm();
+                DGV.EndEdit();
+                if (rbFlowMaster2Wire.Checked && RelayTypeCountFromGrid(RelayTypes.FlowMaster) > 1)
+                {
+                    // 32501 byte 9 names one relay: with 2+ main valves a 2-wire valve would open but never
+                    // close, so no "save anyway" (Relay_Types_Simplification_Plan.md § 3.4)
+                    Props.ShowMessage(Lang.lgMainValve2WireRefused, Lang.lgFlowMasterValveMode);
+                }
+                else
+                {
+                    // keep the last edited row (else the selected one) selected through the reload
+                    int Row = LastEditedRow;
+                    int Col = LastEditedColumn;
+                    if (Row < 0 && DGV.CurrentCell != null)
+                    {
+                        Row = DGV.CurrentCell.RowIndex;
+                        Col = DGV.CurrentCell.ColumnIndex;
+                    }
+
+                    SaveData();
+                    Core.SendRelays();
+                    SetButtons(false);
+                    UpdateForm();
+                    SelectCell(Row, Col);
+                }
             }
             catch (Exception ex)
             {
@@ -137,14 +160,21 @@ namespace RateController.Menu
             if (!Initializing)
             {
                 if (e.RowIndex >= 0 && e.ColumnIndex == 1) SetInvertCell(DGV.Rows[e.RowIndex]);
+                if (e.RowIndex >= 0)
+                {
+                    LastEditedRow = e.RowIndex;
+                    LastEditedColumn = Math.Max(e.ColumnIndex, 0);
+                }
                 RefreshFlowMasterValveOptions();
                 SetButtons(true);
             }
             ShowTypeHint();
         }
 
-        private void DGV_SelectionChanged(object sender, EventArgs e)
+        // not SelectionChanged: set from code (the reselect after Save) it fires before CurrentRow moves
+        private void DGV_CurrentCellChanged(object sender, EventArgs e)
         {
+            ValveChoiceHint = false;
             ShowTypeHint();
         }
 
@@ -152,6 +182,7 @@ namespace RateController.Menu
         private void ShowTypeHint()
         {
             string Hint = "";
+            bool ShowValve = ValveChoiceHint;
             DataGridViewRow Row = DGV.CurrentRow;
             if (Row != null && Row.Index >= 0 && Row.Cells.Count > InvertColumn)
             {
@@ -207,6 +238,19 @@ namespace RateController.Menu
                         Hint = Lang.lgHintNone;
                         break;
                 }
+                if (Base == RelayTypes.FlowMaster && !Inv && gbFlowMasterValve.Enabled) ShowValve = true;
+            }
+            if (ShowValve)
+            {
+                // the main valve choice's example, under a Main Valve row or right after a choice is picked
+                string Example = rbFlowMaster2Wire.Checked ? Lang.lgHintMainValve2Wire : Lang.lgHintMainValve3Wire;
+                Hint = (Hint == "") ? Example : Hint + Environment.NewLine + Example;
+            }
+            int MainValves = RelayTypeCountFromGrid(RelayTypes.FlowMaster);
+            if (MainValves > 1)
+            {
+                string Note = string.Format(Lang.lgMainValve2WireNote, MainValves);
+                Hint = (Hint == "") ? Note : Hint + Environment.NewLine + Note;
             }
             lbTypeHint.Text = Hint;
         }
@@ -266,7 +310,10 @@ namespace RateController.Menu
         {
             if (!Initializing && ((RadioButton)sender).Checked)
             {
+                RefreshFlowMasterValveOptions();
                 SetButtons(true);
+                ValveChoiceHint = true;
+                ShowTypeHint();
             }
         }
 
@@ -380,12 +427,13 @@ namespace RateController.Menu
                     }
                 }
 
-                FlowMasterValveMode mode = gbFlowMasterValve.Enabled
-                    ? SelectedFlowMasterValveMode()
-                    : FlowMasterValveMode.ThreeWire;
-
-                Props.SetProp(Props.FlowMasterValveModePropName(cbModules.SelectedIndex), mode.ToString());
-                Props.SetProp(Props.FlowMaster2WirePropName(cbModules.SelectedIndex), (mode == FlowMasterValveMode.TwoWire).ToString());
+                // greyed (no Main Valve): the stored mode stays as it is
+                if (gbFlowMasterValve.Enabled)
+                {
+                    FlowMasterValveMode mode = SelectedFlowMasterValveMode();
+                    Props.SetProp(Props.FlowMasterValveModePropName(cbModules.SelectedIndex), mode.ToString());
+                    Props.SetProp(Props.FlowMaster2WirePropName(cbModules.SelectedIndex), (mode == FlowMasterValveMode.TwoWire).ToString());
+                }
             }
             catch (Exception ex)
             {
@@ -462,9 +510,26 @@ namespace RateController.Menu
             }
         }
 
+        private void SelectCell(int Row, int Col)
+        {
+            if (Row >= 0 && Row < DGV.Rows.Count && Col >= 0 && Col < DGV.Columns.Count)
+            {
+                try
+                {
+                    DGV.CurrentCell = DGV.Rows[Row].Cells[Col];   // also scrolls it into view
+                }
+                catch (Exception ex)
+                {
+                    Props.WriteErrorLog("frmMenuRelays/SelectCell: " + ex.Message);
+                }
+            }
+        }
+
         private void UpdateForm(bool UpdateObject = false)
         {
             Initializing = true;
+            LastEditedRow = -1;
+            ValveChoiceHint = false;
             try
             {
                 LoadData(UpdateObject);
@@ -520,28 +585,24 @@ namespace RateController.Menu
 
         private void RefreshFlowMasterValveOptions(bool loadSavedState = false)
         {
-            gbFlowMasterValve.Enabled = (RelayTypeCountFromGrid(RelayTypes.FlowMaster) == 1);
+            // nothing switches by itself: 0 Main Valves = greyed, 1 = both choices,
+            // 2+ = 2-wire greyed unless it is the selected one (so the user can move to 3-wire)
+            int count = RelayTypeCountFromGrid(RelayTypes.FlowMaster);
 
-            if (gbFlowMasterValve.Enabled)
+            if (loadSavedState)
             {
-                if (loadSavedState)
+                if (SavedFlowMasterValveMode(cbModules.SelectedIndex) == FlowMasterValveMode.TwoWire)
                 {
-                    switch (SavedFlowMasterValveMode(cbModules.SelectedIndex))
-                    {
-                        case FlowMasterValveMode.TwoWire:
-                            rbFlowMaster2Wire.Checked = true;
-                            break;
-
-                        default:
-                            rbFlowMaster3Wire.Checked = true;
-                            break;
-                    }
+                    rbFlowMaster2Wire.Checked = true;
+                }
+                else
+                {
+                    rbFlowMaster3Wire.Checked = true;
                 }
             }
-            else
-            {
-                rbFlowMaster3Wire.Checked = true;
-            }
+
+            gbFlowMasterValve.Enabled = (count > 0);
+            rbFlowMaster2Wire.Enabled = (count == 1 || rbFlowMaster2Wire.Checked);
         }
 
         private void gbFlowMasterValve_Paint(object sender, PaintEventArgs e)

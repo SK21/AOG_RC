@@ -534,6 +534,18 @@
   <data name="lgHintNone" xml:space="preserve">
     <value>Nieużywany.</value>
   </data>
+  <data name="lgMainValve2WireNote" xml:space="preserve">
+    <value>Zawór główny: tryb 2-przewodowy działa tylko z jednym przekaźnikiem zaworu głównego; ten moduł ma {0}.</value>
+  </data>
+  <data name="lgMainValve2WireRefused" xml:space="preserve">
+    <value>Zawór główny jest ustawiony na 2-przewodowy, co działa tylko z jednym przekaźnikiem zaworu głównego. Ustaw zawór główny na 3-przewodowy lub użyj jednego przekaźnika zaworu głównego.</value>
+  </data>
+  <data name="lgHintMainValve2Wire" xml:space="preserve">
+    <value>2-przewodowy: jeden przekaźnik otwiera i zamyka zawór. Przykład: 2-przewodowy zawór kulowy z napędem.</value>
+  </data>
+  <data name="lgHintMainValve3Wire" xml:space="preserve">
+    <value>3-przewodowy: przekaźnik daje sygnał, zawór ma własne zasilanie. Przykład: 3-przewodowy zawór kulowy z napędem.</value>
+  </data>
   <data name="lgInvert" xml:space="preserve">
     <value>Odwróć</value>
   </data>
@@ -559,13 +571,13 @@
     <value>Zawór główny</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
-    <value>Zawór 2-przewodowy (jeden przekaźnik otwiera i zamyka)</value>
+    <value>2-przewodowy</value>
   </data>
   <data name="lgFlowMaster2WireInvert" xml:space="preserve">
     <value>Zawór 2-przewodowy (2 przekaźniki: FlowMaster otwiera, Invert_FlowMaster zamyka)</value>
   </data>
   <data name="lgFlowMaster3Wire" xml:space="preserve">
-    <value>Zawór 3-przewodowy (sygnał przekaźnika, zawór z własnym zasilaniem)</value>
+    <value>3-przewodowy</value>
   </data>
   <data name="lgJobs" xml:space="preserve">
     <value>Zadania</value>

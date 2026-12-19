@@ -279,6 +279,18 @@
   <data name="lgHintNone" xml:space="preserve">
     <value>Nincs használatban.</value>
   </data>
+  <data name="lgMainValve2WireNote" xml:space="preserve">
+    <value>Főszelep: a 2 vezetékes mód csak egy Főszelep relével működik; ennek a modulnak {0} van.</value>
+  </data>
+  <data name="lgMainValve2WireRefused" xml:space="preserve">
+    <value>A főszelep 2 vezetékesre van állítva, ami csak egy Főszelep relével működik. Állítsa a főszelepet 3 vezetékesre, vagy használjon egy Főszelep relét.</value>
+  </data>
+  <data name="lgHintMainValve2Wire" xml:space="preserve">
+    <value>2 vezetékes: egy relé nyitja és zárja a szelepet. Példa: 2 vezetékes motoros golyóscsap.</value>
+  </data>
+  <data name="lgHintMainValve3Wire" xml:space="preserve">
+    <value>3 vezetékes: a relé jelet ad, a szelepnek saját tápja van. Példa: 3 vezetékes motoros golyóscsap.</value>
+  </data>
   <data name="lgInvert" xml:space="preserve">
     <value>Invertálás</value>
   </data>
@@ -661,13 +673,13 @@
     <value>Főszelep</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
-    <value>2 vezetékes szelep (egy relé nyit és zár)</value>
+    <value>2 vezetékes</value>
   </data>
   <data name="lgFlowMaster2WireInvert" xml:space="preserve">
     <value>2 vezetékes szelep (2 relé: FlowMaster nyit, Invert_FlowMaster zár)</value>
   </data>
   <data name="lgFlowMaster3Wire" xml:space="preserve">
-    <value>3 vezetékes szelep (relé jel, szelep saját tápról)</value>
+    <value>3 vezetékes</value>
   </data>
   <data name="lgOnTime" xml:space="preserve">
     <value>Kényszerindítás időtartama</value>

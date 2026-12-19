@@ -459,6 +459,18 @@
   <data name="lgHintNone" xml:space="preserve">
     <value>Не используется.</value>
   </data>
+  <data name="lgMainValve2WireNote" xml:space="preserve">
+    <value>Главный клапан: 2-проводной режим работает только с одним реле главного клапана; у этого модуля их {0}.</value>
+  </data>
+  <data name="lgMainValve2WireRefused" xml:space="preserve">
+    <value>Главный клапан установлен как 2-проводной, что работает только с одним реле главного клапана. Установите главный клапан как 3-проводной или используйте одно реле главного клапана.</value>
+  </data>
+  <data name="lgHintMainValve2Wire" xml:space="preserve">
+    <value>2-проводной: одно реле открывает и закрывает клапан. Пример: 2-проводной шаровой кран с электроприводом.</value>
+  </data>
+  <data name="lgHintMainValve3Wire" xml:space="preserve">
+    <value>3-проводной: реле подаёт сигнал, у клапана своё питание. Пример: 3-проводной шаровой кран с электроприводом.</value>
+  </data>
   <data name="lgInvert" xml:space="preserve">
     <value>Инверт</value>
   </data>
@@ -484,13 +496,13 @@
     <value>Главный клапан</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
-    <value>2-проводной клапан (одно реле открывает и закрывает)</value>
+    <value>2-проводной</value>
   </data>
   <data name="lgFlowMaster2WireInvert" xml:space="preserve">
     <value>2-проводной клапан (2 реле: FlowMaster открывает, Invert_FlowMaster закрывает)</value>
   </data>
   <data name="lgFlowMaster3Wire" xml:space="preserve">
-    <value>3-проводной клапан (сигнал реле, клапан с собственным питанием)</value>
+    <value>3-проводной</value>
   </data>
   <data name="lgJobs" xml:space="preserve">
     <value>Задания</value>

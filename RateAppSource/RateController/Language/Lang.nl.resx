@@ -423,6 +423,18 @@
   <data name="lgHintNone" xml:space="preserve">
     <value>Niet gebruikt.</value>
   </data>
+  <data name="lgMainValve2WireNote" xml:space="preserve">
+    <value>Hoofdventiel: 2-draads werkt alleen met één hoofdventielrelais; deze module heeft er {0}.</value>
+  </data>
+  <data name="lgMainValve2WireRefused" xml:space="preserve">
+    <value>Het hoofdventiel staat op 2-draads, wat alleen werkt met één hoofdventielrelais. Zet het hoofdventiel op 3-draads, of gebruik één hoofdventielrelais.</value>
+  </data>
+  <data name="lgHintMainValve2Wire" xml:space="preserve">
+    <value>2-draads: één relais stuurt het ventiel open en dicht. Voorbeeld: een 2-draads gemotoriseerde kogelkraan.</value>
+  </data>
+  <data name="lgHintMainValve3Wire" xml:space="preserve">
+    <value>3-draads: het relais geeft een signaal, het ventiel heeft eigen voeding. Voorbeeld: een 3-draads gemotoriseerde kogelkraan.</value>
+  </data>
   <data name="lgInvert" xml:space="preserve">
     <value>Omkeren</value>
   </data>
@@ -451,13 +463,13 @@
     <value>Hoofdventiel</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
-    <value>2-draads ventiel (één relais opent en sluit)</value>
+    <value>2-draads</value>
   </data>
   <data name="lgFlowMaster2WireInvert" xml:space="preserve">
     <value>2-draads ventiel (2 relais: FlowMaster opent, Invert_FlowMaster sluit)</value>
   </data>
   <data name="lgFlowMaster3Wire" xml:space="preserve">
-    <value>3-draads ventiel (relaissignaal, ventiel eigen voeding)</value>
+    <value>3-draads</value>
   </data>
   <data name="lgJobs" xml:space="preserve">
     <value>taken</value>

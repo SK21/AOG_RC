@@ -288,6 +288,18 @@
   <data name="lgHintNone" xml:space="preserve">
     <value>Not used.</value>
   </data>
+  <data name="lgMainValve2WireNote" xml:space="preserve">
+    <value>Main valve: 2-wire works with one Main Valve relay only; this module has {0}.</value>
+  </data>
+  <data name="lgMainValve2WireRefused" xml:space="preserve">
+    <value>Main valve is set to 2-wire, which works with one Main Valve relay only. Set the main valve to 3-wire, or use one Main Valve relay.</value>
+  </data>
+  <data name="lgHintMainValve2Wire" xml:space="preserve">
+    <value>2-wire: one relay drives the valve open and closed. Example: a 2-wire motorized ball valve.</value>
+  </data>
+  <data name="lgHintMainValve3Wire" xml:space="preserve">
+    <value>3-wire: the relay gives a signal, the valve has its own power. Example: a 3-wire motorized ball valve.</value>
+  </data>
   <data name="lgInvert" xml:space="preserve">
     <value>Invert</value>
   </data>
@@ -316,13 +328,13 @@
     <value>Main Valve</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
-    <value>2-wire valve (single relay powers open and close)</value>
+    <value>2-wire</value>
   </data>
   <data name="lgFlowMaster2WireInvert" xml:space="preserve">
     <value>2-wire valve (2 relays: FlowMaster powers open, Invert_FlowMaster powers close)</value>
   </data>
   <data name="lgFlowMaster3Wire" xml:space="preserve">
-    <value>3-wire valve (relay signal, valve self-powered)</value>
+    <value>3-wire</value>
   </data>
   <data name="lgJobs" xml:space="preserve">
     <value>Jobs</value>

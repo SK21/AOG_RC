@@ -430,7 +430,7 @@ namespace RateController.Language {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to 2-wire valve (single relay powers open and close).
+        ///   Looks up a localized string similar to 2-wire.
         /// </summary>
         internal static string lgFlowMaster2Wire {
             get {
@@ -448,7 +448,7 @@ namespace RateController.Language {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to 3-wire valve (relay signal, valve self-powered).
+        ///   Looks up a localized string similar to 3-wire.
         /// </summary>
         internal static string lgFlowMaster3Wire {
             get {
@@ -637,6 +637,24 @@ namespace RateController.Language {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to 2-wire: one relay drives the valve open and closed. Example: a 2-wire motorized ball valve..
+        /// </summary>
+        internal static string lgHintMainValve2Wire {
+            get {
+                return ResourceManager.GetString("lgHintMainValve2Wire", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to 3-wire: the relay gives a signal, the valve has its own power. Example: a 3-wire motorized ball valve..
+        /// </summary>
+        internal static string lgHintMainValve3Wire {
+            get {
+                return ResourceManager.GetString("lgHintMainValve3Wire", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Follows the Master switch..
         /// </summary>
         internal static string lgHintMaster {
@@ -705,6 +723,24 @@ namespace RateController.Language {
         internal static string lgHintTramRight {
             get {
                 return ResourceManager.GetString("lgHintTramRight", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Main valve: 2-wire works with one Main Valve relay only; this module has {0}..
+        /// </summary>
+        internal static string lgMainValve2WireNote {
+            get {
+                return ResourceManager.GetString("lgMainValve2WireNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Main valve is set to 2-wire, which works with one Main Valve relay only. Set the main valve to 3-wire, or use one Main Valve relay..
+        /// </summary>
+        internal static string lgMainValve2WireRefused {
+            get {
+                return ResourceManager.GetString("lgMainValve2WireRefused", resourceCulture);
             }
         }
 
