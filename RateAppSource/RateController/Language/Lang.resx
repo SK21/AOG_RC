@@ -241,10 +241,10 @@
     <value>Hyd Up</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>On while its section is on. Number = the section.</value>
+    <value>On while its output is on. Number = the output: the section, or a group on the Booms page.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>On while its section is off. Example: the close side of a section valve.</value>
+    <value>On while its output is off. Example: the close side of a section valve.</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>On while master is on and, in Auto, the machine is moving. Example: a shut-off for the boom.</value>
@@ -1387,21 +1387,42 @@ This can't be undone.</value>
     <value>Boom</value>
   </data>
   <data name="lgPerStrip" xml:space="preserve">
-    <value>Shut-off per strip</value>
+    <value>Each section separate</value>
   </data>
   <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Sections changed: the sections of {0} no longer match the strips. Check the Booms page.</value>
+    <value>Sections changed: the groups of {0} no longer match the sections. Check the Booms page.</value>
   </data>
   <data name="lgBoomsHint" xml:space="preserve">
-    <value>Red booms no longer match the strips. Check their sections and Save.</value>
+    <value>Red booms no longer match the sections. Check their groups and Save.</value>
   </data>
   <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Untick Shut-off per strip on a boom, then tap between two strips to join or split them.</value>
+    <value>Untick Each section separate on a boom, then tap between two sections to group or split them.</value>
   </data>
   <data name="lgSwitchOnSections" xml:space="preserve">
     <value>Switch {0} is already used on the Sections page: {1}.</value>
   </data>
   <data name="lgSwitchOnBoom" xml:space="preserve">
     <value>Switch {0} is {1}&apos;s switch.</value>
+  </data>
+  <data name="lgHintOutput" xml:space="preserve">
+    <value>Output {0}: {1}.</value>
+  </data>
+  <data name="lgHintNoOutput" xml:space="preserve">
+    <value>No output {0}: the relay stays off.</value>
+  </data>
+  <data name="lgNoOutput" xml:space="preserve">
+    <value>no output</value>
+  </data>
+  <data name="lgOutputsChanged" xml:space="preserve">
+    <value>Saving changes what these relays drive:{0}Check the Relays page before operating. Save anyway?</value>
+  </data>
+  <data name="lgOutputLimit" xml:space="preserve">
+    <value>{0} outputs: at most {1}. Group more sections or use fewer booms.</value>
+  </data>
+  <data name="lgOutputsHidden" xml:space="preserve">
+    <value>Outputs {0} belong to booms with only disabled products (not drawn).</value>
+  </data>
+  <data name="lgPerProduct" xml:space="preserve">
+    <value>Outputs per product</value>
   </data>
 </root>

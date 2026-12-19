@@ -127,6 +127,9 @@ namespace RateController.Menu
             {
                 double Temp;
                 string val = DGV.Rows[e.RowIndex].Cells[e.ColumnIndex].EditedFormattedValue.ToString();
+
+                // the tapped row's hint, before the number pad opens
+                if (e.RowIndex >= 0) ShowTypeHint(DGV.Rows[e.RowIndex]);
                 switch (e.ColumnIndex)
                 {
                     case 1:
@@ -168,7 +171,29 @@ namespace RateController.Menu
                 RefreshFlowMasterValveOptions();
                 SetButtons(true);
             }
+            // the changed row (not while loading: every row changes then)
+            bool OneRow = !Initializing && e.RowIndex >= 0 && e.RowIndex < DGV.Rows.Count;
+            ShowTypeHint(OneRow ? DGV.Rows[e.RowIndex] : null);
+        }
+
+        // back in front (pages stay open behind each other): the hint again, the Booms or Sections page may have
+        // changed what an output drives
+        private void frmMenuRelays_Activated(object sender, EventArgs e)
+        {
             ShowTypeHint();
+        }
+
+        // what a Section row's Number drives (Booms_Option3_Output_Numbering.md § 2.5): "Output 4: Boom 2 (Seed),
+        // Section 1-3." or "No output 6: the relay stays off."; blank Number: nothing
+        private string OutputHint(DataGridViewRow Row)
+        {
+            string Result = "";
+            if (int.TryParse(Row.Cells[2].Value?.ToString(), out int Number) && Number >= 1)
+            {
+                string Drives = clsBooms.OutputText(Core.Booms.Items, Core.Sections.Count, Number - 1);
+                Result = Drives == "" ? string.Format(Lang.lgHintNoOutput, Number) : string.Format(Lang.lgHintOutput, Number, Drives);
+            }
+            return Result;
         }
 
         // not SelectionChanged: set from code (the reselect after Save) it fires before CurrentRow moves
@@ -178,12 +203,13 @@ namespace RateController.Menu
             ShowTypeHint();
         }
 
-        // what the selected row's type does, with an example (Slave + Invert gives a bypass valve as its example)
-        private void ShowTypeHint()
+        // what a row's type does, with an example (Slave + Invert gives a bypass valve as its example). Row: the row
+        // tapped or changed (the grid's current row can still be the old one then); null = the selected row.
+        private void ShowTypeHint(DataGridViewRow Row = null)
         {
             string Hint = "";
             bool ShowValve = ValveChoiceHint;
-            DataGridViewRow Row = DGV.CurrentRow;
+            if (Row == null) Row = DGV.CurrentRow;
             if (Row != null && Row.Index >= 0 && Row.Cells.Count > InvertColumn)
             {
                 RelayTypes Base = Core.RelayObjects.RelayTypeID(Row.Cells[1].Value?.ToString());
@@ -191,7 +217,7 @@ namespace RateController.Menu
                 switch (Base)
                 {
                     case RelayTypes.Section:
-                        Hint = Inv ? Lang.lgHintInvertSection : Lang.lgHintSection;
+                        Hint = (Inv ? Lang.lgHintInvertSection : Lang.lgHintSection) + Environment.NewLine + OutputHint(Row);
                         break;
 
                     case RelayTypes.FlowMaster:

@@ -496,10 +496,10 @@
     <value>Pagalba</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Įjungta, kol jos sekcija įjungta. Numeris = sekcija.</value>
+    <value>Įjungta, kol jos išvestis įjungta. Numeris = išvestis: sekcija arba grupė Strėlių puslapyje.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Įjungta, kol jos sekcija išjungta. Pavyzdys: sekcijos vožtuvo uždarymo pusė.</value>
+    <value>Įjungta, kol jos išvestis išjungta. Pavyzdys: sekcijos vožtuvo uždarymo pusė.</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Įjungta, kol master įjungtas ir, Auto režime, mašina juda. Pavyzdys: štangos uždarymo vožtuvas.</value>
@@ -1281,21 +1281,42 @@ Modulis nevaldo, kol atnaujinimas baigsis.</value>
     <value>Strėlė</value>
   </data>
   <data name="lgPerStrip" xml:space="preserve">
-    <value>Išjungimas pagal juostą</value>
+    <value>Kiekviena sekcija atskirai</value>
   </data>
   <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Sekcijos pakeistos: {0} sekcijos nebeatitinka juostų. Patikrinkite Strėlių puslapį.</value>
+    <value>Sekcijos pakeistos: {0} grupės nebeatitinka sekcijų. Patikrinkite Strėlių puslapį.</value>
   </data>
   <data name="lgBoomsHint" xml:space="preserve">
-    <value>Raudonos strėlės nebeatitinka juostų. Patikrinkite jų sekcijas ir išsaugokite.</value>
+    <value>Raudonos strėlės nebeatitinka sekcijų. Patikrinkite jų grupes ir išsaugokite.</value>
   </data>
   <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Atžymėkite Išjungimas pagal juostą, tada bakstelėkite tarp dviejų juostų, kad jas sujungtumėte ar atskirtumėte.</value>
+    <value>Atžymėkite Kiekviena sekcija atskirai, tada bakstelėkite tarp dviejų sekcijų, kad jas sugrupuotumėte ar atskirtumėte.</value>
   </data>
   <data name="lgSwitchOnSections" xml:space="preserve">
     <value>Jungiklis {0} jau naudojamas Sekcijų puslapyje: {1}.</value>
   </data>
   <data name="lgSwitchOnBoom" xml:space="preserve">
     <value>Jungiklis {0} yra {1} jungiklis.</value>
+  </data>
+  <data name="lgHintOutput" xml:space="preserve">
+    <value>Išvestis {0}: {1}.</value>
+  </data>
+  <data name="lgHintNoOutput" xml:space="preserve">
+    <value>Nėra išvesties {0}: relė lieka išjungta.</value>
+  </data>
+  <data name="lgNoOutput" xml:space="preserve">
+    <value>nėra išvesties</value>
+  </data>
+  <data name="lgOutputsChanged" xml:space="preserve">
+    <value>Išsaugojus pasikeis, ką valdo šios relės:{0}Prieš dirbdami patikrinkite Relių puslapį. Vis tiek išsaugoti?</value>
+  </data>
+  <data name="lgOutputLimit" xml:space="preserve">
+    <value>{0} išvestys: daugiausia {1}. Sugrupuokite daugiau sekcijų arba naudokite mažiau strėlių.</value>
+  </data>
+  <data name="lgOutputsHidden" xml:space="preserve">
+    <value>Išvestys {0} priklauso strėlėms, kurių visi produktai išjungti (nenupieštos).</value>
+  </data>
+  <data name="lgPerProduct" xml:space="preserve">
+    <value>Išvestys kiekvienam produktui</value>
   </data>
 </root>

@@ -37,11 +37,23 @@ namespace RateController.Menu
             {
                 // a switch that is a boom's switch: refused, nothing saved (one target per switch, booms plan § 3)
                 string Refused = BoomSwitchUsed();
+
+                // the section count sets the outputs of booms with each section separate (Booms_Option3_Output_Numbering.md):
+                // refused when it adds outputs over the limit (§ 6); Section relays whose output would drive something
+                // else are listed first, OK saves, Cancel saves nothing (§ 5.1)
+                int OldCount = Core.Sections.Count;
+                if (!int.TryParse(tbSectionCount.Text, out int NewCount) || NewCount < 0) NewCount = OldCount;
+                int After = clsBooms.OutputsOf(Core.Booms.Items, NewCount).Count;
+                if (Refused == "" && After > clsBooms.MaxOutputs && After > clsBooms.OutputsOf(Core.Booms.Items, OldCount).Count)
+                {
+                    Refused = string.Format(Lang.lgOutputLimit, After, clsBooms.MaxOutputs);
+                }
+
                 if (Refused != "")
                 {
                     Props.ShowMessage(Refused, this.Text, 15000);
                 }
-                else
+                else if (clsBooms.ConfirmOutputChanges(Core.Booms.Items, OldCount, Core.Booms.Items, NewCount))
                 {
                     SaveChanges();
                 }

@@ -14,22 +14,38 @@ namespace RateController.Classes
         public List<int> Products = new List<int>();    // product IDs, 0-based, no fans
         public List<int[]> Runs = new List<int[]>();    // { start, end } strip IDs, 0-based; empty = one section per strip
         public int SwitchID = -1;               // boom switch, 0-15 (shown 1-16), -1 = none
+        public bool PerProduct = false;         // Outputs per product: each group gives one output per product (Option 3 doc § 10)
 
         // the boom's sections as strip runs: the stored runs, or one per strip (follows the Sections page)
         public List<int[]> Sections()
+        {
+            return Sections(Core.Sections.Count);
+        }
+
+        // the same for a given section count (the Sections page's staged count)
+        public List<int[]> Sections(int SectionCount)
         {
             List<int[]> Result = Runs;
             if (Runs.Count == 0)
             {
                 Result = new List<int[]>();
-                int Count = Core.Sections.Count;
-                for (int i = 0; i < Count; i++)
+                for (int i = 0; i < SectionCount; i++)
                 {
                     Result.Add(new int[] { i, i });
                 }
             }
             return Result;
         }
+    }
+
+    // an output: one group of a boom (Design Docs\Booms_Option3_Output_Numbering.md § 1). A Section relay's
+    // Number is an output. Worked out from the booms and sections, never stored.
+    public class clsOutput
+    {
+        public int Boom;        // index in the boom list, 0-based
+        public int First;       // strips, 0-based
+        public int Last;
+        public int Product = -1;    // Outputs per product: the product it belongs to, 0-based; -1 = shared by the boom's products
     }
 
     public class clsBooms
@@ -65,6 +81,188 @@ namespace RateController.Classes
         public bool BoomSwitchOn(clsBoom Bm)
         {
             return Bm.SwitchID < 0 || Core.SwitchBox.SectionSwitchOn(Bm.SwitchID);
+        }
+
+        // ---- outputs (Booms_Option3_Output_Numbering.md) ----
+
+        // at most 128 outputs, as Section relay numbers (§ 6)
+        public static readonly int MaxOutputs = Props.MaxSections;
+
+        private List<clsOutput> cOutputs = null;
+        private int cOutputsCount = -1;
+
+        // the outputs, in order: Boom 1 first, each boom's groups left to right (§ 1.3). Booms with only disabled
+        // products count too, so disabling a product moves no numbers. Rebuilt after a boom or section count change.
+        public List<clsOutput> Outputs()
+        {
+            int Count = Core.Sections.Count;
+            if (cOutputs == null || cOutputsCount != Count)
+            {
+                cOutputs = OutputsOf(cBooms, Count);
+                cOutputsCount = Count;
+            }
+            return cOutputs;
+        }
+
+        public static List<clsOutput> OutputsOf(IList<clsBoom> Booms, int SectionCount)
+        {
+            List<clsOutput> Result = new List<clsOutput>();
+            for (int b = 0; b < Booms.Count; b++)
+            {
+                List<int[]> Runs = Booms[b].Sections(SectionCount).OrderBy(r => r[0]).ToList();
+                if (Booms[b].PerProduct)
+                {
+                    // product by product (product number order), each product's groups left to right (§ 10.3)
+                    foreach (int p in Booms[b].Products.OrderBy(p => p))
+                    {
+                        foreach (int[] Run in Runs)
+                        {
+                            Result.Add(new clsOutput { Boom = b, First = Run[0], Last = Run[1], Product = p });
+                        }
+                    }
+                }
+                else
+                {
+                    foreach (int[] Run in Runs)
+                    {
+                        Result.Add(new clsOutput { Boom = b, First = Run[0], Last = Run[1] });
+                    }
+                }
+            }
+            return Result;
+        }
+
+        // output o (0-based) is on: a strip of its group on, its boom not switched off and, with 2 or more booms, a
+        // product on its boom enabled. One boom keeps today's behaviour (relays follow the sections whatever the
+        // products are; decided 2026-12-19). No such output: off.
+        public bool OutputOn(int o)
+        {
+            bool Result = false;
+            List<clsOutput> Outs = Outputs();
+            if (o >= 0 && o < Outs.Count && SectionsReady())
+            {
+                clsOutput Ot = Outs[o];
+                clsBoom Bm = cBooms[Ot.Boom];
+                bool Products;
+                if (Ot.Product >= 0)
+                {
+                    Products = ProductApplying(Ot.Product);
+                }
+                else
+                {
+                    Products = cBooms.Count < 2 || Bm.Products.Any(p => Core.Products.Item(p).Enabled);
+                }
+                Result = Products && RunIsOn(new int[] { Ot.First, Ot.Last }) && BoomSwitchOn(Bm);
+            }
+            return Result;
+        }
+
+        // a per-product output's product (§ 10.4): enabled and its target rate (per area) above 0, so a 0 rate or a
+        // 0 map zone lets a clutch go off. Monitor only (Document Applied) doesn't control the rate: enabled is enough.
+        private static bool ProductApplying(int p)
+        {
+            clsProduct Prd = Core.Products.Item(p);
+            return Prd.Enabled && (Prd.AppMode == ApplicationMode.DocumentApplied || Prd.TargetRate() > 0);
+        }
+
+        // what output o (0-based) drives, for hints and messages: "Section 3" with one boom, else
+        // "Boom 2 (Seed, Fert), Section 1-3"; "" = no such output
+        public static string OutputText(IList<clsBoom> Booms, int SectionCount, int o)
+        {
+            string Result = "";
+            List<clsOutput> Outs = OutputsOf(Booms, SectionCount);
+            if (o >= 0 && o < Outs.Count)
+            {
+                clsOutput Ot = Outs[o];
+                string Range = (Ot.First + 1).ToString() + (Ot.Last > Ot.First ? "-" + (Ot.Last + 1).ToString() : "");
+                Result = Lang.lgSection + " " + Range;
+                if (Ot.Product >= 0)
+                {
+                    // per product: "Boom 2, Tank 2, Section 1-3"
+                    Result = Lang.lgBoom + " " + (Ot.Boom + 1).ToString() + ", " + Core.Products.Item(Ot.Product).ProductName + ", " + Result;
+                }
+                else if (Booms.Count > 1)
+                {
+                    clsBoom Bm = Booms[Ot.Boom];
+                    List<string> Names = Bm.Products.Where(p => Core.Products.Item(p).Enabled).Select(p => Core.Products.Item(p).ProductName).ToList();
+                    Result = Lang.lgBoom + " " + (Ot.Boom + 1).ToString() + " (" + (Names.Count > 0 ? string.Join(", ", Names) : "--") + "), " + Result;
+                }
+            }
+            return Result;
+        }
+
+        // output o drives the same thing before and after a Save: both missing, or both there with the same strips and
+        // - per product: the same product;
+        // - shared: at least one product on it both times (products joining or leaving a boom don't change its outputs)
+        private static bool SameOutput(List<clsOutput> OldOuts, IList<clsBoom> OldBooms, List<clsOutput> NewOuts, IList<clsBoom> NewBooms, int o)
+        {
+            bool Result;
+            bool InOld = o >= 0 && o < OldOuts.Count;
+            bool InNew = o >= 0 && o < NewOuts.Count;
+            if (!InOld || !InNew)
+            {
+                Result = InOld == InNew;
+            }
+            else
+            {
+                clsOutput Was = OldOuts[o];
+                clsOutput Now = NewOuts[o];
+                Result = Was.First == Now.First && Was.Last == Now.Last && (Was.Product >= 0) == (Now.Product >= 0);
+                if (Result)
+                {
+                    if (Was.Product >= 0)
+                    {
+                        Result = Was.Product == Now.Product;
+                    }
+                    else
+                    {
+                        Result = OldBooms[Was.Boom].Products.Intersect(NewBooms[Now.Boom].Products).Any();
+                    }
+                }
+            }
+            return Result;
+        }
+
+        // the Save check (§ 5.1): every Section relay whose output would drive something else, one line each
+        // ("M0 R4: Boom 2 (Seed), Section 1-3 -> Boom 1 (NH3), Section 4"); "" = nothing changes for a relay
+        public static string OutputChanges(IList<clsBoom> OldBooms, int OldCount, IList<clsBoom> NewBooms, int NewCount)
+        {
+            List<string> Lines = new List<string>();
+            List<clsOutput> OldOuts = OutputsOf(OldBooms, OldCount);
+            List<clsOutput> NewOuts = OutputsOf(NewBooms, NewCount);
+            foreach (clsRelay Rly in Core.RelayObjects.Items)
+            {
+                if ((Rly.Type == RelayTypes.Section || Rly.Type == RelayTypes.Invert_Section) && Rly.SectionID >= 0)
+                {
+                    int o = Rly.SectionID;
+                    if (!SameOutput(OldOuts, OldBooms, NewOuts, NewBooms, o))
+                    {
+                        string Was = OutputText(OldBooms, OldCount, o);
+                        string Now = OutputText(NewBooms, NewCount, o);
+                        Lines.Add("M" + Rly.ModuleID.ToString() + " R" + (Rly.ID + 1).ToString() + ": "
+                            + (Was == "" ? Lang.lgNoOutput : Was) + " -> " + (Now == "" ? Lang.lgNoOutput : Now));
+                    }
+                }
+            }
+            return string.Join("\n", Lines);
+        }
+
+        // asks before a Save that changes what Section relays drive (§ 5.1): true = go on (also when nothing changes)
+        public static bool ConfirmOutputChanges(IList<clsBoom> OldBooms, int OldCount, IList<clsBoom> NewBooms, int NewCount)
+        {
+            bool Result = true;
+            string Changes = OutputChanges(OldBooms, OldCount, NewBooms, NewCount);
+            if (Changes != "")
+            {
+                // the full-size box: one line per relay can be a long list
+                using (var Hlp = new frmMsgBox(string.Format(Lang.lgOutputsChanged, "\n" + Changes + "\n"), Lang.lgBooms))
+                {
+                    Hlp.TopMost = true;
+                    Hlp.ShowDialog();
+                    Result = Hlp.Result;
+                }
+            }
+            return Result;
         }
 
         // the boom (0-based ID) whose switch is Sw (0-15), -1 = none
@@ -120,6 +318,7 @@ namespace RateController.Classes
             try
             {
                 cBooms.Clear();
+                cOutputs = null;
                 int.TryParse(Props.GetProp("BoomCount"), out int Count);
                 if (Count > MaxBooms) Count = MaxBooms;
 
@@ -133,6 +332,7 @@ namespace RateController.Classes
                     Bm.Runs = ParseRuns(Props.GetProp(Key(b, "Sections")));
                     if (!int.TryParse(Props.GetProp(Key(b, "SwitchID")), out Bm.SwitchID)) Bm.SwitchID = -1;
                     if (Bm.SwitchID < -1 || Bm.SwitchID >= Props.MaxSwitches) Bm.SwitchID = -1;
+                    bool.TryParse(Props.GetProp(Key(b, "PerProduct")), out Bm.PerProduct);     // no key (older profile) = off
                     cBooms.Add(Bm);
                 }
 
@@ -284,6 +484,7 @@ namespace RateController.Classes
                         Props.SetProp(Key(b, "Products"), string.Join(",", Bm.Products.Select(p => (p + 1).ToString())));
                         Props.SetProp(Key(b, "Sections"), string.Join(",", Bm.Runs.Select(r => (r[0] + 1).ToString() + "-" + (r[1] + 1).ToString())));
                         Props.SetProp(Key(b, "SwitchID"), Bm.SwitchID.ToString());
+                        Props.SetProp(Key(b, "PerProduct"), Bm.PerProduct.ToString());
                     }
                     else
                     {
@@ -291,6 +492,7 @@ namespace RateController.Classes
                         Props.SetProp(Key(b, "Products"), "");
                         Props.SetProp(Key(b, "Sections"), "");
                         Props.SetProp(Key(b, "SwitchID"), "-1");
+                        Props.SetProp(Key(b, "PerProduct"), "False");
                     }
                 }
             }
@@ -304,6 +506,7 @@ namespace RateController.Classes
         public void SetBooms(List<clsBoom> NewBooms)
         {
             cBooms.Clear();
+            cOutputs = null;
             for (int b = 0; b < NewBooms.Count && b < MaxBooms; b++)
             {
                 NewBooms[b].ID = b;
@@ -413,6 +616,7 @@ namespace RateController.Classes
         private void SetDefault()
         {
             cBooms.Clear();
+            cOutputs = null;
             clsBoom Bm = new clsBoom();
             Bm.ID = 0;
             Bm.Name = "Boom 1";

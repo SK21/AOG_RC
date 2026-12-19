@@ -439,10 +439,10 @@
     <value>Hyd. Haut</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Activé tant que sa section est activée. Numéro = la section.</value>
+    <value>Activé tant que sa sortie est activée. Numéro = la sortie : la section, ou un groupe de la page Rampes.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Activé tant que sa section est désactivée. Exemple : le côté fermeture d&apos;une vanne de section.</value>
+    <value>Activé tant que sa sortie est désactivée. Exemple : le côté fermeture d&apos;une vanne de section.</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Activé tant que le master est activé et, en Auto, que la machine avance. Exemple : une coupure pour la rampe.</value>
@@ -1281,21 +1281,42 @@ Le module ne régule plus jusqu'à la fin de la mise à jour.</value>
     <value>Rampe</value>
   </data>
   <data name="lgPerStrip" xml:space="preserve">
-    <value>Coupure par bande</value>
+    <value>Chaque section séparée</value>
   </data>
   <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Tronçons modifiés : les tronçons de {0} ne correspondent plus aux bandes. Vérifiez la page Rampes.</value>
+    <value>Sections modifiées : les groupes de {0} ne correspondent plus aux sections. Vérifiez la page Rampes.</value>
   </data>
   <data name="lgBoomsHint" xml:space="preserve">
-    <value>Les rampes en rouge ne correspondent plus aux bandes. Vérifiez leurs tronçons et enregistrez.</value>
+    <value>Les rampes en rouge ne correspondent plus aux sections. Vérifiez leurs groupes et enregistrez.</value>
   </data>
   <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Décochez Coupure par bande sur une rampe, puis touchez entre deux bandes pour les joindre ou les séparer.</value>
+    <value>Décochez Chaque section séparée sur une rampe, puis touchez entre deux sections pour les grouper ou les séparer.</value>
   </data>
   <data name="lgSwitchOnSections" xml:space="preserve">
     <value>L&apos;interrupteur {0} est déjà utilisé sur la page Tronçons : {1}.</value>
   </data>
   <data name="lgSwitchOnBoom" xml:space="preserve">
     <value>L&apos;interrupteur {0} est celui de {1}.</value>
+  </data>
+  <data name="lgHintOutput" xml:space="preserve">
+    <value>Sortie {0} : {1}.</value>
+  </data>
+  <data name="lgHintNoOutput" xml:space="preserve">
+    <value>Pas de sortie {0} : le relais reste désactivé.</value>
+  </data>
+  <data name="lgNoOutput" xml:space="preserve">
+    <value>pas de sortie</value>
+  </data>
+  <data name="lgOutputsChanged" xml:space="preserve">
+    <value>L&apos;enregistrement change ce que ces relais commandent :{0}Vérifiez la page Relais avant de travailler. Enregistrer quand même ?</value>
+  </data>
+  <data name="lgOutputLimit" xml:space="preserve">
+    <value>{0} sorties : {1} au maximum. Groupez plus de sections ou utilisez moins de rampes.</value>
+  </data>
+  <data name="lgOutputsHidden" xml:space="preserve">
+    <value>Les sorties {0} appartiennent à des rampes dont tous les produits sont désactivés (non dessinées).</value>
+  </data>
+  <data name="lgPerProduct" xml:space="preserve">
+    <value>Sorties par produit</value>
   </data>
 </root>

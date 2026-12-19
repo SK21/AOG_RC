@@ -412,10 +412,10 @@
     <value>Гидравлика вверх</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Включено, пока его секция включена. Номер = секция.</value>
+    <value>Включено, пока его выход включён. Номер = выход: секция или группа на странице Штанги.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Включено, пока его секция выключена. Пример: закрывающая сторона клапана секции.</value>
+    <value>Включено, пока его выход выключен. Пример: закрывающая сторона клапана секции.</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Включено, пока master включен и, в режиме Auto, машина движется. Пример: отсечной клапан штанги.</value>
@@ -1281,21 +1281,42 @@
     <value>Штанга</value>
   </data>
   <data name="lgPerStrip" xml:space="preserve">
-    <value>Отключение по полосам</value>
+    <value>Каждая секция отдельно</value>
   </data>
   <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Секции изменены: секции {0} больше не совпадают с полосами. Проверьте страницу Штанги.</value>
+    <value>Секции изменены: группы {0} больше не совпадают с секциями. Проверьте страницу Штанги.</value>
   </data>
   <data name="lgBoomsHint" xml:space="preserve">
-    <value>Красные штанги больше не совпадают с полосами. Проверьте их секции и сохраните.</value>
+    <value>Красные штанги больше не совпадают с секциями. Проверьте их группы и сохраните.</value>
   </data>
   <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Снимите Отключение по полосам у штанги, затем нажмите между двумя полосами, чтобы объединить или разделить их.</value>
+    <value>Снимите Каждая секция отдельно у штанги, затем нажмите между двумя секциями, чтобы сгруппировать или разделить их.</value>
   </data>
   <data name="lgSwitchOnSections" xml:space="preserve">
     <value>Переключатель {0} уже используется на странице Секции: {1}.</value>
   </data>
   <data name="lgSwitchOnBoom" xml:space="preserve">
     <value>Переключатель {0} — переключатель {1}.</value>
+  </data>
+  <data name="lgHintOutput" xml:space="preserve">
+    <value>Выход {0}: {1}.</value>
+  </data>
+  <data name="lgHintNoOutput" xml:space="preserve">
+    <value>Нет выхода {0}: реле остаётся выключенным.</value>
+  </data>
+  <data name="lgNoOutput" xml:space="preserve">
+    <value>нет выхода</value>
+  </data>
+  <data name="lgOutputsChanged" xml:space="preserve">
+    <value>Сохранение изменит то, чем управляют эти реле:{0}Перед работой проверьте страницу Реле. Всё равно сохранить?</value>
+  </data>
+  <data name="lgOutputLimit" xml:space="preserve">
+    <value>{0} выходов: не более {1}. Сгруппируйте больше секций или используйте меньше штанг.</value>
+  </data>
+  <data name="lgOutputsHidden" xml:space="preserve">
+    <value>Выходы {0} относятся к штангам, у которых все продукты отключены (не показаны).</value>
+  </data>
+  <data name="lgPerProduct" xml:space="preserve">
+    <value>Выходы по продуктам</value>
   </data>
 </root>

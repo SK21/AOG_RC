@@ -232,10 +232,10 @@
     <value>Órák</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Be, amíg a szakasza be van kapcsolva. Szám = a szakasz.</value>
+    <value>Be, amíg a kimenete be van kapcsolva. Szám = a kimenet: a szakasz vagy egy csoport a Keretek oldalon.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Be, amíg a szakasza ki van kapcsolva. Példa: egy szakaszszelep záró oldala.</value>
+    <value>Be, amíg a kimenete ki van kapcsolva. Példa: egy szakaszszelep záró oldala.</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Be, amíg a master be van kapcsolva és, Auto módban, a gép halad. Példa: a keret elzárója.</value>
@@ -1281,21 +1281,42 @@ A modul a frissítés végéig nem szabályoz.</value>
     <value>Keret</value>
   </data>
   <data name="lgPerStrip" xml:space="preserve">
-    <value>Elzárás sávonként</value>
+    <value>Minden szakasz külön</value>
   </data>
   <data name="lgBoomsCheck" xml:space="preserve">
-    <value>A szakaszok megváltoztak: {0} szakaszai már nem illeszkednek a sávokhoz. Ellenőrizze a Keretek oldalt.</value>
+    <value>A szakaszok megváltoztak: {0} csoportjai már nem illeszkednek a szakaszokhoz. Ellenőrizze a Keretek oldalt.</value>
   </data>
   <data name="lgBoomsHint" xml:space="preserve">
-    <value>A piros keretek már nem illeszkednek a sávokhoz. Ellenőrizze a szakaszaikat, és mentsen.</value>
+    <value>A piros keretek már nem illeszkednek a szakaszokhoz. Ellenőrizze a csoportjaikat, és mentsen.</value>
   </data>
   <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Vegye ki az Elzárás sávonként jelölést, majd koppintson két sáv közé az összevonáshoz vagy szétválasztáshoz.</value>
+    <value>Vegye ki a Minden szakasz külön jelölést, majd koppintson két szakasz közé a csoportosításhoz vagy szétválasztáshoz.</value>
   </data>
   <data name="lgSwitchOnSections" xml:space="preserve">
     <value>A(z) {0}. kapcsoló már használatban van a Szakaszok oldalon: {1}.</value>
   </data>
   <data name="lgSwitchOnBoom" xml:space="preserve">
     <value>A(z) {0}. kapcsoló a(z) {1} kapcsolója.</value>
+  </data>
+  <data name="lgHintOutput" xml:space="preserve">
+    <value>{0}. kimenet: {1}.</value>
+  </data>
+  <data name="lgHintNoOutput" xml:space="preserve">
+    <value>Nincs {0}. kimenet: a relé kikapcsolva marad.</value>
+  </data>
+  <data name="lgNoOutput" xml:space="preserve">
+    <value>nincs kimenet</value>
+  </data>
+  <data name="lgOutputsChanged" xml:space="preserve">
+    <value>A mentés megváltoztatja, mit kapcsolnak ezek a relék:{0}Munka előtt ellenőrizze a Relék oldalt. Mégis menti?</value>
+  </data>
+  <data name="lgOutputLimit" xml:space="preserve">
+    <value>{0} kimenet: legfeljebb {1}. Csoportosítson több szakaszt, vagy használjon kevesebb keretet.</value>
+  </data>
+  <data name="lgOutputsHidden" xml:space="preserve">
+    <value>A(z) {0} kimenetek csak letiltott termékekkel rendelkező keretekhez tartoznak (nincsenek megrajzolva).</value>
+  </data>
+  <data name="lgPerProduct" xml:space="preserve">
+    <value>Kimenetek termékenként</value>
   </data>
 </root>

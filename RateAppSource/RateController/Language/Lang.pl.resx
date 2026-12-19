@@ -487,10 +487,10 @@
     <value>Pomoc</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Włączony, gdy jego sekcja jest włączona. Numer = sekcja.</value>
+    <value>Włączony, gdy jego wyjście jest włączone. Numer = wyjście: sekcja lub grupa na stronie Belki.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Włączony, gdy jego sekcja jest wyłączona. Przykład: strona zamykania zaworu sekcji.</value>
+    <value>Włączony, gdy jego wyjście jest wyłączone. Przykład: strona zamykania zaworu sekcji.</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Włączony, gdy master jest włączony i, w trybie Auto, maszyna jedzie. Przykład: odcięcie dla belki.</value>
@@ -1281,21 +1281,42 @@ Moduł nie steruje do końca aktualizacji.</value>
     <value>Belka</value>
   </data>
   <data name="lgPerStrip" xml:space="preserve">
-    <value>Odcięcie na pas</value>
+    <value>Każda sekcja osobno</value>
   </data>
   <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Sekcje zmienione: sekcje {0} nie pasują już do pasów. Sprawdź stronę Belki.</value>
+    <value>Sekcje zmienione: grupy {0} nie pasują już do sekcji. Sprawdź stronę Belki.</value>
   </data>
   <data name="lgBoomsHint" xml:space="preserve">
-    <value>Czerwone belki nie pasują już do pasów. Sprawdź ich sekcje i zapisz.</value>
+    <value>Czerwone belki nie pasują już do sekcji. Sprawdź ich grupy i zapisz.</value>
   </data>
   <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Odznacz Odcięcie na pas przy belce, potem dotknij między dwoma pasami, aby je połączyć lub rozdzielić.</value>
+    <value>Odznacz Każda sekcja osobno przy belce, potem dotknij między dwiema sekcjami, aby je zgrupować lub rozdzielić.</value>
   </data>
   <data name="lgSwitchOnSections" xml:space="preserve">
     <value>Przełącznik {0} jest już używany na stronie Sekcje: {1}.</value>
   </data>
   <data name="lgSwitchOnBoom" xml:space="preserve">
     <value>Przełącznik {0} jest przełącznikiem {1}.</value>
+  </data>
+  <data name="lgHintOutput" xml:space="preserve">
+    <value>Wyjście {0}: {1}.</value>
+  </data>
+  <data name="lgHintNoOutput" xml:space="preserve">
+    <value>Brak wyjścia {0}: przekaźnik pozostaje wyłączony.</value>
+  </data>
+  <data name="lgNoOutput" xml:space="preserve">
+    <value>brak wyjścia</value>
+  </data>
+  <data name="lgOutputsChanged" xml:space="preserve">
+    <value>Zapis zmieni to, czym sterują te przekaźniki:{0}Przed pracą sprawdź stronę Przekaźniki. Zapisać mimo to?</value>
+  </data>
+  <data name="lgOutputLimit" xml:space="preserve">
+    <value>{0} wyjść: najwyżej {1}. Zgrupuj więcej sekcji lub użyj mniej belek.</value>
+  </data>
+  <data name="lgOutputsHidden" xml:space="preserve">
+    <value>Wyjścia {0} należą do belek, których wszystkie produkty są wyłączone (nie rysowane).</value>
+  </data>
+  <data name="lgPerProduct" xml:space="preserve">
+    <value>Wyjścia na produkt</value>
   </data>
 </root>

@@ -289,13 +289,17 @@ namespace RateController.Classes
                             break;
 
                         case RelayTypes.Section:
-                            state = (Rly.SectionID >= 0 && (Core.Sections.Item(Rly.SectionID).IsON || CalibratingModule));
+                            // Number = an output (Booms_Option3_Output_Numbering.md § 2): without booms output n = section n.
+                            // Calibration forces it on whatever the output's state (§ 2.7).
+                            state = (Rly.SectionID >= 0 && (Core.Booms.OutputOn(Rly.SectionID) || CalibratingModule));
                             break;
 
                         case RelayTypes.Invert_Section:
                             // "not Section", also while calibrating: off while the module calibrates, as the other
-                            // inverted types (user 2026-12-18, Relay_Types_Simplification_Plan.md § 5.1). No section: off.
-                            state = (Rly.SectionID >= 0 && !(Core.Sections.Item(Rly.SectionID).IsON || CalibratingModule));
+                            // inverted types (user 2026-12-18, Relay_Types_Simplification_Plan.md § 5.1). No section or
+                            // no such output: off (Booms_Option3_Output_Numbering.md § 2.5).
+                            state = (Rly.SectionID >= 0 && Rly.SectionID < Core.Booms.Outputs().Count
+                                && !(Core.Booms.OutputOn(Rly.SectionID) || CalibratingModule));
                             break;
 
                         case RelayTypes.HydUp:

@@ -16,10 +16,12 @@ namespace RateController.Menu
     // behaviour). Changes are staged here and applied on Save.
     public partial class frmMenuBooms : Form
     {
-        private const int BarH = 30;
-        private const int BoomH = LabelH + LabelGap + BarH + 4;     // name line, dead gap, bar, gap to the next boom
-        private const int LabelGap = 8;         // between the name line and the bar: a tap here does nothing
-        private const int LabelH = 24;
+        // 5 booms + the ruler fill the panel (372): BoomH stays 66 with the products line added (Option 3 doc § 10.5)
+        private const int BarH = 20;
+        private const int BoomH = LabelH + ProductsH + LabelGap + BarH + 2;     // name line, products line, gap, bar, gap to the next boom
+        private const int LabelGap = 4;         // between the products line and the bar: a tap here does nothing
+        private const int LabelH = 22;
+        private const int ProductsH = 18;       // Outputs per product tick and the boom's products: a tap on the tick toggles it
         private const int MinColW = 30;
         private const int RulerH = 40;
         private const int SwitchW = 110;        // "Switch: n" at the right end of the name line: a tap opens the number pad
@@ -34,6 +36,8 @@ namespace RateController.Menu
         private string LoadedFingerprint = "";
         private frmMenu MainMenu;
         private bool[] Mismatch = new bool[clsBooms.MaxBooms];          // stored sections don't fit the strips: drawn red until Save
+        private bool[] PerProduct = new bool[clsBooms.MaxBooms];        // Outputs per product
+        private int[] PerProductRight = new int[clsBooms.MaxBooms];     // right end of the tick and its text, from the last paint
         private bool[] PerStrip = new bool[clsBooms.MaxBooms];
         private int[] ProductBoom = new int[clsBooms.MaxBoomProducts];   // 1-based boom number
         private List<int[]> RowStrips = new List<int[]>();               // { first, last } strip of each column, 0-based
@@ -67,10 +71,17 @@ namespace RateController.Menu
 
                 if (Refused == "")
                 {
-                    Core.Booms.SetBooms(BuildBooms());
-                    Core.Booms.Save();
-                    SetButtons(false);
-                    UpdateForm();
+                    // Section relays whose output would drive something else: listed, OK saves, Cancel keeps the
+                    // page as it is, unsaved (Booms_Option3_Output_Numbering.md § 5.1)
+                    List<clsBoom> NewBooms = BuildBooms();
+                    int Count = Core.Sections.Count;
+                    if (clsBooms.ConfirmOutputChanges(Core.Booms.Items, Count, NewBooms, Count))
+                    {
+                        Core.Booms.SetBooms(NewBooms);
+                        Core.Booms.Save();
+                        SetButtons(false);
+                        UpdateForm();
+                    }
                 }
                 else
                 {
@@ -92,6 +103,7 @@ namespace RateController.Menu
                 clsBoom Bm = new clsBoom();
                 Bm.Name = Lang.lgBoom + " " + (NewBooms.Count + 1).ToString();
                 Bm.SwitchID = BoomSwitch[b];
+                Bm.PerProduct = PerProduct[b];
                 for (int p = 0; p < ProductBoom.Length; p++)
                 {
                     if (ProductBoom[p] == b + 1) Bm.Products.Add(p);
@@ -133,9 +145,23 @@ namespace RateController.Menu
                     {
                         if (form.ShowDialog() == DialogResult.OK)
                         {
+                            // refused when it would take the outputs over the limit (a moved product can bring back a
+                            // boom with each section separate)
+                            int Was = ProductBoom[e.RowIndex];
+                            int Before = StagedOutputs();
                             ProductBoom[e.RowIndex] = (int)form.ReturnValue;
-                            SetButtons(true);
+                            string Refused = OutputLimitRefused(Before);
+                            if (Refused == "")
+                            {
+                                SetButtons(true);
+                            }
+                            else
+                            {
+                                ProductBoom[e.RowIndex] = Was;
+                                Props.ShowMessage(Refused, Lang.lgBooms, 15000);
+                            }
                             ShowProducts();
+                            SetHint();
                             pnlBooms.Invalidate();
                         }
                     }
@@ -282,12 +308,44 @@ namespace RateController.Menu
                     }
                     else if (InSlot < LabelH)
                     {
-                        // name line: Per strip on / off; off starts with one section per column
+                        // name line: Per strip on / off; off starts with one section per column. Refused over the output limit.
+                        bool[] WasJoined = JoinRight[b];
+                        int Before = StagedOutputs();
                         PerStrip[b] = !PerStrip[b];
                         if (!PerStrip[b]) JoinRight[b] = new bool[Math.Max(n - 1, 0)];
-                        SetButtons(true);
+                        string Refused = OutputLimitRefused(Before);
+                        if (Refused == "")
+                        {
+                            SetButtons(true);
+                        }
+                        else
+                        {
+                            PerStrip[b] = !PerStrip[b];
+                            JoinRight[b] = WasJoined;
+                            Props.ShowMessage(Refused, Lang.lgBooms, 15000);
+                        }
                     }
-                    else if (InSlot >= LabelH + LabelGap && InSlot < LabelH + LabelGap + BarH && !PerStrip[b])
+                    else if (InSlot < LabelH + ProductsH)
+                    {
+                        // products line: only the tick and its text toggle Outputs per product (refused over the limit);
+                        // the product names do nothing (products are moved in the grid above)
+                        if (e.X <= PerProductRight[b])
+                        {
+                            int Before = StagedOutputs();
+                            PerProduct[b] = !PerProduct[b];
+                            string Refused = OutputLimitRefused(Before);
+                            if (Refused == "")
+                            {
+                                SetButtons(true);
+                            }
+                            else
+                            {
+                                PerProduct[b] = !PerProduct[b];
+                                Props.ShowMessage(Refused, Lang.lgBooms, 15000);
+                            }
+                        }
+                    }
+                    else if (InSlot >= LabelH + ProductsH + LabelGap && InSlot < LabelH + ProductsH + LabelGap + BarH && !PerStrip[b])
                     {
                         // a bar: the nearest line joins / splits; the left half of a cell works its left line, the
                         // right half its right line. No change with Per strip on (the lines are greyed).
@@ -298,8 +356,19 @@ namespace RateController.Menu
                             int Edge = (x % ColW < ColW / 2) ? c - 1 : c;     // the line between column Edge and Edge + 1
                             if (Edge >= 0 && Edge < n - 1)
                             {
+                                // a split refused over the output limit
+                                int Before = StagedOutputs();
                                 JoinRight[b][Edge] = !JoinRight[b][Edge];
-                                SetButtons(true);
+                                string Refused = OutputLimitRefused(Before);
+                                if (Refused == "")
+                                {
+                                    SetButtons(true);
+                                }
+                                else
+                                {
+                                    JoinRight[b][Edge] = !JoinRight[b][Edge];
+                                    Props.ShowMessage(Refused, Lang.lgBooms, 15000);
+                                }
                             }
                         }
                     }
@@ -338,13 +407,17 @@ namespace RateController.Menu
                     g.DrawString(Width, DrawFont, Brushes.Black, new RectangleF(R.X, R.Y + R.Height / 2, R.Width, R.Height / 2), Centre);
                 }
 
+                // the staged outputs: their numbers go in the groups (Booms_Option3_Output_Numbering.md § 4)
+                List<int> Saved = UsedBooms();
+                List<clsOutput> Outs = clsBooms.OutputsOf(BuildBooms(), Core.Sections.Count);
+
                 List<int> Used = ShownBooms();
                 for (int Slot = 0; Slot < Used.Count; Slot++)
                 {
                     int b = Used[Slot];
                     int Top = RulerH + Slot * BoomH;
 
-                    // name line (fixed, not scrolled): Boom n, the Per strip box, its products
+                    // name line (fixed, not scrolled): Boom n, the Each section separate box, the switch
                     string BoomName = Lang.lgBoom + " " + (b + 1).ToString();
                     int NameW = (int)g.MeasureString(BoomName, DrawFontBold).Width;
                     int TextY = Top + (LabelH - DrawFont.Height) / 2;
@@ -352,14 +425,23 @@ namespace RateController.Menu
                     g.DrawString(BoomName, DrawFontBold, Mismatch[b] ? Brushes.Red : Brushes.Black, 2, TextY);
                     ControlPaint.DrawCheckBox(g, Box, PerStrip[b] ? ButtonState.Checked | ButtonState.Flat : ButtonState.Flat);
                     g.DrawString(Lang.lgPerStrip, DrawFont, Brushes.Black, Box.Right + 3, TextY);
+                    int SwitchX = pnlBooms.ClientSize.Width - SwitchW;
+
+                    // products line: the Outputs per product tick, then the boom's products (Option 3 doc § 10.5)
+                    int LineTop = Top + LabelH;
+                    int LineY = LineTop + (ProductsH - DrawFont.Height) / 2;
+                    Rectangle PBox = new Rectangle(4, LineTop + (ProductsH - 15) / 2, 15, 15);
+                    ControlPaint.DrawCheckBox(g, PBox, PerProduct[b] ? ButtonState.Checked | ButtonState.Flat : ButtonState.Flat);
+                    string Tick = Lang.lgPerProduct + ":";
+                    SizeF TickSize = g.MeasureString(Tick, DrawFont);
+                    g.DrawString(Tick, DrawFont, Brushes.Black, PBox.Right + 3, LineY);
+                    PerProductRight[b] = PBox.Right + 3 + (int)TickSize.Width;
                     string Products = string.Join(", ", Enumerable.Range(0, ProductBoom.Length)
                         .Where(p => ProductBoom[p] == b + 1 && ProductEnabled(p)).Select(p => Core.Products.Item(p).ProductName));
-                    SizeF PerSize = g.MeasureString(Lang.lgPerStrip, DrawFont);
-                    float ProductsX = Box.Right + 3 + PerSize.Width + 10;
-                    int SwitchX = pnlBooms.ClientSize.Width - SwitchW;
+                    float ProductsX = PerProductRight[b] + 6;
                     using (StringFormat Clip = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap })
                     {
-                        g.DrawString(Products, DrawFont, Brushes.DarkBlue, new RectangleF(ProductsX, TextY, Math.Max(SwitchX - 6 - ProductsX, 0), LabelH), Clip);
+                        g.DrawString(Products, DrawFont, Brushes.DarkBlue, new RectangleF(ProductsX, LineY, Math.Max(pnlBooms.ClientSize.Width - 4 - ProductsX, 0), ProductsH), Clip);
                     }
 
                     // the boom switch, at the right end: "Switch: n", "Switch: -" for none
@@ -369,13 +451,18 @@ namespace RateController.Menu
                     g.DrawRectangle(Pens.Gray, SwitchBox);
                     g.DrawString(SwitchText, DrawFont, Brushes.Black, SwitchBox, Centre);
 
-                    int BarTop = Top + LabelH + LabelGap;
+                    int BarTop = Top + LabelH + ProductsH + LabelGap;
 
-                    // sections: one cell over their columns, numbered left to right
-                    int Number = 0;
+                    // groups: one cell over their columns, with their output numbers ("4"; "4-6" for a zone with each
+                    // section separate; "4, 6, 8" with Outputs per product and more than one group)
+                    int SavedID = Saved.IndexOf(b);
                     foreach (int[] Sec in Sections(b))
                     {
-                        Number++;
+                        int S0 = RowStrips[Sec[0]][0];
+                        int S1 = RowStrips[Sec[1]][1];
+                        List<int> Nums = Enumerable.Range(0, Outs.Count)
+                            .Where(o => Outs[o].Boom == SavedID && Outs[o].First >= S0 && Outs[o].Last <= S1).Select(o => o + 1).ToList();
+                        string Number = Ranges(Nums);
                         Rectangle R = new Rectangle(Sec[0] * ColW - ScrollX + 1, BarTop, (Sec[1] - Sec[0] + 1) * ColW - 2, BarH - 1);
                         g.FillRectangle(Brushes.LightGreen, R);
                         g.DrawRectangle(PerStrip[b] ? Pens.Gray : Pens.Black, R);
@@ -393,10 +480,7 @@ namespace RateController.Menu
                                 }
                             }
                         }
-                        else
-                        {
-                            g.DrawString(Number.ToString(), DrawFont, Brushes.Black, R, Centre);
-                        }
+                        g.DrawString(Number, DrawFont, Brushes.Black, R, Centre);
                     }
 
                     // doesn't fit the strips: a red outline around the whole bar until Save
@@ -563,10 +647,18 @@ namespace RateController.Menu
                 ProductBoom[p] = (Bm == null) ? 1 : Bm.ID + 1;
             }
 
-            for (int b = 0; b < clsBooms.MaxBooms; b++) BoomSwitch[b] = -1;
+            for (int b = 0; b < clsBooms.MaxBooms; b++)
+            {
+                BoomSwitch[b] = -1;
+                PerProduct[b] = false;
+            }
             foreach (clsBoom Bm in Core.Booms.Items)
             {
-                if (Bm.ID < clsBooms.MaxBooms) BoomSwitch[Bm.ID] = Bm.SwitchID;
+                if (Bm.ID < clsBooms.MaxBooms)
+                {
+                    BoomSwitch[Bm.ID] = Bm.SwitchID;
+                    PerProduct[Bm.ID] = Bm.PerProduct;
+                }
             }
 
             // a boom whose stored sections don't fit the strips / zones is drawn red (the Sections page already said so):
@@ -592,9 +684,59 @@ namespace RateController.Menu
             ShowProducts();
             SetColumns();
             pnlBooms.Invalidate();
-            // a boom that doesn't fit the strips: what to do; otherwise how to join strips
-            lbHint.Text = ShownBooms().Any(b => Mismatch[b]) ? Lang.lgBoomsHint : Lang.lgBoomsUsage;
+            SetHint();
             Initializing = false;
+        }
+
+        // the hint: a boom that doesn't fit the strips: what to do; outputs of booms not drawn (only disabled
+        // products): their numbers; otherwise how to group sections
+        private void SetHint()
+        {
+            string Hint = Lang.lgBoomsUsage;
+            List<int> Shown = ShownBooms();
+            if (Shown.Any(b => Mismatch[b]))
+            {
+                Hint = Lang.lgBoomsHint;
+            }
+            else
+            {
+                List<int> Saved = UsedBooms();
+                List<clsOutput> Outs = clsBooms.OutputsOf(BuildBooms(), Core.Sections.Count);
+                List<int> Hidden = Enumerable.Range(0, Outs.Count).Where(o => !Shown.Contains(Saved[Outs[o].Boom])).Select(o => o + 1).ToList();
+                if (Hidden.Count > 0) Hint = string.Format(Lang.lgOutputsHidden, Ranges(Hidden));
+            }
+            lbHint.Text = Hint;
+        }
+
+        // 1, 2, 3, 5 -> "1-3, 5"
+        private static string Ranges(List<int> Numbers)
+        {
+            List<string> Parts = new List<string>();
+            int i = 0;
+            while (i < Numbers.Count)
+            {
+                int j = i;
+                while (j + 1 < Numbers.Count && Numbers[j + 1] == Numbers[j] + 1) j++;
+                Parts.Add(j > i ? Numbers[i].ToString() + "-" + Numbers[j].ToString() : Numbers[i].ToString());
+                i = j + 1;
+            }
+            return string.Join(", ", Parts);
+        }
+
+        // the number of outputs the staged drawing gives
+        private int StagedOutputs()
+        {
+            return clsBooms.OutputsOf(BuildBooms(), Core.Sections.Count).Count;
+        }
+
+        // over the output limit (§ 6) after an edit that added outputs: the message, else "". An edit that doesn't add
+        // any is allowed, so a setup already over the limit can be brought back under it.
+        private string OutputLimitRefused(int Before)
+        {
+            string Result = "";
+            int After = StagedOutputs();
+            if (After > clsBooms.MaxOutputs && After > Before) Result = string.Format(Lang.lgOutputLimit, After, clsBooms.MaxOutputs);
+            return Result;
         }
 
         // why boom b (0-based) can't have switch Sw (0-15): used on the Sections page or by another boom on this page;

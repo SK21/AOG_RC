@@ -380,10 +380,10 @@
     <value>Hyd. auf</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Ein, solange seine Teilbreite ein ist. Nummer = die Teilbreite.</value>
+    <value>Ein, solange sein Ausgang ein ist. Nummer = der Ausgang: die Teilbreite oder eine Gruppe auf der Ausleger-Seite.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Ein, solange seine Teilbreite aus ist. Beispiel: die Schließseite eines Teilbreitenventils.</value>
+    <value>Ein, solange sein Ausgang aus ist. Beispiel: die Schließseite eines Teilbreitenventils.</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Ein, solange Master ein ist und, in Auto, die Maschine fährt. Beispiel: eine Absperrung für das Gestänge.</value>
@@ -1282,21 +1282,42 @@ Das Modul regelt nicht, bis das Update fertig ist.</value>
     <value>Ausleger</value>
   </data>
   <data name="lgPerStrip" xml:space="preserve">
-    <value>Abschaltung je Streifen</value>
+    <value>Jede Teilbreite einzeln</value>
   </data>
   <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Teilbreiten geändert: die Abschnitte von {0} passen nicht mehr zu den Streifen. Bitte die Ausleger-Seite prüfen.</value>
+    <value>Teilbreiten geändert: die Gruppen von {0} passen nicht mehr zu den Teilbreiten. Bitte die Ausleger-Seite prüfen.</value>
   </data>
   <data name="lgBoomsHint" xml:space="preserve">
-    <value>Rote Ausleger passen nicht mehr zu den Streifen. Abschnitte prüfen und speichern.</value>
+    <value>Rote Ausleger passen nicht mehr zu den Teilbreiten. Gruppen prüfen und speichern.</value>
   </data>
   <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Abschaltung je Streifen am Ausleger abwählen, dann zwischen zwei Streifen tippen, um sie zu verbinden oder zu trennen.</value>
+    <value>Jede Teilbreite einzeln am Ausleger abwählen, dann zwischen zwei Teilbreiten tippen, um sie zu gruppieren oder zu trennen.</value>
   </data>
   <data name="lgSwitchOnSections" xml:space="preserve">
     <value>Schalter {0} wird bereits auf der Teilbreiten-Seite verwendet: {1}.</value>
   </data>
   <data name="lgSwitchOnBoom" xml:space="preserve">
     <value>Schalter {0} ist der Schalter von {1}.</value>
+  </data>
+  <data name="lgHintOutput" xml:space="preserve">
+    <value>Ausgang {0}: {1}.</value>
+  </data>
+  <data name="lgHintNoOutput" xml:space="preserve">
+    <value>Kein Ausgang {0}: das Relais bleibt aus.</value>
+  </data>
+  <data name="lgNoOutput" xml:space="preserve">
+    <value>kein Ausgang</value>
+  </data>
+  <data name="lgOutputsChanged" xml:space="preserve">
+    <value>Speichern ändert, was diese Relais schalten:{0}Vor dem Arbeiten die Relais-Seite prüfen. Trotzdem speichern?</value>
+  </data>
+  <data name="lgOutputLimit" xml:space="preserve">
+    <value>{0} Ausgänge: höchstens {1}. Mehr Teilbreiten gruppieren oder weniger Ausleger verwenden.</value>
+  </data>
+  <data name="lgOutputsHidden" xml:space="preserve">
+    <value>Die Ausgänge {0} gehören zu Auslegern mit nur deaktivierten Produkten (nicht gezeichnet).</value>
+  </data>
+  <data name="lgPerProduct" xml:space="preserve">
+    <value>Ausgänge je Produkt</value>
   </data>
 </root>

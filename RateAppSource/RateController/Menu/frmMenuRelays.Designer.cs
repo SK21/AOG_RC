@@ -356,6 +356,7 @@
             this.Name = "frmMenuRelays";
             this.ShowInTaskbar = false;
             this.Text = "frmMenuRelays";
+            this.Activated += new System.EventHandler(this.frmMenuRelays_Activated);
             this.FormClosed += new System.Windows.Forms.FormClosedEventHandler(this.frmMenuRelays_FormClosed);
             this.Load += new System.EventHandler(this.frmMenuRelays_Load);
             ((System.ComponentModel.ISupportInitialize)(this.dataSet1)).EndInit();

@@ -376,10 +376,10 @@
     <value>hydr. omhoog</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Aan zolang de sectie aan is. Nummer = de sectie.</value>
+    <value>Aan zolang de uitgang aan is. Nummer = de uitgang: de sectie, of een groep op de pagina Bomen.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Aan zolang de sectie uit is. Voorbeeld: de sluitkant van een sectieventiel.</value>
+    <value>Aan zolang de uitgang uit is. Voorbeeld: de sluitkant van een sectieventiel.</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Aan zolang master aan is en, in Auto, de machine rijdt. Voorbeeld: een afsluiter voor de boom.</value>
@@ -1281,21 +1281,42 @@ De module regelt niet tot de update klaar is.</value>
     <value>Boom</value>
   </data>
   <data name="lgPerStrip" xml:space="preserve">
-    <value>Afsluiten per strook</value>
+    <value>Elke sectie apart</value>
   </data>
   <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Secties gewijzigd: de secties van {0} passen niet meer bij de stroken. Controleer de pagina Bomen.</value>
+    <value>Secties gewijzigd: de groepen van {0} passen niet meer bij de secties. Controleer de pagina Bomen.</value>
   </data>
   <data name="lgBoomsHint" xml:space="preserve">
-    <value>Rode bomen passen niet meer bij de stroken. Controleer hun secties en sla op.</value>
+    <value>Rode bomen passen niet meer bij de secties. Controleer hun groepen en sla op.</value>
   </data>
   <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Vink Afsluiten per strook uit bij een boom en tik tussen twee stroken om ze samen te voegen of te splitsen.</value>
+    <value>Vink Elke sectie apart uit bij een boom en tik tussen twee secties om ze te groeperen of te splitsen.</value>
   </data>
   <data name="lgSwitchOnSections" xml:space="preserve">
     <value>Schakelaar {0} wordt al gebruikt op de pagina Secties: {1}.</value>
   </data>
   <data name="lgSwitchOnBoom" xml:space="preserve">
     <value>Schakelaar {0} is de schakelaar van {1}.</value>
+  </data>
+  <data name="lgHintOutput" xml:space="preserve">
+    <value>Uitgang {0}: {1}.</value>
+  </data>
+  <data name="lgHintNoOutput" xml:space="preserve">
+    <value>Geen uitgang {0}: het relais blijft uit.</value>
+  </data>
+  <data name="lgNoOutput" xml:space="preserve">
+    <value>geen uitgang</value>
+  </data>
+  <data name="lgOutputsChanged" xml:space="preserve">
+    <value>Opslaan verandert wat deze relais schakelen:{0}Controleer de pagina relais voor het werken. Toch opslaan?</value>
+  </data>
+  <data name="lgOutputLimit" xml:space="preserve">
+    <value>{0} uitgangen: hoogstens {1}. Groepeer meer secties of gebruik minder bomen.</value>
+  </data>
+  <data name="lgOutputsHidden" xml:space="preserve">
+    <value>Uitgangen {0} horen bij bomen met alleen uitgeschakelde producten (niet getekend).</value>
+  </data>
+  <data name="lgPerProduct" xml:space="preserve">
+    <value>Uitgangen per product</value>
   </data>
 </root>

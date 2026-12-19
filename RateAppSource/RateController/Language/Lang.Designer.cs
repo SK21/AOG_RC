@@ -565,6 +565,69 @@ namespace RateController.Language {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Output {0}: {1}..
+        /// </summary>
+        internal static string lgHintOutput {
+            get {
+                return ResourceManager.GetString("lgHintOutput", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to No output {0}: the relay stays off..
+        /// </summary>
+        internal static string lgHintNoOutput {
+            get {
+                return ResourceManager.GetString("lgHintNoOutput", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Outputs per product.
+        /// </summary>
+        internal static string lgPerProduct {
+            get {
+                return ResourceManager.GetString("lgPerProduct", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to no output.
+        /// </summary>
+        internal static string lgNoOutput {
+            get {
+                return ResourceManager.GetString("lgNoOutput", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Saving changes what these relays drive:{0}Check the Relays page before operating. Save anyway?.
+        /// </summary>
+        internal static string lgOutputsChanged {
+            get {
+                return ResourceManager.GetString("lgOutputsChanged", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} outputs: at most {1}. Group more sections or use fewer booms..
+        /// </summary>
+        internal static string lgOutputLimit {
+            get {
+                return ResourceManager.GetString("lgOutputLimit", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Outputs {0} belong to booms with only disabled products (not drawn)..
+        /// </summary>
+        internal static string lgOutputsHidden {
+            get {
+                return ResourceManager.GetString("lgOutputsHidden", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to On while all sections are off. Example: a return or bypass valve..
         /// </summary>
         internal static string lgHintBypass {
@@ -1987,7 +2050,7 @@ namespace RateController.Language {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Sections changed: the sections of {0} no longer match the strips. Check the Booms page..
+        ///   Looks up a localized string similar to Sections changed: the groups of {0} no longer match the sections. Check the Booms page..
         /// </summary>
         internal static string lgBoomsCheck {
             get {
@@ -1996,7 +2059,7 @@ namespace RateController.Language {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Red booms no longer match the strips. Check their sections and Save..
+        ///   Looks up a localized string similar to Red booms no longer match the sections. Check their groups and Save..
         /// </summary>
         internal static string lgBoomsHint {
             get {
@@ -2005,7 +2068,7 @@ namespace RateController.Language {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Untick Shut-off per strip on a boom, then tap between two strips to join or split them..
+        ///   Looks up a localized string similar to Untick Each section separate on a boom, then tap between two sections to group or split them..
         /// </summary>
         internal static string lgBoomsUsage {
             get {
@@ -2014,7 +2077,7 @@ namespace RateController.Language {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Shut-off per strip.
+        ///   Looks up a localized string similar to Each section separate.
         /// </summary>
         internal static string lgPerStrip {
             get {
