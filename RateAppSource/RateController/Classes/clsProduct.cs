@@ -858,8 +858,9 @@ namespace RateController.Classes
             // FloorUPMfromSpeed/SpeedFromFloorUPM stay on full configured width for the
             // UI preview (sections are off while parked in the menu); the active-width
             // scaling lives here, on the runtime-only path (PGN32500 via ProductOn).
-            double fullWidth = Core.Sections.TotalWidth(false);
-            if (fullWidth > 0) Result *= Core.Sections.WorkingWidth(false) / fullWidth;
+            // Widths are the product's boom (the default boom = all of RC's sections).
+            double fullWidth = Core.Booms.ProductTotalWidth(cProductID);
+            if (fullWidth > 0) Result *= Core.Booms.ProductWorkingWidth(cProductID) / fullWidth;
 
             return Result;
         }
@@ -870,11 +871,12 @@ namespace RateController.Classes
         // N shutting off removes its share of both the flow and the ground covered.
         // Requires one section per dispenser (see the warning on frmMenuMode).
         // Master off -> WorkingWidth is 0 -> no flow, same as a real sensor would read.
+        // Widths are the product's boom (the default boom = all of RC's sections).
         public double ManualUPMinUse()
         {
             double Result = 0;
-            double fullWidth = Core.Sections.TotalWidth(false);
-            if (fullWidth > 0) Result = cManualUPM * Core.Sections.WorkingWidth(false) / fullWidth;
+            double fullWidth = Core.Booms.ProductTotalWidth(cProductID);
+            if (fullWidth > 0) Result = cManualUPM * Core.Booms.ProductWorkingWidth(cProductID) / fullWidth;
             return Result;
         }
 
@@ -885,7 +887,7 @@ namespace RateController.Classes
         {
             double KPH = minSpeed;
             if (!Props.UseMetric) KPH *= Props.MPHtoKPH;
-            double HPM = Core.Sections.TotalWidth(false) * KPH / 600.0;   // hectares per minute
+            double HPM = Core.Booms.ProductTotalWidth(cProductID) * KPH / 600.0;   // hectares per minute, the product's full boom
             double Result = TargetRate() * HPM;
             if (CoverageUnits == 0) Result *= 2.47105;
             return Result;
@@ -950,7 +952,7 @@ namespace RateController.Classes
                     {
                         // Constant UPM
                         // same upm no matter how many sections are on
-                        double HPM = Core.Sections.TotalWidth(false) * Props.Speed_KMH / 600.0;
+                        double HPM = Core.Booms.ProductTotalWidth(cProductID) * Props.Speed_KMH / 600.0;   // the product's full boom
                         if (HPM > 0) Result = RateSensorData.UPM / (HPM * 2.47105);
                     }
                     else if (AppMode == ApplicationMode.DocumentAppliedManual)
@@ -961,7 +963,7 @@ namespace RateController.Classes
                         // and rate/area is unchanged. Scaling the flow then dividing by
                         // working width gives the identical answer but divides by zero when
                         // parked with everything off.
-                        double HPM = Core.Sections.TotalWidth(false) * Props.Speed_KMH / 600.0;
+                        double HPM = Core.Booms.ProductTotalWidth(cProductID) * Props.Speed_KMH / 600.0;   // the product's full boom
                         if (HPM > 0) Result = cManualUPM / (HPM * 2.47105);
                     }
                     else
@@ -982,14 +984,14 @@ namespace RateController.Classes
                     {
                         // Constant UPM
                         // same upm no matter how many sections are on
-                        double HPM = Core.Sections.TotalWidth(false) * Props.Speed_KMH / 600.0;
+                        double HPM = Core.Booms.ProductTotalWidth(cProductID) * Props.Speed_KMH / 600.0;   // the product's full boom
                         if (HPM > 0) Result = RateSensorData.UPM / HPM;
                     }
                     else if (AppMode == ApplicationMode.DocumentAppliedManual)
                     {
                         // manually entered flow, no sensor/module
                         // total width, not working width - see the acres case above
-                        double HPM = Core.Sections.TotalWidth(false) * Props.Speed_KMH / 600.0;
+                        double HPM = Core.Booms.ProductTotalWidth(cProductID) * Props.Speed_KMH / 600.0;   // the product's full boom
                         if (HPM > 0) Result = cManualUPM / HPM;
                     }
                     else
@@ -1458,7 +1460,8 @@ namespace RateController.Classes
         }
 
         // hectares per minute this product works: in ISOBUS mode the implement's own width (RC's sections mean
-        // nothing there, RC_Isobus_Mode_Design.md § 12b), else RC's working width
+        // nothing there, RC_Isobus_Mode_Design.md § 12b), else the working width of the product's boom
+        // (Product_Sections_Plan.md § 2; the default boom = RC's working width)
         private double ProductHectaresPerMinute()
         {
             double Result;
@@ -1468,7 +1471,7 @@ namespace RateController.Classes
             }
             else
             {
-                Result = Core.Sections.HectaresPerMinute;
+                Result = Core.Booms.ProductWorkingWidth(cProductID) * Props.Speed_KMH / 600.0;
             }
             return Result;
         }
@@ -1588,7 +1591,7 @@ namespace RateController.Classes
                     {
                         // Constant UPM
                         // same upm no matter how many sections are on
-                        double HPM = Core.Sections.TotalWidth(false) * Props.Speed_KMH / 600.0;
+                        double HPM = Core.Booms.ProductTotalWidth(cProductID) * Props.Speed_KMH / 600.0;   // the product's full boom
                         if (cHectaresPerMinute < 0.01 && !Props.RateCalibrationOn) HPM = 0;   // all sections off
                         Result = TargetRate() * HPM * 2.47105;
                     }
@@ -1605,7 +1608,7 @@ namespace RateController.Classes
                     {
                         // Constant UPM
                         // same upm no matter how many sections are on
-                        double HPM = Core.Sections.TotalWidth(false) * Props.Speed_KMH / 600.0;
+                        double HPM = Core.Booms.ProductTotalWidth(cProductID) * Props.Speed_KMH / 600.0;   // the product's full boom
                         if (cHectaresPerMinute < 0.01 && !Props.RateCalibrationOn) HPM = 0;
                         Result = TargetRate() * HPM;
                     }
@@ -1875,10 +1878,11 @@ namespace RateController.Classes
 
                 double NewApplied = Diff;
 
-                if (AppMode == ApplicationMode.ConstantUPM && Core.Sections.TotalWidth() > 0 && !Props.RateCalibrationOn)
+                double BoomWidth = Core.Booms.ProductTotalWidth(cProductID);
+                if (AppMode == ApplicationMode.ConstantUPM && BoomWidth > 0 && !Props.RateCalibrationOn)
                 {
-                    // constant upm, subtract amount for sections that are off
-                    double Offset = (1.0 - (Core.Sections.WorkingWidth() / Core.Sections.TotalWidth())) * Diff;
+                    // constant upm, subtract amount for the product's boom sections that are off
+                    double Offset = (1.0 - (Core.Booms.ProductWorkingWidth(cProductID) / BoomWidth)) * Diff;
                     NewApplied -= Offset;
                 }
 
