@@ -40,6 +40,9 @@ namespace RateController.Classes
         private double cHectaresPerMinute;
         private int cImplementAreaM2 = -1;      // ISOBUS: the implement's area at the last update, -1 = none yet
         private readonly Stopwatch cImplementAreaWatch = new Stopwatch();     // ISOBUS: time since cImplementAreaM2
+        private double cImplementTotalLast = -1;     // ISOBUS: the implement's total at the last update, -1 = no base yet
+        private double cImplementUPMLast = 0;        // ISOBUS: the implement's rate at the last change of its total
+        private readonly Stopwatch cImplementTotalWatch = new Stopwatch();     // ISOBUS: time since cImplementTotalLast changed
         private double cHours1;
         private double cHours2;
         private int cManualPWM;
@@ -1509,6 +1512,37 @@ namespace RateController.Classes
             return Result;
         }
 
+        // ISOBUS: the part of the implement's absolute total to count (as ImplementAreaIncrement for the area).
+        // The first total after a start or a lost link is the base; a drop is a new base (reset, task start);
+        // a rise above what the implement can have applied is a new base too (a restored total, AOG-TC #192)
+        private double ImplementTotalIncrement(double Total, double UPM)
+        {
+            double Result = 0;
+            if (cImplementTotalLast >= 0 && Total > cImplementTotalLast)
+            {
+                double Rise = Total - cImplementTotalLast;
+                double Seconds = cImplementTotalWatch.Elapsed.TotalSeconds;
+                double MaxRise = 2.0 * Math.Max(UPM, cImplementUPMLast) * (Seconds + 2.0) / 60.0;
+                if (Rise > MaxRise)
+                {
+                    Core.PgnLog.Note(PgnLink.TC, "ISOBUS: product " + (cProductID + 1).ToString() + " total rose " +
+                        Rise.ToString("N1") + " in " + Seconds.ToString("N1") + " s, more than it can apply: taken as the base, not counted");
+                }
+                else
+                {
+                    Result = Rise;
+                }
+            }
+
+            if (Total != cImplementTotalLast)
+            {
+                cImplementTotalWatch.Restart();
+                cImplementUPMLast = UPM;
+            }
+            cImplementTotalLast = Total;
+            return Result;
+        }
+
         private bool ImplementActuals(out double UPM, out double Total, out bool TotalValid)
         {
             bool Result = false;
@@ -1704,6 +1738,7 @@ namespace RateController.Classes
         public void Update()
         {
             bool Implement = ImplementActuals(out double ImplementUPM, out double ImplementTotal, out bool ImplementTotalValid);
+            if (!Implement) cImplementTotalLast = -1;     // no TC link: the next total is a new base
             if (Props.IsobusMode) UpdateRxSeen();
             if (RateSensorData.ModuleSending() || Implement || AppMode == ApplicationMode.DocumentTarget || AppMode == ApplicationMode.DocumentAppliedManual)
             {
@@ -1766,15 +1801,17 @@ namespace RateController.Classes
                     double VirtualUPM = 0;
                     if (Implement)
                     {
-                        // the implement's own rate and total; the total is absolute, so a reset on the
-                        // implement shows as a drop, which UpdateUnitsApplied counts as 0
+                        // the implement's own rate and total; only the rises of its absolute total that it can
+                        // have applied are added, so a reset, the task-start drop to 0 and a restored total
+                        // (AOG-TC tasks per field) are not counted (ImplementTotalIncrement)
                         if (cHectaresPerMinute > 0) VirtualUPM = ImplementUPM;
                         if (ImplementTotalValid)
                         {
-                            cVirtualQuantity = ImplementTotal;
+                            cVirtualQuantity += ImplementTotalIncrement(ImplementTotal, ImplementUPM);
                         }
                         else
                         {
+                            cImplementTotalLast = -1;
                             cVirtualQuantity += VirtualUPM * CurrentMinutes;
                         }
                     }
