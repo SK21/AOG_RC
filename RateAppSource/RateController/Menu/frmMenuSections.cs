@@ -4,6 +4,7 @@ using RateController.Language;
 using System;
 using System.ComponentModel;
 using System.Data;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace RateController.Menu
@@ -50,6 +51,24 @@ namespace RateController.Menu
                 else
                 {
                     SaveDGV();
+
+                    // a new section count: every section gets the default width (the grid only holds the old sections)
+                    if (SectionCountChanged && double.TryParse(tbDefaultWidth.Text, out double NewWidth) && NewWidth > 0)
+                    {
+                        for (int i = 0; i < Core.Sections.Count; i++)
+                        {
+                            if (Props.UseMetric)
+                            {
+                                Core.Sections.Item(i).Width_cm = (float)NewWidth;
+                            }
+                            else
+                            {
+                                Core.Sections.Item(i).Width_inches = (float)NewWidth;
+                            }
+                        }
+                    }
+                    SectionCountChanged = false;
+
                     Core.Sections.Save();
                 }
 
@@ -119,6 +138,10 @@ namespace RateController.Menu
             {
                 UseZones = ckZones.Checked;
                 Props.UseZones = UseZones;
+
+                // zones turned on for the first time: build them, or every zone has Start 0 and the grid ignores
+                // what is entered (Zones.Update and SaveDGV2 skip a zone with Start 0)
+                if (UseZones && !Core.Zones.Items.Any(Zn => Zn.Start > 0)) Core.Zones.Build(SectionsPerZone);
                 UpdateForm();
             }
         }
