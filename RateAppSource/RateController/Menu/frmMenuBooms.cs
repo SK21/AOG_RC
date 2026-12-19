@@ -533,7 +533,8 @@ namespace RateController.Menu
             ShowProducts();
             SetColumns();
             pnlBooms.Invalidate();
-            lbHint.Text = ShownBooms().Any(b => Mismatch[b]) ? Lang.lgBoomsHint : "";
+            // a boom that doesn't fit the strips: what to do; otherwise how to join strips
+            lbHint.Text = ShownBooms().Any(b => Mismatch[b]) ? Lang.lgBoomsHint : Lang.lgBoomsUsage;
             Initializing = false;
         }
 

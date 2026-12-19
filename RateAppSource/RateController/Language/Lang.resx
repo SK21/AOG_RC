@@ -1395,4 +1395,7 @@ This can't be undone.</value>
   <data name="lgBoomsHint" xml:space="preserve">
     <value>Red booms no longer match the strips. Check their sections and Save.</value>
   </data>
+  <data name="lgBoomsUsage" xml:space="preserve">
+    <value>Untick Shut-off per strip on a boom, then tap between two strips to join or split them.</value>
+  </data>
 </root>

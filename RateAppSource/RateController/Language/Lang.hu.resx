@@ -1289,4 +1289,7 @@ A modul a frissítés végéig nem szabályoz.</value>
   <data name="lgBoomsHint" xml:space="preserve">
     <value>A piros keretek már nem illeszkednek a sávokhoz. Ellenőrizze a szakaszaikat, és mentsen.</value>
   </data>
+  <data name="lgBoomsUsage" xml:space="preserve">
+    <value>Vegye ki az Elzárás sávonként jelölést, majd koppintson két sáv közé az összevonáshoz vagy szétválasztáshoz.</value>
+  </data>
 </root>

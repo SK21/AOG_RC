@@ -1289,4 +1289,7 @@ Modulis nevaldo, kol atnaujinimas baigsis.</value>
   <data name="lgBoomsHint" xml:space="preserve">
     <value>Raudonos strėlės nebeatitinka juostų. Patikrinkite jų sekcijas ir išsaugokite.</value>
   </data>
+  <data name="lgBoomsUsage" xml:space="preserve">
+    <value>Atžymėkite Išjungimas pagal juostą, tada bakstelėkite tarp dviejų juostų, kad jas sujungtumėte ar atskirtumėte.</value>
+  </data>
 </root>

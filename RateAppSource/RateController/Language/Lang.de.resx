@@ -1290,4 +1290,7 @@ Das Modul regelt nicht, bis das Update fertig ist.</value>
   <data name="lgBoomsHint" xml:space="preserve">
     <value>Rote Ausleger passen nicht mehr zu den Streifen. Abschnitte prüfen und speichern.</value>
   </data>
+  <data name="lgBoomsUsage" xml:space="preserve">
+    <value>Abschaltung je Streifen am Ausleger abwählen, dann zwischen zwei Streifen tippen, um sie zu verbinden oder zu trennen.</value>
+  </data>
 </root>

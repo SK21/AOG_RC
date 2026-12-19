@@ -1289,4 +1289,7 @@ Le module ne régule plus jusqu'à la fin de la mise à jour.</value>
   <data name="lgBoomsHint" xml:space="preserve">
     <value>Les rampes en rouge ne correspondent plus aux bandes. Vérifiez leurs tronçons et enregistrez.</value>
   </data>
+  <data name="lgBoomsUsage" xml:space="preserve">
+    <value>Décochez Coupure par bande sur une rampe, puis touchez entre deux bandes pour les joindre ou les séparer.</value>
+  </data>
 </root>

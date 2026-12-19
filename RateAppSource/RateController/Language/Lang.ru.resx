@@ -1289,4 +1289,7 @@
   <data name="lgBoomsHint" xml:space="preserve">
     <value>Красные штанги больше не совпадают с полосами. Проверьте их секции и сохраните.</value>
   </data>
+  <data name="lgBoomsUsage" xml:space="preserve">
+    <value>Снимите Отключение по полосам у штанги, затем нажмите между двумя полосами, чтобы объединить или разделить их.</value>
+  </data>
 </root>

@@ -1289,4 +1289,7 @@ De module regelt niet tot de update klaar is.</value>
   <data name="lgBoomsHint" xml:space="preserve">
     <value>Rode bomen passen niet meer bij de stroken. Controleer hun secties en sla op.</value>
   </data>
+  <data name="lgBoomsUsage" xml:space="preserve">
+    <value>Vink Afsluiten per strook uit bij een boom en tik tussen twee stroken om ze samen te voegen of te splitsen.</value>
+  </data>
 </root>

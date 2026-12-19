@@ -1987,6 +1987,15 @@ namespace RateController.Language {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Untick Shut-off per strip on a boom, then tap between two strips to join or split them..
+        /// </summary>
+        internal static string lgBoomsUsage {
+            get {
+                return ResourceManager.GetString("lgBoomsUsage", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Shut-off per strip.
         /// </summary>
         internal static string lgPerStrip {

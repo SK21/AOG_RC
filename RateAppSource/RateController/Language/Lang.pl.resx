@@ -1289,4 +1289,7 @@ Moduł nie steruje do końca aktualizacji.</value>
   <data name="lgBoomsHint" xml:space="preserve">
     <value>Czerwone belki nie pasują już do pasów. Sprawdź ich sekcje i zapisz.</value>
   </data>
+  <data name="lgBoomsUsage" xml:space="preserve">
+    <value>Odznacz Odcięcie na pas przy belce, potem dotknij między dwoma pasami, aby je połączyć lub rozdzielić.</value>
+  </data>
 </root>
