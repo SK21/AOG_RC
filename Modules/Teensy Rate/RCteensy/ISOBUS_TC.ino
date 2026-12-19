@@ -162,6 +162,11 @@ const float TC_MaxDensity = 10000.0f;		// quantity units per meter unit
 // Group3_Step2_Rate_Source_Design.md § 3). 0: build without them (Group 2 step 3 test 10, legacy implement: the TC's rate
 // always applies while it commands).
 #define TC_RX_DDIS 1
+
+// Task totals (ISO 11783-10 § 6.8.3.1, AOG-TC #192): 1 = a resetting implement, the default. Each bin's Total is
+// settable and starts at 0 when the TC's task totals active bit turns on; a value the TC sets (the field's stored total
+// on a resume) is continued from. 0 = the Total is the count since start-up, not settable, never reset by the TC.
+#define TC_TASK_TOTALS 1
 const uint16_t DDI_RX_STATE = 158;			// Prescription Control State: 0 off, 1 on, 2 error, 3 not installed
 const uint16_t DDI_RX_SOURCE = 287;			// Setpoint Prescription Mode: 1 TC rate, 2 default rate ...
 const uint16_t DDI_RX_MODE = 288;			// Actual Prescription Mode: 1 TC rate, 2 manual entry ...
@@ -712,6 +717,55 @@ std::int32_t TC_TotalValue(uint8_t r)
 	}
 	if (Result > 2.0e9f) Result = 2.0e9f;
 	return static_cast<std::int32_t>(Result + 0.5f);
+}
+
+#if TC_TASK_TOTALS
+// the task's total = the value it started from (0, or what the TC set) + what was counted since (TC_TotalValue at the
+// start = the base)
+std::int32_t TC_TaskTotalBase[TCmaxRates];
+std::int32_t TC_TaskTotalStart[TCmaxRates];
+bool TC_TaskWasActive = false;
+
+// start bin r's task total from Value now
+void TC_StartTaskTotal(uint8_t r, std::int32_t Value)
+{
+	TC_TaskTotalBase[r] = TC_TotalValue(r);
+	TC_TaskTotalStart[r] = Value;
+}
+
+// the task totals active bit turned on (a task started or resumed, or the TC connected with one running): every total
+// starts at 0; the TC sets the stored ones back if it has any
+void TC_UpdateTaskTotals()
+{
+	bool Active = ISOBUStc->get_is_task_active();
+	if (Active && !TC_TaskWasActive)
+	{
+		for (uint8_t r = 0; r < TC_RateCount(); r++)
+		{
+			if (TC_IsBin(r))
+			{
+				TC_StartTaskTotal(r, 0);
+				ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_TotalDDI(r));
+			}
+		}
+		Serial.println(F("TC: task started, totals 0"));
+	}
+	TC_TaskWasActive = Active;
+}
+#endif
+
+// bin r's Total as reported to the TC
+std::int32_t TC_ReportedTotal(uint8_t r)
+{
+	std::int32_t Result = TC_TotalValue(r);
+#if TC_TASK_TOTALS
+	if (r < TCmaxRates)
+	{
+		if (Result < TC_TaskTotalBase[r]) TC_TaskTotalBase[r] = Result;		// the count was reset: carry on from the task's value
+		Result = TC_TaskTotalStart[r] + (Result - TC_TaskTotalBase[r]);
+	}
+#endif
+	return Result;
 }
 
 const __FlashStringHelper* TC_RateUnit(uint8_t r)
@@ -3283,7 +3337,7 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			}
 			else if (DDI == TC_TotalDDI(r))
 			{
-				value = TC_TotalValue(r);
+				value = TC_ReportedTotal(r);
 			}
 			else if (DDI == TC_DDI_TOTAL_AREA)
 			{
@@ -3412,6 +3466,19 @@ bool TC_ValueCommand(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 			Result = true;
 		}
 #endif
+#if TC_TASK_TOTALS
+		else if (r >= 0 && TC_IsBin(r) && DDI == TC_TotalDDI(r))
+		{
+			// the TC sets the field's stored total (a resume): count on from it
+			TC_StartTaskTotal(r, value);
+			ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_TotalDDI(r));
+			Serial.print(F("TC: total "));
+			Serial.print(r + 1);
+			Serial.print(F(" set to "));
+			Serial.println(value);
+			Result = true;
+		}
+#endif
 		else if (r >= 0 && DDI == TCset.RateDDI[r])
 		{
 			TC_EnterCommand();
@@ -3500,7 +3567,12 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	// G = the default rate as process data (on change) instead of a property (Rx_HandBack_vs_OffMap_Design.md § 7.3),
 	// H = DDI 160 section control state on the boom (Board_Auto_Manual_Sections_Design.md B1)
 	const char LayoutLetter = 'H';
-	char structureLabel[8] = { 'R',LayoutLetter,0,0,0,0,0,0 };
+#if TC_TASK_TOTALS
+	const char LabelLetter = 'T';	// the Total is settable: another pool than the 'R' build's
+#else
+	const char LabelLetter = 'R';
+#endif
+	char structureLabel[8] = { LabelLetter,LayoutLetter,0,0,0,0,0,0 };
 	for (int8_t i = 6; i >= 2; i--)
 	{
 		structureLabel[i] = Base36[Code % 36];
@@ -3559,7 +3631,11 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 			ddop->add_device_value_presentation(VT_PerAreaUnit(r), 0, TC_DvpScale(r), 2, RateDVP);
 			ddop->add_device_process_data("Target Rate", TCset.RateDDI[r], RateDVP, settable, onChange, TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
 			ddop->add_device_process_data("Actual Rate", TC_ActualRateDDI(r), RateDVP, measurement, reported, TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
+#if TC_TASK_TOTALS
+			ddop->add_device_process_data("Total", TC_TotalDDI(r), isobus::NULL_OBJECT_ID, settable, reported, TC_OBJ_DPD_TOTAL_BASE + r);
+#else
 			ddop->add_device_process_data("Total", TC_TotalDDI(r), isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_TOTAL_BASE + r);
+#endif
 			// § 12b: the area the bin applied on (the VT's area count; reset on the VT)
 			ddop->add_device_process_data("Area", TC_DDI_TOTAL_AREA, isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_AREA_BASE + r);
 
@@ -4078,6 +4154,9 @@ void TC_Update()
 
 	TC_CalUpdate();		// a calibration run overrides the outputs (§ 20)
 	TC_TankUpdate(false);	// tank, applied and area (§ 23)
+#if TC_TASK_TOTALS
+	TC_UpdateTaskTotals();
+#endif
 	TC_UpdateRateAlarm();	// § 28
 
 	// a product name change goes into the bin's designator, re-uploaded only while master is off (an operator rate change
