@@ -350,7 +350,7 @@ namespace RateController.Menu
                                 break;
 
                             case RelayTypes.Switch:
-                                if (Rly.SwitchID < 1)
+                                if (Rly.SwitchID < 0)     // 0 = switch 1 (was < 1: switch 1 showed blank and was lost on Save)
                                 {
                                     Rw[2] = "";
                                 }
