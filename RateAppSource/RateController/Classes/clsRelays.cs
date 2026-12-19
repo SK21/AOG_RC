@@ -89,6 +89,74 @@ namespace RateController.Classes
             return Result;
         }
 
+        // Relays page (Relay_Types_Simplification_Plan.md § 2): a stored type is shown as a base type plus an
+        // Invert box. The four inverted types are saved as before, so profiles don't change.
+
+        // the type shown on the Relays page: an inverted type's own type, any other type as it is
+        public static RelayTypes BaseType(RelayTypes Type)
+        {
+            RelayTypes Result = Type;
+            switch (Type)
+            {
+                case RelayTypes.Invert_Section:
+                    Result = RelayTypes.Section;
+                    break;
+
+                case RelayTypes.Bypass:
+                    Result = RelayTypes.Slave;
+                    break;
+
+                case RelayTypes.Invert_Master:
+                    Result = RelayTypes.Master;
+                    break;
+
+                case RelayTypes.Invert_FlowMaster:
+                    Result = RelayTypes.FlowMaster;
+                    break;
+            }
+            return Result;
+        }
+
+        // a base type that has an inverted form
+        public static bool CanInvert(RelayTypes Type)
+        {
+            return Type == RelayTypes.Section || Type == RelayTypes.Slave
+                || Type == RelayTypes.Master || Type == RelayTypes.FlowMaster;
+        }
+
+        // the type to store for a base type and the Invert box; Invert is ignored for a type without an inverted form
+        public static RelayTypes CombinedType(RelayTypes Type, bool Invert)
+        {
+            RelayTypes Result = Type;
+            if (Invert)
+            {
+                switch (Type)
+                {
+                    case RelayTypes.Section:
+                        Result = RelayTypes.Invert_Section;
+                        break;
+
+                    case RelayTypes.Slave:
+                        Result = RelayTypes.Bypass;
+                        break;
+
+                    case RelayTypes.Master:
+                        Result = RelayTypes.Invert_Master;
+                        break;
+
+                    case RelayTypes.FlowMaster:
+                        Result = RelayTypes.Invert_FlowMaster;
+                        break;
+                }
+            }
+            return Result;
+        }
+
+        public static bool IsInverted(RelayTypes Type)
+        {
+            return BaseType(Type) != Type;
+        }
+
         public void Renumber(int StartRelay, int StartModule, int StartSection)
         {
             try
@@ -225,7 +293,9 @@ namespace RateController.Classes
                             break;
 
                         case RelayTypes.Invert_Section:
-                            state = (Rly.SectionID >= 0 && !(Core.Sections.Item(Rly.SectionID).IsON));
+                            // "not Section", also while calibrating: off while the module calibrates, as the other
+                            // inverted types (user 2026-12-18, Relay_Types_Simplification_Plan.md § 5.1). No section: off.
+                            state = (Rly.SectionID >= 0 && !(Core.Sections.Item(Rly.SectionID).IsON || CalibratingModule));
                             break;
 
                         case RelayTypes.HydUp:

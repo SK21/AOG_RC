@@ -240,6 +240,57 @@
   <data name="lgHydUp" xml:space="preserve">
     <value>Hyd Up</value>
   </data>
+  <data name="lgHintSection" xml:space="preserve">
+    <value>On while its section is on. Number = the section.</value>
+  </data>
+  <data name="lgHintInvertSection" xml:space="preserve">
+    <value>On while its section is off. Example: the close side of a section valve.</value>
+  </data>
+  <data name="lgHintMainValve" xml:space="preserve">
+    <value>On while master is on and, in Auto, the machine is moving. Example: a shut-off for the boom.</value>
+  </data>
+  <data name="lgHintInvertMainValve" xml:space="preserve">
+    <value>On while the main valve is closed. Example: the close relay of a two-relay main valve.</value>
+  </data>
+  <data name="lgHintMaster" xml:space="preserve">
+    <value>Follows the Master switch.</value>
+  </data>
+  <data name="lgHintInvertMaster" xml:space="preserve">
+    <value>On while master is off.</value>
+  </data>
+  <data name="lgHintSlave" xml:space="preserve">
+    <value>On while any section is on. Example: pump, clutch or seeder drive.</value>
+  </data>
+  <data name="lgHintBypass" xml:space="preserve">
+    <value>On while all sections are off. Example: a return or bypass valve.</value>
+  </data>
+  <data name="lgHintPower" xml:space="preserve">
+    <value>Always on.</value>
+  </data>
+  <data name="lgHintSwitch" xml:space="preserve">
+    <value>Follows the switch in Number. Not affected by Master or Auto.</value>
+  </data>
+  <data name="lgHintHydUp" xml:space="preserve">
+    <value>Hydraulic raise.</value>
+  </data>
+  <data name="lgHintHydDown" xml:space="preserve">
+    <value>Hydraulic lower.</value>
+  </data>
+  <data name="lgHintTramRight" xml:space="preserve">
+    <value>Tram marker right.</value>
+  </data>
+  <data name="lgHintTramLeft" xml:space="preserve">
+    <value>Tram marker left.</value>
+  </data>
+  <data name="lgHintGeoStop" xml:space="preserve">
+    <value>Geofence stop output.</value>
+  </data>
+  <data name="lgHintNone" xml:space="preserve">
+    <value>Not used.</value>
+  </data>
+  <data name="lgInvert" xml:space="preserve">
+    <value>Invert</value>
+  </data>
   <data name="lgInvertFlow" xml:space="preserve">
     <value>Invert Flow Control</value>
   </data>
@@ -256,13 +307,13 @@
     <value>Bypass</value>
   </data>
   <data name="lgFlowMaster" xml:space="preserve">
-    <value>FlowMaster</value>
+    <value>Main Valve</value>
   </data>
   <data name="lgInvert_FlowMaster" xml:space="preserve">
     <value>Invert_FlowMaster</value>
   </data>
   <data name="lgFlowMasterValveMode" xml:space="preserve">
-    <value>FlowMaster valve</value>
+    <value>Main Valve</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
     <value>2-wire valve (single relay powers open and close)</value>

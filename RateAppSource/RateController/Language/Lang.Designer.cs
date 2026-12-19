@@ -421,7 +421,7 @@ namespace RateController.Language {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to FlowMaster.
+        ///   Looks up a localized string similar to Main Valve.
         /// </summary>
         internal static string lgFlowMaster {
             get {
@@ -457,7 +457,7 @@ namespace RateController.Language {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to FlowMaster valve.
+        ///   Looks up a localized string similar to Main Valve.
         /// </summary>
         internal static string lgFlowMasterValveMode {
             get {
@@ -564,6 +564,159 @@ namespace RateController.Language {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to On while all sections are off. Example: a return or bypass valve..
+        /// </summary>
+        internal static string lgHintBypass {
+            get {
+                return ResourceManager.GetString("lgHintBypass", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Geofence stop output..
+        /// </summary>
+        internal static string lgHintGeoStop {
+            get {
+                return ResourceManager.GetString("lgHintGeoStop", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hydraulic lower..
+        /// </summary>
+        internal static string lgHintHydDown {
+            get {
+                return ResourceManager.GetString("lgHintHydDown", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hydraulic raise..
+        /// </summary>
+        internal static string lgHintHydUp {
+            get {
+                return ResourceManager.GetString("lgHintHydUp", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to On while the main valve is closed. Example: the close relay of a two-relay main valve..
+        /// </summary>
+        internal static string lgHintInvertMainValve {
+            get {
+                return ResourceManager.GetString("lgHintInvertMainValve", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to On while master is off..
+        /// </summary>
+        internal static string lgHintInvertMaster {
+            get {
+                return ResourceManager.GetString("lgHintInvertMaster", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to On while its section is off. Example: the close side of a section valve..
+        /// </summary>
+        internal static string lgHintInvertSection {
+            get {
+                return ResourceManager.GetString("lgHintInvertSection", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to On while master is on and, in Auto, the machine is moving. Example: a shut-off for the boom..
+        /// </summary>
+        internal static string lgHintMainValve {
+            get {
+                return ResourceManager.GetString("lgHintMainValve", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Follows the Master switch..
+        /// </summary>
+        internal static string lgHintMaster {
+            get {
+                return ResourceManager.GetString("lgHintMaster", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not used..
+        /// </summary>
+        internal static string lgHintNone {
+            get {
+                return ResourceManager.GetString("lgHintNone", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Always on..
+        /// </summary>
+        internal static string lgHintPower {
+            get {
+                return ResourceManager.GetString("lgHintPower", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to On while its section is on. Number = the section..
+        /// </summary>
+        internal static string lgHintSection {
+            get {
+                return ResourceManager.GetString("lgHintSection", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to On while any section is on. Example: pump, clutch or seeder drive..
+        /// </summary>
+        internal static string lgHintSlave {
+            get {
+                return ResourceManager.GetString("lgHintSlave", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Follows the switch in Number. Not affected by Master or Auto..
+        /// </summary>
+        internal static string lgHintSwitch {
+            get {
+                return ResourceManager.GetString("lgHintSwitch", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tram marker left..
+        /// </summary>
+        internal static string lgHintTramLeft {
+            get {
+                return ResourceManager.GetString("lgHintTramLeft", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Tram marker right..
+        /// </summary>
+        internal static string lgHintTramRight {
+            get {
+                return ResourceManager.GetString("lgHintTramRight", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Invert.
+        /// </summary>
+        internal static string lgInvert {
+            get {
+                return ResourceManager.GetString("lgInvert", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Invert Flow Control.
         /// </summary>

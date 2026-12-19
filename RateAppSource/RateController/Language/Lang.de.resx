@@ -379,6 +379,57 @@
   <data name="lgHydUp" xml:space="preserve">
     <value>Hyd. auf</value>
   </data>
+  <data name="lgHintSection" xml:space="preserve">
+    <value>Ein, solange seine Teilbreite ein ist. Nummer = die Teilbreite.</value>
+  </data>
+  <data name="lgHintInvertSection" xml:space="preserve">
+    <value>Ein, solange seine Teilbreite aus ist. Beispiel: die Schließseite eines Teilbreitenventils.</value>
+  </data>
+  <data name="lgHintMainValve" xml:space="preserve">
+    <value>Ein, solange Master ein ist und, in Auto, die Maschine fährt. Beispiel: eine Absperrung für das Gestänge.</value>
+  </data>
+  <data name="lgHintInvertMainValve" xml:space="preserve">
+    <value>Ein, solange das Hauptventil geschlossen ist. Beispiel: das Schließrelais eines Hauptventils mit zwei Relais.</value>
+  </data>
+  <data name="lgHintMaster" xml:space="preserve">
+    <value>Folgt dem Master-Schalter.</value>
+  </data>
+  <data name="lgHintInvertMaster" xml:space="preserve">
+    <value>Ein, solange Master aus ist.</value>
+  </data>
+  <data name="lgHintSlave" xml:space="preserve">
+    <value>Ein, solange eine Teilbreite ein ist. Beispiel: Pumpe, Kupplung oder Sämaschinenantrieb.</value>
+  </data>
+  <data name="lgHintBypass" xml:space="preserve">
+    <value>Ein, solange alle Teilbreiten aus sind. Beispiel: ein Rücklauf- oder Bypassventil.</value>
+  </data>
+  <data name="lgHintPower" xml:space="preserve">
+    <value>Immer ein.</value>
+  </data>
+  <data name="lgHintSwitch" xml:space="preserve">
+    <value>Folgt dem Schalter in Nummer. Nicht von Master oder Auto beeinflusst.</value>
+  </data>
+  <data name="lgHintHydUp" xml:space="preserve">
+    <value>Hydraulik heben.</value>
+  </data>
+  <data name="lgHintHydDown" xml:space="preserve">
+    <value>Hydraulik senken.</value>
+  </data>
+  <data name="lgHintTramRight" xml:space="preserve">
+    <value>Fahrgassenmarkierung rechts.</value>
+  </data>
+  <data name="lgHintTramLeft" xml:space="preserve">
+    <value>Fahrgassenmarkierung links.</value>
+  </data>
+  <data name="lgHintGeoStop" xml:space="preserve">
+    <value>Geofence-Stopp-Ausgang.</value>
+  </data>
+  <data name="lgHintNone" xml:space="preserve">
+    <value>Nicht verwendet.</value>
+  </data>
+  <data name="lgInvert" xml:space="preserve">
+    <value>Invertieren</value>
+  </data>
   <data name="lgInvertFlow" xml:space="preserve">
     <value>Durchflussregelung invertieren</value>
   </data>
@@ -395,13 +446,13 @@
     <value>Bypass</value>
   </data>
   <data name="lgFlowMaster" xml:space="preserve">
-    <value>FlowMaster</value>
+    <value>Hauptventil</value>
   </data>
   <data name="lgInvert_FlowMaster" xml:space="preserve">
     <value>Invert_FlowMaster</value>
   </data>
   <data name="lgFlowMasterValveMode" xml:space="preserve">
-    <value>FlowMaster-Ventil</value>
+    <value>Hauptventil</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
     <value>2-Draht-Ventil (ein Relais öffnet und schließt)</value>

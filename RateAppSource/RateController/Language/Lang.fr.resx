@@ -438,6 +438,57 @@
   <data name="lgHydUp" xml:space="preserve">
     <value>Hyd. Haut</value>
   </data>
+  <data name="lgHintSection" xml:space="preserve">
+    <value>Activé tant que sa section est activée. Numéro = la section.</value>
+  </data>
+  <data name="lgHintInvertSection" xml:space="preserve">
+    <value>Activé tant que sa section est désactivée. Exemple : le côté fermeture d&apos;une vanne de section.</value>
+  </data>
+  <data name="lgHintMainValve" xml:space="preserve">
+    <value>Activé tant que le master est activé et, en Auto, que la machine avance. Exemple : une coupure pour la rampe.</value>
+  </data>
+  <data name="lgHintInvertMainValve" xml:space="preserve">
+    <value>Activé tant que la vanne principale est fermée. Exemple : le relais de fermeture d&apos;une vanne principale à deux relais.</value>
+  </data>
+  <data name="lgHintMaster" xml:space="preserve">
+    <value>Suit l&apos;interrupteur Master.</value>
+  </data>
+  <data name="lgHintInvertMaster" xml:space="preserve">
+    <value>Activé tant que le master est désactivé.</value>
+  </data>
+  <data name="lgHintSlave" xml:space="preserve">
+    <value>Activé tant qu&apos;une section est activée. Exemple : pompe, embrayage ou entraînement du semoir.</value>
+  </data>
+  <data name="lgHintBypass" xml:space="preserve">
+    <value>Activé tant que toutes les sections sont désactivées. Exemple : une vanne de retour ou de bypass.</value>
+  </data>
+  <data name="lgHintPower" xml:space="preserve">
+    <value>Toujours activé.</value>
+  </data>
+  <data name="lgHintSwitch" xml:space="preserve">
+    <value>Suit l&apos;interrupteur indiqué dans Numéro. Non affecté par Master ou Auto.</value>
+  </data>
+  <data name="lgHintHydUp" xml:space="preserve">
+    <value>Relevage hydraulique.</value>
+  </data>
+  <data name="lgHintHydDown" xml:space="preserve">
+    <value>Abaissement hydraulique.</value>
+  </data>
+  <data name="lgHintTramRight" xml:space="preserve">
+    <value>Marquage de jalonnage droit.</value>
+  </data>
+  <data name="lgHintTramLeft" xml:space="preserve">
+    <value>Marquage de jalonnage gauche.</value>
+  </data>
+  <data name="lgHintGeoStop" xml:space="preserve">
+    <value>Sortie d&apos;arrêt de géorepérage.</value>
+  </data>
+  <data name="lgHintNone" xml:space="preserve">
+    <value>Non utilisé.</value>
+  </data>
+  <data name="lgInvert" xml:space="preserve">
+    <value>Inverser</value>
+  </data>
   <data name="lgInvertFlow" xml:space="preserve">
     <value>Inverser le Contrôle de Débit</value>
   </data>
@@ -451,13 +502,13 @@
     <value>Bypass</value>
   </data>
   <data name="lgFlowMaster" xml:space="preserve">
-    <value>FlowMaster</value>
+    <value>Vanne principale</value>
   </data>
   <data name="lgInvert_FlowMaster" xml:space="preserve">
     <value>Invert_FlowMaster</value>
   </data>
   <data name="lgFlowMasterValveMode" xml:space="preserve">
-    <value>Vanne FlowMaster</value>
+    <value>Vanne principale</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
     <value>Vanne 2 fils (un relais ouvre et ferme)</value>

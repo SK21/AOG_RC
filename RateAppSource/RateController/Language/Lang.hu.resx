@@ -231,6 +231,57 @@
   <data name="lgHours" xml:space="preserve">
     <value>Órák</value>
   </data>
+  <data name="lgHintSection" xml:space="preserve">
+    <value>Be, amíg a szakasza be van kapcsolva. Szám = a szakasz.</value>
+  </data>
+  <data name="lgHintInvertSection" xml:space="preserve">
+    <value>Be, amíg a szakasza ki van kapcsolva. Példa: egy szakaszszelep záró oldala.</value>
+  </data>
+  <data name="lgHintMainValve" xml:space="preserve">
+    <value>Be, amíg a master be van kapcsolva és, Auto módban, a gép halad. Példa: a keret elzárója.</value>
+  </data>
+  <data name="lgHintInvertMainValve" xml:space="preserve">
+    <value>Be, amíg a főszelep zárva van. Példa: egy két relés főszelep záró reléje.</value>
+  </data>
+  <data name="lgHintMaster" xml:space="preserve">
+    <value>A Master kapcsolót követi.</value>
+  </data>
+  <data name="lgHintInvertMaster" xml:space="preserve">
+    <value>Be, amíg a master ki van kapcsolva.</value>
+  </data>
+  <data name="lgHintSlave" xml:space="preserve">
+    <value>Be, amíg bármelyik szakasz be van kapcsolva. Példa: szivattyú, kuplung vagy vetőgép hajtás.</value>
+  </data>
+  <data name="lgHintBypass" xml:space="preserve">
+    <value>Be, amíg minden szakasz ki van kapcsolva. Példa: visszafolyó vagy bypass szelep.</value>
+  </data>
+  <data name="lgHintPower" xml:space="preserve">
+    <value>Mindig be.</value>
+  </data>
+  <data name="lgHintSwitch" xml:space="preserve">
+    <value>A Szám mezőben megadott kapcsolót követi. A Master és az Auto nem befolyásolja.</value>
+  </data>
+  <data name="lgHintHydUp" xml:space="preserve">
+    <value>Hidraulika emelés.</value>
+  </data>
+  <data name="lgHintHydDown" xml:space="preserve">
+    <value>Hidraulika süllyesztés.</value>
+  </data>
+  <data name="lgHintTramRight" xml:space="preserve">
+    <value>Művelőút jelölő jobb.</value>
+  </data>
+  <data name="lgHintTramLeft" xml:space="preserve">
+    <value>Művelőút jelölő bal.</value>
+  </data>
+  <data name="lgHintGeoStop" xml:space="preserve">
+    <value>Geokerítés leállító kimenet.</value>
+  </data>
+  <data name="lgHintNone" xml:space="preserve">
+    <value>Nincs használatban.</value>
+  </data>
+  <data name="lgInvert" xml:space="preserve">
+    <value>Invertálás</value>
+  </data>
   <data name="lgInvertFlow" xml:space="preserve">
     <value>Vezérlés invertálva</value>
   </data>
@@ -601,13 +652,13 @@
     <value>Hidraulika fel</value>
   </data>
   <data name="lgFlowMaster" xml:space="preserve">
-    <value>FlowMaster</value>
+    <value>Főszelep</value>
   </data>
   <data name="lgInvert_FlowMaster" xml:space="preserve">
     <value>Invert_FlowMaster</value>
   </data>
   <data name="lgFlowMasterValveMode" xml:space="preserve">
-    <value>FlowMaster szelep</value>
+    <value>Főszelep</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
     <value>2 vezetékes szelep (egy relé nyit és zár)</value>

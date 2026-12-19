@@ -375,6 +375,57 @@
   <data name="lgHydUp" xml:space="preserve">
     <value>hydr. omhoog</value>
   </data>
+  <data name="lgHintSection" xml:space="preserve">
+    <value>Aan zolang de sectie aan is. Nummer = de sectie.</value>
+  </data>
+  <data name="lgHintInvertSection" xml:space="preserve">
+    <value>Aan zolang de sectie uit is. Voorbeeld: de sluitkant van een sectieventiel.</value>
+  </data>
+  <data name="lgHintMainValve" xml:space="preserve">
+    <value>Aan zolang master aan is en, in Auto, de machine rijdt. Voorbeeld: een afsluiter voor de boom.</value>
+  </data>
+  <data name="lgHintInvertMainValve" xml:space="preserve">
+    <value>Aan zolang het hoofdventiel dicht is. Voorbeeld: het sluitrelais van een hoofdventiel met twee relais.</value>
+  </data>
+  <data name="lgHintMaster" xml:space="preserve">
+    <value>Volgt de Master-schakelaar.</value>
+  </data>
+  <data name="lgHintInvertMaster" xml:space="preserve">
+    <value>Aan zolang master uit is.</value>
+  </data>
+  <data name="lgHintSlave" xml:space="preserve">
+    <value>Aan zolang een sectie aan is. Voorbeeld: pomp, koppeling of zaaimachine-aandrijving.</value>
+  </data>
+  <data name="lgHintBypass" xml:space="preserve">
+    <value>Aan zolang alle secties uit zijn. Voorbeeld: een retour- of bypassventiel.</value>
+  </data>
+  <data name="lgHintPower" xml:space="preserve">
+    <value>Altijd aan.</value>
+  </data>
+  <data name="lgHintSwitch" xml:space="preserve">
+    <value>Volgt de schakelaar in Nummer. Niet beïnvloed door Master of Auto.</value>
+  </data>
+  <data name="lgHintHydUp" xml:space="preserve">
+    <value>Hydrauliek heffen.</value>
+  </data>
+  <data name="lgHintHydDown" xml:space="preserve">
+    <value>Hydrauliek zakken.</value>
+  </data>
+  <data name="lgHintTramRight" xml:space="preserve">
+    <value>Spoormarkering rechts.</value>
+  </data>
+  <data name="lgHintTramLeft" xml:space="preserve">
+    <value>Spoormarkering links.</value>
+  </data>
+  <data name="lgHintGeoStop" xml:space="preserve">
+    <value>Geofence-stopuitgang.</value>
+  </data>
+  <data name="lgHintNone" xml:space="preserve">
+    <value>Niet gebruikt.</value>
+  </data>
+  <data name="lgInvert" xml:space="preserve">
+    <value>Omkeren</value>
+  </data>
   <data name="lgInvertFlow" xml:space="preserve">
     <value>doorstroomregeling omkeren</value>
   </data>
@@ -391,13 +442,13 @@
     <value>bypass</value>
   </data>
   <data name="lgFlowMaster" xml:space="preserve">
-    <value>FlowMaster</value>
+    <value>Hoofdventiel</value>
   </data>
   <data name="lgInvert_FlowMaster" xml:space="preserve">
     <value>Invert_FlowMaster</value>
   </data>
   <data name="lgFlowMasterValveMode" xml:space="preserve">
-    <value>FlowMaster-ventiel</value>
+    <value>Hoofdventiel</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
     <value>2-draads ventiel (één relais opent en sluit)</value>

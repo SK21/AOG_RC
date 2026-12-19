@@ -28,29 +28,31 @@
         /// </summary>
         private void InitializeComponent()
         {
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle6 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle4 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle5 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle1 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
             this.dataSet1 = new System.Data.DataSet();
             this.dataTable1 = new System.Data.DataTable();
             this.dataRelay = new System.Data.DataColumn();
             this.dataType = new System.Data.DataColumn();
             this.dataSection = new System.Data.DataColumn();
+            this.dataInvert = new System.Data.DataColumn();
             this.btnCancel = new System.Windows.Forms.Button();
             this.btnOK = new System.Windows.Forms.Button();
             this.btnReset = new System.Windows.Forms.Button();
             this.btnRenumber = new System.Windows.Forms.Button();
             this.lbModule = new System.Windows.Forms.Label();
+            this.lbTypeHint = new System.Windows.Forms.Label();
             this.ModuleIndicator = new System.Windows.Forms.Label();
             this.cbModules = new System.Windows.Forms.ComboBox();
             this.DGV = new System.Windows.Forms.DataGridView();
-            this.gbFlowMasterValve = new System.Windows.Forms.GroupBox();
-            this.rbFlowMaster3Wire = new System.Windows.Forms.RadioButton();
-            this.rbFlowMaster2WireInvert = new System.Windows.Forms.RadioButton();
-            this.rbFlowMaster2Wire = new System.Windows.Forms.RadioButton();
             this.ColRelay = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.ColType = new System.Windows.Forms.DataGridViewComboBoxColumn();
             this.ColSection = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.ColInvert = new System.Windows.Forms.DataGridViewCheckBoxColumn();
+            this.gbFlowMasterValve = new System.Windows.Forms.GroupBox();
+            this.rbFlowMaster3Wire = new System.Windows.Forms.RadioButton();
+            this.rbFlowMaster2Wire = new System.Windows.Forms.RadioButton();
             ((System.ComponentModel.ISupportInitialize)(this.dataSet1)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.dataTable1)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.DGV)).BeginInit();
@@ -68,7 +70,8 @@
             this.dataTable1.Columns.AddRange(new System.Data.DataColumn[] {
             this.dataRelay,
             this.dataType,
-            this.dataSection});
+            this.dataSection,
+            this.dataInvert});
             this.dataTable1.TableName = "Table1";
             // 
             // dataRelay
@@ -86,6 +89,13 @@
             // 
             this.dataSection.Caption = "Section";
             this.dataSection.ColumnName = "cSection";
+            // 
+            // dataInvert
+            // 
+            this.dataInvert.Caption = "Invert";
+            this.dataInvert.ColumnName = "cInvert";
+            this.dataInvert.DataType = typeof(bool);
+            this.dataInvert.DefaultValue = false;
             // 
             // btnCancel
             // 
@@ -167,6 +177,15 @@
             this.lbModule.TabIndex = 181;
             this.lbModule.Text = "Module";
             // 
+            // lbTypeHint
+            // 
+            this.lbTypeHint.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbTypeHint.Location = new System.Drawing.Point(29, 535);
+            this.lbTypeHint.Name = "lbTypeHint";
+            this.lbTypeHint.Size = new System.Drawing.Size(471, 62);
+            this.lbTypeHint.TabIndex = 183;
+            this.lbTypeHint.Text = "hint";
+            // 
             // ModuleIndicator
             // 
             this.ModuleIndicator.BackColor = System.Drawing.SystemColors.Control;
@@ -209,85 +228,37 @@
             this.DGV.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
             this.ColRelay,
             this.ColType,
-            this.ColSection});
+            this.ColSection,
+            this.ColInvert});
             this.DGV.DataMember = "Table1";
             this.DGV.DataSource = this.dataSet1;
-            dataGridViewCellStyle6.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle6.BackColor = System.Drawing.SystemColors.Window;
-            dataGridViewCellStyle6.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle6.ForeColor = System.Drawing.SystemColors.ControlText;
-            dataGridViewCellStyle6.NullValue = "<dbnull>";
-            dataGridViewCellStyle6.SelectionBackColor = System.Drawing.SystemColors.Highlight;
-            dataGridViewCellStyle6.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
-            dataGridViewCellStyle6.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
-            this.DGV.DefaultCellStyle = dataGridViewCellStyle6;
+            dataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle3.BackColor = System.Drawing.SystemColors.Window;
+            dataGridViewCellStyle3.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle3.ForeColor = System.Drawing.SystemColors.ControlText;
+            dataGridViewCellStyle3.NullValue = "<dbnull>";
+            dataGridViewCellStyle3.SelectionBackColor = System.Drawing.SystemColors.Highlight;
+            dataGridViewCellStyle3.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
+            dataGridViewCellStyle3.WrapMode = System.Windows.Forms.DataGridViewTriState.False;
+            this.DGV.DefaultCellStyle = dataGridViewCellStyle3;
             this.DGV.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnKeystroke;
-            this.DGV.Location = new System.Drawing.Point(59, 53);
+            this.DGV.Location = new System.Drawing.Point(29, 53);
             this.DGV.Margin = new System.Windows.Forms.Padding(11);
             this.DGV.Name = "DGV";
             this.DGV.RowHeadersVisible = false;
             this.DGV.RowTemplate.Height = 40;
-            this.DGV.Size = new System.Drawing.Size(391, 357);
+            this.DGV.Size = new System.Drawing.Size(471, 357);
             this.DGV.TabIndex = 0;
             this.DGV.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.DGV_CellClick);
             this.DGV.CellValueChanged += new System.Windows.Forms.DataGridViewCellEventHandler(this.DGV_CellValueChanged);
             this.DGV.DataError += new System.Windows.Forms.DataGridViewDataErrorEventHandler(this.DGV_DataError);
-            // 
-            // gbFlowMasterValve
-            // 
-            this.gbFlowMasterValve.Controls.Add(this.rbFlowMaster3Wire);
-            this.gbFlowMasterValve.Controls.Add(this.rbFlowMaster2WireInvert);
-            this.gbFlowMasterValve.Controls.Add(this.rbFlowMaster2Wire);
-            this.gbFlowMasterValve.Enabled = false;
-            this.gbFlowMasterValve.Location = new System.Drawing.Point(19, 419);
-            this.gbFlowMasterValve.Name = "gbFlowMasterValve";
-            this.gbFlowMasterValve.Size = new System.Drawing.Size(498, 170);
-            this.gbFlowMasterValve.TabIndex = 182;
-            this.gbFlowMasterValve.TabStop = false;
-            this.gbFlowMasterValve.Text = "FlowMaster valve";
-            this.gbFlowMasterValve.Paint += new System.Windows.Forms.PaintEventHandler(this.gbFlowMasterValve_Paint);
-            // 
-            // rbFlowMaster3Wire
-            // 
-            this.rbFlowMaster3Wire.AutoSize = true;
-            this.rbFlowMaster3Wire.Location = new System.Drawing.Point(13, 136);
-            this.rbFlowMaster3Wire.Name = "rbFlowMaster3Wire";
-            this.rbFlowMaster3Wire.Size = new System.Drawing.Size(127, 28);
-            this.rbFlowMaster3Wire.TabIndex = 2;
-            this.rbFlowMaster3Wire.TabStop = true;
-            this.rbFlowMaster3Wire.Text = "3-wire valve";
-            this.rbFlowMaster3Wire.UseVisualStyleBackColor = true;
-            this.rbFlowMaster3Wire.CheckedChanged += new System.EventHandler(this.FlowMasterValveMode_CheckedChanged);
-            // 
-            // rbFlowMaster2WireInvert
-            // 
-            this.rbFlowMaster2WireInvert.Location = new System.Drawing.Point(13, 66);
-            this.rbFlowMaster2WireInvert.Name = "rbFlowMaster2WireInvert";
-            this.rbFlowMaster2WireInvert.Size = new System.Drawing.Size(479, 56);
-            this.rbFlowMaster2WireInvert.TabIndex = 1;
-            this.rbFlowMaster2WireInvert.TabStop = true;
-            this.rbFlowMaster2WireInvert.Text = "2-wire valve + Invert_FlowMaster";
-            this.rbFlowMaster2WireInvert.TextAlign = System.Drawing.ContentAlignment.TopLeft;
-            this.rbFlowMaster2WireInvert.UseVisualStyleBackColor = true;
-            this.rbFlowMaster2WireInvert.CheckedChanged += new System.EventHandler(this.FlowMasterValveMode_CheckedChanged);
-            // 
-            // rbFlowMaster2Wire
-            // 
-            this.rbFlowMaster2Wire.AutoSize = true;
-            this.rbFlowMaster2Wire.Location = new System.Drawing.Point(13, 24);
-            this.rbFlowMaster2Wire.Name = "rbFlowMaster2Wire";
-            this.rbFlowMaster2Wire.Size = new System.Drawing.Size(127, 28);
-            this.rbFlowMaster2Wire.TabIndex = 0;
-            this.rbFlowMaster2Wire.TabStop = true;
-            this.rbFlowMaster2Wire.Text = "2-wire valve";
-            this.rbFlowMaster2Wire.UseVisualStyleBackColor = true;
-            this.rbFlowMaster2Wire.CheckedChanged += new System.EventHandler(this.FlowMasterValveMode_CheckedChanged);
+            this.DGV.SelectionChanged += new System.EventHandler(this.DGV_SelectionChanged);
             // 
             // ColRelay
             // 
             this.ColRelay.DataPropertyName = "cRelay";
-            dataGridViewCellStyle4.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-            this.ColRelay.DefaultCellStyle = dataGridViewCellStyle4;
+            dataGridViewCellStyle1.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
+            this.ColRelay.DefaultCellStyle = dataGridViewCellStyle1;
             this.ColRelay.HeaderText = "Relay";
             this.ColRelay.Name = "ColRelay";
             this.ColRelay.ReadOnly = true;
@@ -313,16 +284,63 @@
             // 
             this.ColSection.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
             this.ColSection.DataPropertyName = "cSection";
-            dataGridViewCellStyle5.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-            this.ColSection.DefaultCellStyle = dataGridViewCellStyle5;
+            dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
+            this.ColSection.DefaultCellStyle = dataGridViewCellStyle2;
             this.ColSection.HeaderText = "Number";
             this.ColSection.Name = "ColSection";
+            // 
+            // ColInvert
+            // 
+            this.ColInvert.DataPropertyName = "cInvert";
+            this.ColInvert.FalseValue = false;
+            this.ColInvert.HeaderText = "Invert";
+            this.ColInvert.Name = "ColInvert";
+            this.ColInvert.TrueValue = true;
+            this.ColInvert.Width = 80;
+            // 
+            // gbFlowMasterValve
+            // 
+            this.gbFlowMasterValve.Controls.Add(this.rbFlowMaster3Wire);
+            this.gbFlowMasterValve.Controls.Add(this.rbFlowMaster2Wire);
+            this.gbFlowMasterValve.Enabled = false;
+            this.gbFlowMasterValve.Location = new System.Drawing.Point(19, 419);
+            this.gbFlowMasterValve.Name = "gbFlowMasterValve";
+            this.gbFlowMasterValve.Size = new System.Drawing.Size(498, 110);
+            this.gbFlowMasterValve.TabIndex = 182;
+            this.gbFlowMasterValve.TabStop = false;
+            this.gbFlowMasterValve.Text = "FlowMaster valve";
+            this.gbFlowMasterValve.Paint += new System.Windows.Forms.PaintEventHandler(this.gbFlowMasterValve_Paint);
+            // 
+            // rbFlowMaster3Wire
+            // 
+            this.rbFlowMaster3Wire.AutoSize = true;
+            this.rbFlowMaster3Wire.Location = new System.Drawing.Point(13, 66);
+            this.rbFlowMaster3Wire.Name = "rbFlowMaster3Wire";
+            this.rbFlowMaster3Wire.Size = new System.Drawing.Size(127, 28);
+            this.rbFlowMaster3Wire.TabIndex = 1;
+            this.rbFlowMaster3Wire.TabStop = true;
+            this.rbFlowMaster3Wire.Text = "3-wire valve";
+            this.rbFlowMaster3Wire.UseVisualStyleBackColor = true;
+            this.rbFlowMaster3Wire.CheckedChanged += new System.EventHandler(this.FlowMasterValveMode_CheckedChanged);
+            // 
+            // rbFlowMaster2Wire
+            // 
+            this.rbFlowMaster2Wire.AutoSize = true;
+            this.rbFlowMaster2Wire.Location = new System.Drawing.Point(13, 24);
+            this.rbFlowMaster2Wire.Name = "rbFlowMaster2Wire";
+            this.rbFlowMaster2Wire.Size = new System.Drawing.Size(127, 28);
+            this.rbFlowMaster2Wire.TabIndex = 0;
+            this.rbFlowMaster2Wire.TabStop = true;
+            this.rbFlowMaster2Wire.Text = "2-wire valve";
+            this.rbFlowMaster2Wire.UseVisualStyleBackColor = true;
+            this.rbFlowMaster2Wire.CheckedChanged += new System.EventHandler(this.FlowMasterValveMode_CheckedChanged);
             // 
             // frmMenuRelays
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(11F, 24F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(540, 678);
+            this.Controls.Add(this.lbTypeHint);
             this.Controls.Add(this.gbFlowMasterValve);
             this.Controls.Add(this.DGV);
             this.Controls.Add(this.lbModule);
@@ -357,20 +375,22 @@
         private System.Data.DataColumn dataRelay;
         private System.Data.DataColumn dataType;
         private System.Data.DataColumn dataSection;
+        private System.Data.DataColumn dataInvert;
         private System.Windows.Forms.Button btnCancel;
         private System.Windows.Forms.Button btnOK;
         private System.Windows.Forms.Button btnReset;
         private System.Windows.Forms.Button btnRenumber;
         private System.Windows.Forms.Label lbModule;
+        private System.Windows.Forms.Label lbTypeHint;
         private System.Windows.Forms.Label ModuleIndicator;
         private System.Windows.Forms.ComboBox cbModules;
         private System.Windows.Forms.DataGridView DGV;
         private System.Windows.Forms.GroupBox gbFlowMasterValve;
         private System.Windows.Forms.RadioButton rbFlowMaster3Wire;
-        private System.Windows.Forms.RadioButton rbFlowMaster2WireInvert;
         private System.Windows.Forms.RadioButton rbFlowMaster2Wire;
         private System.Windows.Forms.DataGridViewTextBoxColumn ColRelay;
         private System.Windows.Forms.DataGridViewComboBoxColumn ColType;
         private System.Windows.Forms.DataGridViewTextBoxColumn ColSection;
+        private System.Windows.Forms.DataGridViewCheckBoxColumn ColInvert;
     }
 }

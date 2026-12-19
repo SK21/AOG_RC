@@ -495,6 +495,57 @@
   <data name="lgHelp" xml:space="preserve">
     <value>Pagalba</value>
   </data>
+  <data name="lgHintSection" xml:space="preserve">
+    <value>Įjungta, kol jos sekcija įjungta. Numeris = sekcija.</value>
+  </data>
+  <data name="lgHintInvertSection" xml:space="preserve">
+    <value>Įjungta, kol jos sekcija išjungta. Pavyzdys: sekcijos vožtuvo uždarymo pusė.</value>
+  </data>
+  <data name="lgHintMainValve" xml:space="preserve">
+    <value>Įjungta, kol master įjungtas ir, Auto režime, mašina juda. Pavyzdys: štangos uždarymo vožtuvas.</value>
+  </data>
+  <data name="lgHintInvertMainValve" xml:space="preserve">
+    <value>Įjungta, kol pagrindinis vožtuvas uždarytas. Pavyzdys: dviejų relių pagrindinio vožtuvo uždarymo relė.</value>
+  </data>
+  <data name="lgHintMaster" xml:space="preserve">
+    <value>Seka Master jungiklį.</value>
+  </data>
+  <data name="lgHintInvertMaster" xml:space="preserve">
+    <value>Įjungta, kol master išjungtas.</value>
+  </data>
+  <data name="lgHintSlave" xml:space="preserve">
+    <value>Įjungta, kol bet kuri sekcija įjungta. Pavyzdys: siurblys, sankaba arba sėjamosios pavara.</value>
+  </data>
+  <data name="lgHintBypass" xml:space="preserve">
+    <value>Įjungta, kol visos sekcijos išjungtos. Pavyzdys: grąžinimo arba apėjimo vožtuvas.</value>
+  </data>
+  <data name="lgHintPower" xml:space="preserve">
+    <value>Visada įjungta.</value>
+  </data>
+  <data name="lgHintSwitch" xml:space="preserve">
+    <value>Seka jungiklį, nurodytą Numeris. Master ir Auto neturi įtakos.</value>
+  </data>
+  <data name="lgHintHydUp" xml:space="preserve">
+    <value>Hidraulikos pakėlimas.</value>
+  </data>
+  <data name="lgHintHydDown" xml:space="preserve">
+    <value>Hidraulikos nuleidimas.</value>
+  </data>
+  <data name="lgHintTramRight" xml:space="preserve">
+    <value>Technologinės vėžės žymeklis dešinėje.</value>
+  </data>
+  <data name="lgHintTramLeft" xml:space="preserve">
+    <value>Technologinės vėžės žymeklis kairėje.</value>
+  </data>
+  <data name="lgHintGeoStop" xml:space="preserve">
+    <value>Geozonos stabdymo išvestis.</value>
+  </data>
+  <data name="lgHintNone" xml:space="preserve">
+    <value>Nenaudojama.</value>
+  </data>
+  <data name="lgInvert" xml:space="preserve">
+    <value>Invertuoti</value>
+  </data>
   <data name="lgInvertFlow" xml:space="preserve">
     <value>Invertuoti srauto valdymą</value>
   </data>
@@ -508,13 +559,13 @@
     <value>Bypass</value>
   </data>
   <data name="lgFlowMaster" xml:space="preserve">
-    <value>FlowMaster</value>
+    <value>Pagrindinis vožtuvas</value>
   </data>
   <data name="lgInvert_FlowMaster" xml:space="preserve">
     <value>Invert_FlowMaster</value>
   </data>
   <data name="lgFlowMasterValveMode" xml:space="preserve">
-    <value>FlowMaster vožtuvas</value>
+    <value>Pagrindinis vožtuvas</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
     <value>2 laidų vožtuvas (viena relė atidaro ir uždaro)</value>

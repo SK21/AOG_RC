@@ -26,8 +26,10 @@ namespace RateController.Classes
     public enum QuantityUnits
     { GallonsImp, GallonsUS, Litres, Lbs, Kg, Tonnes, Seeds, Seeds1000, Other }
 
+    // a saved "TwoWireInvertFlowMaster" (removed 2026-12-18: it sent the same as ThreeWire) no longer parses and
+    // loads as ThreeWire; that valve is now Main Valve + Main Valve with Invert (Relay_Types_Simplification_Plan.md § 3.2)
     public enum FlowMasterValveMode
-    { ThreeWire, TwoWire, TwoWireInvertFlowMaster };
+    { ThreeWire, TwoWire };
 
     public enum MasterSwitchMode
     { Standard, Override };

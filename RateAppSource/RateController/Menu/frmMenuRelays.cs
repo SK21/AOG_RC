@@ -10,16 +10,15 @@ namespace RateController.Menu
 {
     public partial class frmMenuRelays : Form
     {
+        // the inverted types are a base type with Invert ticked (Relay_Types_Simplification_Plan.md § 2)
+        private const int InvertColumn = 3;
+
         private static readonly string[] RelayTypeDisplayOrder = new string[]
         {
             Lang.lgSection,
             Lang.lgFlowMaster,
-            Lang.lgInvert_FlowMaster,
-            Lang.lgBypass,
             Lang.lgMaster,
-            Lang.lgInvert_Master,
             Lang.lgSlave,
-            Lang.lgInvertSection,
             Lang.lgPower,
             Lang.lgSwitch,
             Lang.lgHydUp,
@@ -52,13 +51,10 @@ namespace RateController.Menu
         {
             try
             {
-                if (ValidateFlowMasterValveMode())
-                {
-                    SaveData();
-                    Core.SendRelays();
-                    SetButtons(false);
-                    UpdateForm();
-                }
+                SaveData();
+                Core.SendRelays();
+                SetButtons(false);
+                UpdateForm();
             }
             catch (Exception ex)
             {
@@ -140,9 +136,79 @@ namespace RateController.Menu
         {
             if (!Initializing)
             {
+                if (e.RowIndex >= 0 && e.ColumnIndex == 1) SetInvertCell(DGV.Rows[e.RowIndex]);
                 RefreshFlowMasterValveOptions();
                 SetButtons(true);
             }
+            ShowTypeHint();
+        }
+
+        private void DGV_SelectionChanged(object sender, EventArgs e)
+        {
+            ShowTypeHint();
+        }
+
+        // what the selected row's type does, with an example (Slave + Invert gives a bypass valve as its example)
+        private void ShowTypeHint()
+        {
+            string Hint = "";
+            DataGridViewRow Row = DGV.CurrentRow;
+            if (Row != null && Row.Index >= 0 && Row.Cells.Count > InvertColumn)
+            {
+                RelayTypes Base = Core.RelayObjects.RelayTypeID(Row.Cells[1].Value?.ToString());
+                bool Inv = clsRelays.CanInvert(Base) && InvertChecked(Row);
+                switch (Base)
+                {
+                    case RelayTypes.Section:
+                        Hint = Inv ? Lang.lgHintInvertSection : Lang.lgHintSection;
+                        break;
+
+                    case RelayTypes.FlowMaster:
+                        Hint = Inv ? Lang.lgHintInvertMainValve : Lang.lgHintMainValve;
+                        break;
+
+                    case RelayTypes.Master:
+                        Hint = Inv ? Lang.lgHintInvertMaster : Lang.lgHintMaster;
+                        break;
+
+                    case RelayTypes.Slave:
+                        Hint = Inv ? Lang.lgHintBypass : Lang.lgHintSlave;
+                        break;
+
+                    case RelayTypes.Power:
+                        Hint = Lang.lgHintPower;
+                        break;
+
+                    case RelayTypes.Switch:
+                        Hint = Lang.lgHintSwitch;
+                        break;
+
+                    case RelayTypes.HydUp:
+                        Hint = Lang.lgHintHydUp;
+                        break;
+
+                    case RelayTypes.HydDown:
+                        Hint = Lang.lgHintHydDown;
+                        break;
+
+                    case RelayTypes.TramRight:
+                        Hint = Lang.lgHintTramRight;
+                        break;
+
+                    case RelayTypes.TramLeft:
+                        Hint = Lang.lgHintTramLeft;
+                        break;
+
+                    case RelayTypes.GeoStop:
+                        Hint = Lang.lgHintGeoStop;
+                        break;
+
+                    case RelayTypes.None:
+                        Hint = Lang.lgHintNone;
+                        break;
+                }
+            }
+            lbTypeHint.Text = Hint;
         }
 
         private void DGV_CurrentCellDirtyStateChanged(object sender, EventArgs e)
@@ -176,6 +242,8 @@ namespace RateController.Menu
             btnReset.Left = btnRenumber.Left - 78;
             btnReset.Top = btnOK.Top + 5;
             MainMenu.StyleControls(this);
+            // StyleControls sets every label to MenuFontSmall; the hint keeps its family at a smaller size
+            lbTypeHint.Font = new Font(Properties.Settings.Default.MenuFontSmall.FontFamily, 11.25F, FontStyle.Regular);
             SetLanguage();
             MainMenu.MenuMoved += MainMenu_MenuMoved;
             this.BackColor = Properties.Settings.Default.MainBackColour;
@@ -213,14 +281,15 @@ namespace RateController.Menu
                 {
                     if (Rly.ModuleID == cbModules.SelectedIndex)
                     {
+                        RelayTypes Base = clsRelays.BaseType(Rly.Type);
                         DataRow Rw = dataSet1.Tables[0].NewRow();
                         Rw[0] = Rly.ID + 1;
-                        Rw[1] = Rly.TypeDescription;
+                        Rw[1] = Props.TypeDescriptions[(int)Base];
+                        Rw[InvertColumn] = clsRelays.IsInverted(Rly.Type);
 
-                        switch (Rly.Type)
+                        switch (Base)
                         {
                             case RelayTypes.Section:
-                            case RelayTypes.Invert_Section:
                             case RelayTypes.TramRight:
                             case RelayTypes.TramLeft:
                                 if (Rly.SectionID < 0)
@@ -252,6 +321,11 @@ namespace RateController.Menu
                         dataSet1.Tables[0].Rows.Add(Rw);
                     }
                 }
+
+                foreach (DataGridViewRow Row in DGV.Rows)
+                {
+                    SetInvertCell(Row);
+                }
             }
             catch (Exception ex)
             {
@@ -274,6 +348,7 @@ namespace RateController.Menu
         {
             try
             {
+                DGV.EndEdit();  // a checkbox click not yet committed
                 for (int i = 0; i < DGV.Rows.Count; i++)
                 {
                     for (int j = 1; j < 3; j++)
@@ -283,8 +358,10 @@ namespace RateController.Menu
                         switch (j)
                         {
                             case 1:
-                                // Type
-                                Core.RelayObjects.Item(i, cbModules.SelectedIndex).TypeDescription = val;
+                                // Type: the base type shown, plus Invert
+                                clsRelay Rly = Core.RelayObjects.Item(i, cbModules.SelectedIndex);
+                                Rly.TypeDescription = val;
+                                Rly.Type = clsRelays.CombinedType(Rly.Type, InvertChecked(DGV.Rows[i]));
                                 break;
 
                             case 2:
@@ -348,10 +425,29 @@ namespace RateController.Menu
             DGV.Columns[0].HeaderText = Lang.lgRelay;
             DGV.Columns[1].HeaderText = Lang.lgType;
             DGV.Columns[2].HeaderText = Lang.lgRelayControlNumber;
+            DGV.Columns[InvertColumn].HeaderText = Lang.lgInvert;
             gbFlowMasterValve.Text = Lang.lgFlowMasterValveMode;
             rbFlowMaster2Wire.Text = Lang.lgFlowMaster2Wire;
-            rbFlowMaster2WireInvert.Text = Lang.lgFlowMaster2WireInvert;
             rbFlowMaster3Wire.Text = Lang.lgFlowMaster3Wire;
+        }
+
+        private bool InvertChecked(DataGridViewRow Row)
+        {
+            bool Result = false;
+            object Value = Row.Cells[InvertColumn].Value;
+            if (Value is bool) Result = (bool)Value;
+            return Result;
+        }
+
+        // Invert only for a type with an inverted form: otherwise unticked and greyed (not hidden)
+        private void SetInvertCell(DataGridViewRow Row)
+        {
+            RelayTypes Base = Core.RelayObjects.RelayTypeID(Row.Cells[1].Value?.ToString());
+            bool Can = clsRelays.CanInvert(Base);
+            DataGridViewCell Cell = Row.Cells[InvertColumn];
+            if (!Can && InvertChecked(Row)) Cell.Value = false;
+            Cell.ReadOnly = !Can;
+            Cell.Style.BackColor = Can ? DGV.DefaultCellStyle.BackColor : Color.LightGray;
         }
 
         private void SetModuleIndicator()
@@ -380,6 +476,7 @@ namespace RateController.Menu
                 Props.WriteErrorLog("frmMenuRelays/UpdateForm: " + ex.Message);
             }
             Initializing = false;
+            ShowTypeHint();
         }
 
         private FlowMasterValveMode SavedFlowMasterValveMode(int moduleID)
@@ -396,24 +493,7 @@ namespace RateController.Menu
 
         private FlowMasterValveMode SelectedFlowMasterValveMode()
         {
-            if (rbFlowMaster2Wire.Checked) return FlowMasterValveMode.TwoWire;
-            if (rbFlowMaster2WireInvert.Checked) return FlowMasterValveMode.TwoWireInvertFlowMaster;
-            return FlowMasterValveMode.ThreeWire;
-        }
-
-        private bool ValidateFlowMasterValveMode()
-        {
-            bool Result = true;
-            if (gbFlowMasterValve.Enabled && SelectedFlowMasterValveMode() == FlowMasterValveMode.TwoWireInvertFlowMaster)
-            {
-                if (RelayTypeCountFromGrid(RelayTypes.Invert_FlowMaster) != 1)
-                {
-                    Props.ShowMessage("Option 2 requires exactly one Invert_FlowMaster relay on this module.", "FlowMaster valve");
-                    Result = false;
-                }
-            }
-
-            return Result;
+            return rbFlowMaster2Wire.Checked ? FlowMasterValveMode.TwoWire : FlowMasterValveMode.ThreeWire;
         }
 
         private bool FlowMaster2WireEnabled(int moduleID)
@@ -428,7 +508,8 @@ namespace RateController.Menu
             foreach (DataGridViewRow row in DGV.Rows)
             {
                 string typeDescription = row.Cells[1].Value?.ToString();
-                if (Core.RelayObjects.RelayTypeID(typeDescription) == relayType)
+                RelayTypes rowType = clsRelays.CombinedType(Core.RelayObjects.RelayTypeID(typeDescription), InvertChecked(row));
+                if (rowType == relayType)
                 {
                     count++;
                 }
@@ -449,10 +530,6 @@ namespace RateController.Menu
                     {
                         case FlowMasterValveMode.TwoWire:
                             rbFlowMaster2Wire.Checked = true;
-                            break;
-
-                        case FlowMasterValveMode.TwoWireInvertFlowMaster:
-                            rbFlowMaster2WireInvert.Checked = true;
                             break;
 
                         default:

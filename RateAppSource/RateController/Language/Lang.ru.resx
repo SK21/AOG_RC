@@ -411,6 +411,57 @@
   <data name="lgHydUp" xml:space="preserve">
     <value>Гидравлика вверх</value>
   </data>
+  <data name="lgHintSection" xml:space="preserve">
+    <value>Включено, пока его секция включена. Номер = секция.</value>
+  </data>
+  <data name="lgHintInvertSection" xml:space="preserve">
+    <value>Включено, пока его секция выключена. Пример: закрывающая сторона клапана секции.</value>
+  </data>
+  <data name="lgHintMainValve" xml:space="preserve">
+    <value>Включено, пока master включен и, в режиме Auto, машина движется. Пример: отсечной клапан штанги.</value>
+  </data>
+  <data name="lgHintInvertMainValve" xml:space="preserve">
+    <value>Включено, пока главный клапан закрыт. Пример: закрывающее реле главного клапана с двумя реле.</value>
+  </data>
+  <data name="lgHintMaster" xml:space="preserve">
+    <value>Следует за переключателем Master.</value>
+  </data>
+  <data name="lgHintInvertMaster" xml:space="preserve">
+    <value>Включено, пока master выключен.</value>
+  </data>
+  <data name="lgHintSlave" xml:space="preserve">
+    <value>Включено, пока включена любая секция. Пример: насос, муфта или привод сеялки.</value>
+  </data>
+  <data name="lgHintBypass" xml:space="preserve">
+    <value>Включено, пока все секции выключены. Пример: возвратный или байпасный клапан.</value>
+  </data>
+  <data name="lgHintPower" xml:space="preserve">
+    <value>Всегда включено.</value>
+  </data>
+  <data name="lgHintSwitch" xml:space="preserve">
+    <value>Следует за переключателем, указанным в Номер. Master и Auto не влияют.</value>
+  </data>
+  <data name="lgHintHydUp" xml:space="preserve">
+    <value>Гидравлика вверх.</value>
+  </data>
+  <data name="lgHintHydDown" xml:space="preserve">
+    <value>Гидравлика вниз.</value>
+  </data>
+  <data name="lgHintTramRight" xml:space="preserve">
+    <value>Маркер технологической колеи справа.</value>
+  </data>
+  <data name="lgHintTramLeft" xml:space="preserve">
+    <value>Маркер технологической колеи слева.</value>
+  </data>
+  <data name="lgHintGeoStop" xml:space="preserve">
+    <value>Выход остановки по геозоне.</value>
+  </data>
+  <data name="lgHintNone" xml:space="preserve">
+    <value>Не используется.</value>
+  </data>
+  <data name="lgInvert" xml:space="preserve">
+    <value>Инверт</value>
+  </data>
   <data name="lgInvertFlow" xml:space="preserve">
     <value>Инверт управления потоком</value>
   </data>
@@ -424,13 +475,13 @@
     <value>Байпас</value>
   </data>
   <data name="lgFlowMaster" xml:space="preserve">
-    <value>FlowMaster</value>
+    <value>Главный клапан</value>
   </data>
   <data name="lgInvert_FlowMaster" xml:space="preserve">
     <value>Invert_FlowMaster</value>
   </data>
   <data name="lgFlowMasterValveMode" xml:space="preserve">
-    <value>Клапан FlowMaster</value>
+    <value>Главный клапан</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
     <value>2-проводной клапан (одно реле открывает и закрывает)</value>

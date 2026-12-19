@@ -486,6 +486,57 @@
   <data name="lgHelp" xml:space="preserve">
     <value>Pomoc</value>
   </data>
+  <data name="lgHintSection" xml:space="preserve">
+    <value>Włączony, gdy jego sekcja jest włączona. Numer = sekcja.</value>
+  </data>
+  <data name="lgHintInvertSection" xml:space="preserve">
+    <value>Włączony, gdy jego sekcja jest wyłączona. Przykład: strona zamykania zaworu sekcji.</value>
+  </data>
+  <data name="lgHintMainValve" xml:space="preserve">
+    <value>Włączony, gdy master jest włączony i, w trybie Auto, maszyna jedzie. Przykład: odcięcie dla belki.</value>
+  </data>
+  <data name="lgHintInvertMainValve" xml:space="preserve">
+    <value>Włączony, gdy zawór główny jest zamknięty. Przykład: przekaźnik zamykający zaworu głównego z dwoma przekaźnikami.</value>
+  </data>
+  <data name="lgHintMaster" xml:space="preserve">
+    <value>Podąża za przełącznikiem Master.</value>
+  </data>
+  <data name="lgHintInvertMaster" xml:space="preserve">
+    <value>Włączony, gdy master jest wyłączony.</value>
+  </data>
+  <data name="lgHintSlave" xml:space="preserve">
+    <value>Włączony, gdy dowolna sekcja jest włączona. Przykład: pompa, sprzęgło lub napęd siewnika.</value>
+  </data>
+  <data name="lgHintBypass" xml:space="preserve">
+    <value>Włączony, gdy wszystkie sekcje są wyłączone. Przykład: zawór powrotny lub obejściowy.</value>
+  </data>
+  <data name="lgHintPower" xml:space="preserve">
+    <value>Zawsze włączony.</value>
+  </data>
+  <data name="lgHintSwitch" xml:space="preserve">
+    <value>Podąża za przełącznikiem podanym w Numer. Master i Auto nie mają wpływu.</value>
+  </data>
+  <data name="lgHintHydUp" xml:space="preserve">
+    <value>Podnoszenie hydrauliki.</value>
+  </data>
+  <data name="lgHintHydDown" xml:space="preserve">
+    <value>Opuszczanie hydrauliki.</value>
+  </data>
+  <data name="lgHintTramRight" xml:space="preserve">
+    <value>Znacznik ścieżki technologicznej prawy.</value>
+  </data>
+  <data name="lgHintTramLeft" xml:space="preserve">
+    <value>Znacznik ścieżki technologicznej lewy.</value>
+  </data>
+  <data name="lgHintGeoStop" xml:space="preserve">
+    <value>Wyjście zatrzymania geofence.</value>
+  </data>
+  <data name="lgHintNone" xml:space="preserve">
+    <value>Nieużywany.</value>
+  </data>
+  <data name="lgInvert" xml:space="preserve">
+    <value>Odwróć</value>
+  </data>
   <data name="lgInvertFlow" xml:space="preserve">
     <value>Odwróć sterowanie przepływem</value>
   </data>
@@ -499,13 +550,13 @@
     <value>Bypass</value>
   </data>
   <data name="lgFlowMaster" xml:space="preserve">
-    <value>FlowMaster</value>
+    <value>Zawór główny</value>
   </data>
   <data name="lgInvert_FlowMaster" xml:space="preserve">
     <value>Invert_FlowMaster</value>
   </data>
   <data name="lgFlowMasterValveMode" xml:space="preserve">
-    <value>Zawór FlowMaster</value>
+    <value>Zawór główny</value>
   </data>
   <data name="lgFlowMaster2Wire" xml:space="preserve">
     <value>Zawór 2-przewodowy (jeden przekaźnik otwiera i zamyka)</value>
