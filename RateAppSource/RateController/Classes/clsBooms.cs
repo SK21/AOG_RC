@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace RateController.Classes
+{
+    // A boom is a group of products that share the same sections (Design Docs\Product_Sections_Plan.md § 2).
+    // Strips are RC's sections (Sections page, unchanged); a boom section is a run of strips.
+    public class clsBoom
+    {
+        public int ID;                          // 0-based
+        public string Name = "";
+        public List<int> Products = new List<int>();    // product IDs, 0-based, no fans
+        public List<int[]> Runs = new List<int[]>();    // { start, end } strip IDs, 0-based; empty = one section per strip
+        public int SwitchID = -1;               // boom switch, -1 = none (used from P3)
+
+        // the boom's sections as strip runs: the stored runs, or one per strip (follows the Sections page)
+        public List<int[]> Sections()
+        {
+            List<int[]> Result = Runs;
+            if (Runs.Count == 0)
+            {
+                Result = new List<int[]>();
+                int Count = Core.Sections.Count;
+                for (int i = 0; i < Count; i++)
+                {
+                    Result.Add(new int[] { i, i });
+                }
+            }
+            return Result;
+        }
+    }
+
+    public class clsBooms
+    {
+        public const int MaxBooms = 5;      // one per product (decided 2026-12-18)
+        public static readonly int MaxBoomProducts = Props.MaxProducts - 2;     // the last two products are fans
+
+        public IList<clsBoom> Items;
+        private List<clsBoom> cBooms = new List<clsBoom>();
+
+        public clsBooms()
+        {
+            Items = cBooms.AsReadOnly();
+            SetDefault();
+        }
+
+        // the boom a product is on, null for a fan or an unknown product
+        public clsBoom BoomOf(int ProductID)
+        {
+            clsBoom Result = null;
+            foreach (clsBoom Bm in cBooms)
+            {
+                if (Bm.Products.Contains(ProductID))
+                {
+                    Result = Bm;
+                    break;
+                }
+            }
+            return Result;
+        }
+
+        public void Load()
+        {
+            try
+            {
+                cBooms.Clear();
+                int.TryParse(Props.GetProp("BoomCount"), out int Count);
+                if (Count > MaxBooms) Count = MaxBooms;
+
+                for (int b = 0; b < Count; b++)
+                {
+                    clsBoom Bm = new clsBoom();
+                    Bm.ID = b;
+                    Bm.Name = Props.GetProp(Key(b, "Name"));
+                    if (Bm.Name == "") Bm.Name = "Boom " + (b + 1).ToString();
+                    Bm.Products = ParseProducts(Props.GetProp(Key(b, "Products")));
+                    Bm.Runs = ParseRuns(Props.GetProp(Key(b, "Sections")));
+                    if (!int.TryParse(Props.GetProp(Key(b, "SwitchID")), out Bm.SwitchID)) Bm.SwitchID = -1;
+                    if (Bm.SwitchID < -1 || Bm.SwitchID >= Props.MaxSwitches) Bm.SwitchID = -1;
+                    cBooms.Add(Bm);
+                }
+
+                if (cBooms.Count == 0)
+                {
+                    SetDefault();
+                }
+                else
+                {
+                    CleanUp();
+                }
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("clsBooms/Load: " + ex.Message);
+                SetDefault();
+            }
+        }
+
+        // width of the product's boom sections that are on (master on, any strip of the section on)
+        public float ProductWorkingWidth(int ProductID, bool ReturnFeet = false)
+        {
+            float Result = 0;
+            clsBoom Bm = BoomOf(ProductID);
+            if (Bm == null)
+            {
+                Result = Core.Sections.WorkingWidth(ReturnFeet);
+            }
+            else if (Core.SwitchBox.MasterOn && SectionsReady())
+            {
+                float cm = 0;
+                foreach (int[] Run in Bm.Sections())
+                {
+                    if (RunIsOn(Run)) cm += RunWidth_cm(Run);
+                }
+                Result = ToUnits(cm, ReturnFeet);
+            }
+            return Result;
+        }
+
+        // full width of the product's boom
+        public float ProductTotalWidth(int ProductID, bool ReturnFeet = false)
+        {
+            float Result = 0;
+            clsBoom Bm = BoomOf(ProductID);
+            if (Bm == null)
+            {
+                Result = Core.Sections.TotalWidth(ReturnFeet);
+            }
+            else if (SectionsReady())
+            {
+                float cm = 0;
+                foreach (int[] Run in Bm.Sections())
+                {
+                    cm += RunWidth_cm(Run);
+                }
+                Result = ToUnits(cm, ReturnFeet);
+            }
+            return Result;
+        }
+
+        public void Save()
+        {
+            try
+            {
+                Props.SetProp("BoomCount", cBooms.Count.ToString());
+                for (int b = 0; b < MaxBooms; b++)
+                {
+                    if (b < cBooms.Count)
+                    {
+                        clsBoom Bm = cBooms[b];
+                        Props.SetProp(Key(b, "Name"), Bm.Name);
+                        Props.SetProp(Key(b, "Products"), string.Join(",", Bm.Products.Select(p => (p + 1).ToString())));
+                        Props.SetProp(Key(b, "Sections"), string.Join(",", Bm.Runs.Select(r => (r[0] + 1).ToString() + "-" + (r[1] + 1).ToString())));
+                        Props.SetProp(Key(b, "SwitchID"), Bm.SwitchID.ToString());
+                    }
+                    else
+                    {
+                        Props.SetProp(Key(b, "Name"), "");
+                        Props.SetProp(Key(b, "Products"), "");
+                        Props.SetProp(Key(b, "Sections"), "");
+                        Props.SetProp(Key(b, "SwitchID"), "-1");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("clsBooms/Save: " + ex.Message);
+            }
+        }
+
+        // the booms as given (Boom page, step 3), cleaned up the same way as on Load
+        public void SetBooms(List<clsBoom> NewBooms)
+        {
+            cBooms.Clear();
+            for (int b = 0; b < NewBooms.Count && b < MaxBooms; b++)
+            {
+                NewBooms[b].ID = b;
+                cBooms.Add(NewBooms[b]);
+            }
+            if (cBooms.Count == 0) SetDefault(); else CleanUp();
+        }
+
+        private static string Key(int Boom, string Name)
+        {
+            return "Boom" + (Boom + 1).ToString() + "_" + Name;
+        }
+
+        // a product on two booms stays on the first; a product on none follows the new-product rule:
+        // the first boom when there is only one boom, otherwise its own boom (decided 2026-12-18)
+        private void CleanUp()
+        {
+            List<int> Seen = new List<int>();
+            foreach (clsBoom Bm in cBooms)
+            {
+                Bm.Products = Bm.Products.Where(p => p >= 0 && p < MaxBoomProducts && !Seen.Contains(p)).Distinct().ToList();
+                Seen.AddRange(Bm.Products);
+            }
+
+            for (int p = 0; p < MaxBoomProducts; p++)
+            {
+                if (!Seen.Contains(p))
+                {
+                    if (cBooms.Count == 1 || cBooms.Count >= MaxBooms)
+                    {
+                        cBooms[0].Products.Add(p);
+                    }
+                    else
+                    {
+                        clsBoom Bm = new clsBoom();
+                        Bm.ID = cBooms.Count;
+                        Bm.Name = "Boom " + (Bm.ID + 1).ToString();
+                        Bm.Products.Add(p);
+                        cBooms.Add(Bm);
+                    }
+                    Seen.Add(p);
+                }
+            }
+
+            foreach (clsBoom Bm in cBooms) Bm.Products.Sort();
+        }
+
+        private List<int> ParseProducts(string Text)
+        {
+            List<int> Result = new List<int>();
+            foreach (string Part in (Text ?? "").Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (int.TryParse(Part.Trim(), out int P)) Result.Add(P - 1);
+            }
+            return Result;
+        }
+
+        // "1-1,2-2,3-3" (1-based strips) -> 0-based runs; a bad or reversed run is dropped
+        private List<int[]> ParseRuns(string Text)
+        {
+            List<int[]> Result = new List<int[]>();
+            foreach (string Part in (Text ?? "").Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] Ends = Part.Split('-');
+                if (Ends.Length == 2 && int.TryParse(Ends[0].Trim(), out int S) && int.TryParse(Ends[1].Trim(), out int E))
+                {
+                    S--;
+                    E--;
+                    if (S >= 0 && E >= S && E < Props.MaxSections) Result.Add(new int[] { S, E });
+                }
+            }
+            return Result;
+        }
+
+        private bool RunIsOn(int[] Run)
+        {
+            bool Result = false;
+            for (int i = Run[0]; i <= Run[1] && i < Props.MaxSections; i++)
+            {
+                if (Core.Sections.Item(i).IsON)
+                {
+                    Result = true;
+                    break;
+                }
+            }
+            return Result;
+        }
+
+        // strips past the strip count (not enabled) add nothing
+        private float RunWidth_cm(int[] Run)
+        {
+            float Result = 0;
+            for (int i = Run[0]; i <= Run[1] && i < Props.MaxSections; i++)
+            {
+                clsSection Sec = Core.Sections.Item(i);
+                if (Sec.Enabled) Result += Sec.Width_cm;
+            }
+            return Result;
+        }
+
+        private bool SectionsReady()
+        {
+            return Core.Sections != null && Core.Sections.Items.Count >= Props.MaxSections;
+        }
+
+        // one boom, every product, one section per strip: today's behaviour
+        private void SetDefault()
+        {
+            cBooms.Clear();
+            clsBoom Bm = new clsBoom();
+            Bm.ID = 0;
+            Bm.Name = "Boom 1";
+            for (int p = 0; p < MaxBoomProducts; p++) Bm.Products.Add(p);
+            cBooms.Add(Bm);
+        }
+
+        private static float ToUnits(float cm, bool ReturnFeet)
+        {
+            return ReturnFeet ? (float)(cm * 0.032808) : (float)(cm * 0.01);
+        }
+    }
+}

@@ -124,6 +124,7 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Classes\clsAlarm.cs" />
+    <Compile Include="Classes\clsBooms.cs" />
     <Compile Include="Classes\clsLatch.cs" />
     <Compile Include="Classes\PidLogger.cs" />
     <Compile Include="Classes\clsCalibrate.cs" />
