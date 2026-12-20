@@ -241,10 +241,12 @@
     <value>Hyd Up</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>On while its output is on. Number = the output: the section, or a group on the Booms page.</value>
+    <value>On while its output is on. Number = an output on the Outputs page.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>On while its output is off. Example: the close side of a section valve.</value>
+    <value>On while its output is off.
+Example 1: the close side of a section valve.
+Example 2: a product&apos;s bypass valve, on the product&apos;s own output (Outputs page, name line).</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>On while master is on and, in Auto, the machine is moving. Example: a shut-off for the boom.</value>
@@ -259,10 +261,10 @@
     <value>On while master is off.</value>
   </data>
   <data name="lgHintSlave" xml:space="preserve">
-    <value>On while any section is on. Example: pump, clutch or seeder drive.</value>
+    <value>On while any output is on. Example: pump, clutch or seeder drive.</value>
   </data>
   <data name="lgHintBypass" xml:space="preserve">
-    <value>On while all sections are off. Example: a return or bypass valve.</value>
+    <value>On while no output is on. Example: a return or bypass valve. One product&apos;s bypass: Output + Invert on its whole-product output.</value>
   </data>
   <data name="lgHintPower" xml:space="preserve">
     <value>Always on.</value>
@@ -1380,30 +1382,6 @@ This can't be undone.</value>
   <data name="lgImportWrongType" xml:space="preserve">
     <value>The map will not be used for these products: its rates are in another type of unit. Save it?</value>
   </data>
-  <data name="lgBooms" xml:space="preserve">
-    <value>Booms</value>
-  </data>
-  <data name="lgBoom" xml:space="preserve">
-    <value>Boom</value>
-  </data>
-  <data name="lgPerStrip" xml:space="preserve">
-    <value>Each section separate</value>
-  </data>
-  <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Sections changed: the groups of {0} no longer match the sections. Check the Booms page.</value>
-  </data>
-  <data name="lgBoomsHint" xml:space="preserve">
-    <value>Red booms no longer match the sections. Check their groups and Save.</value>
-  </data>
-  <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Untick Each section separate on a boom, then tap between two sections to group or split them.</value>
-  </data>
-  <data name="lgSwitchOnSections" xml:space="preserve">
-    <value>Switch {0} is already used on the Sections page: {1}.</value>
-  </data>
-  <data name="lgSwitchOnBoom" xml:space="preserve">
-    <value>Switch {0} is {1}&apos;s switch.</value>
-  </data>
   <data name="lgHintOutput" xml:space="preserve">
     <value>Output {0}: {1}.</value>
   </data>
@@ -1413,16 +1391,40 @@ This can't be undone.</value>
   <data name="lgNoOutput" xml:space="preserve">
     <value>no output</value>
   </data>
-  <data name="lgOutputsChanged" xml:space="preserve">
-    <value>Saving changes what these relays drive:{0}Check the Relays page before operating. Save anyway?</value>
-  </data>
   <data name="lgOutputLimit" xml:space="preserve">
-    <value>{0} outputs: at most {1}. Group more sections or use fewer booms.</value>
+    <value>{0} outputs: at most {1}.</value>
   </data>
-  <data name="lgOutputsHidden" xml:space="preserve">
-    <value>Outputs {0} belong to booms with only disabled products (not drawn).</value>
+  <data name="lgOutputs" xml:space="preserve">
+    <value>Outputs</value>
   </data>
-  <data name="lgPerProduct" xml:space="preserve">
-    <value>Outputs per product</value>
+  <data name="lgOutput" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="lgSectionsHold" xml:space="preserve">
+    <value>Sections hold</value>
+  </data>
+  <data name="lgOutputsUsage" xml:space="preserve">
+    <value>Tap + between two cells to join them, tap - to split them. Tap a number to change it (0 = none).</value>
+  </data>
+  <data name="lgSharedOutput" xml:space="preserve">
+    <value>Shared outputs: {0}</value>
+  </data>
+  <data name="lgSwitchBoth" xml:space="preserve">
+    <value>Product and section switch: {0}</value>
+  </data>
+  <data name="lgWholeProduct" xml:space="preserve">
+    <value>whole product</value>
+  </data>
+  <data name="lgPrimeThrough" xml:space="preserve">
+    <value>Prime through</value>
+  </data>
+  <data name="lgNoBypassRelay" xml:space="preserve">
+    <value>Prime refused: no bypass relay.</value>
+  </data>
+  <data name="lgPrimeSkipped" xml:space="preserve">
+    <value>Not primed (no bypass): {0}</value>
+  </data>
+  <data name="lgHintSectionsHold" xml:space="preserve">
+    <value>Sections hold: when the product stops, only its product output closes; the section outputs stay as they were.</value>
   </data>
 </root>

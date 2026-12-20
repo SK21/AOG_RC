@@ -232,10 +232,12 @@
     <value>Órák</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Be, amíg a kimenete be van kapcsolva. Szám = a kimenet: a szakasz vagy egy csoport a Keretek oldalon.</value>
+    <value>Be, amíg a kimenete be van kapcsolva. Szám = egy kimenet a Kimenetek oldalon.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Be, amíg a kimenete ki van kapcsolva. Példa: egy szakaszszelep záró oldala.</value>
+    <value>Be, amíg a kimenete ki van kapcsolva.
+1. példa: egy szakaszszelep záró oldala.
+2. példa: egy termék megkerülő szelepe, a termék saját kimenetén (Kimenetek oldal, névsor).</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Be, amíg a master be van kapcsolva és, Auto módban, a gép halad. Példa: a keret elzárója.</value>
@@ -250,10 +252,10 @@
     <value>Be, amíg a master ki van kapcsolva.</value>
   </data>
   <data name="lgHintSlave" xml:space="preserve">
-    <value>Be, amíg bármelyik szakasz be van kapcsolva. Példa: szivattyú, kuplung vagy vetőgép hajtás.</value>
+    <value>Be, amíg bármely kimenet be van kapcsolva. Példa: szivattyú, tengelykapcsoló vagy vetőhajtás.</value>
   </data>
   <data name="lgHintBypass" xml:space="preserve">
-    <value>Be, amíg minden szakasz ki van kapcsolva. Példa: visszafolyó vagy bypass szelep.</value>
+    <value>Be, amíg egyik kimenet sincs bekapcsolva. Példa: visszafolyó vagy megkerülő szelep. Egy termék megkerülése: Kimenet + Fordítás a teljes termék kimenetén.</value>
   </data>
   <data name="lgHintPower" xml:space="preserve">
     <value>Mindig be.</value>
@@ -1274,30 +1276,6 @@ A modul a frissítés végéig nem szabályoz.</value>
   <data name="lgRateOnly" xml:space="preserve">
     <value>Csak dózis</value>
   </data>
-  <data name="lgBooms" xml:space="preserve">
-    <value>Keretek</value>
-  </data>
-  <data name="lgBoom" xml:space="preserve">
-    <value>Keret</value>
-  </data>
-  <data name="lgPerStrip" xml:space="preserve">
-    <value>Minden szakasz külön</value>
-  </data>
-  <data name="lgBoomsCheck" xml:space="preserve">
-    <value>A szakaszok megváltoztak: {0} csoportjai már nem illeszkednek a szakaszokhoz. Ellenőrizze a Keretek oldalt.</value>
-  </data>
-  <data name="lgBoomsHint" xml:space="preserve">
-    <value>A piros keretek már nem illeszkednek a szakaszokhoz. Ellenőrizze a csoportjaikat, és mentsen.</value>
-  </data>
-  <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Vegye ki a Minden szakasz külön jelölést, majd koppintson két szakasz közé a csoportosításhoz vagy szétválasztáshoz.</value>
-  </data>
-  <data name="lgSwitchOnSections" xml:space="preserve">
-    <value>A(z) {0}. kapcsoló már használatban van a Szakaszok oldalon: {1}.</value>
-  </data>
-  <data name="lgSwitchOnBoom" xml:space="preserve">
-    <value>A(z) {0}. kapcsoló a(z) {1} kapcsolója.</value>
-  </data>
   <data name="lgHintOutput" xml:space="preserve">
     <value>{0}. kimenet: {1}.</value>
   </data>
@@ -1307,16 +1285,40 @@ A modul a frissítés végéig nem szabályoz.</value>
   <data name="lgNoOutput" xml:space="preserve">
     <value>nincs kimenet</value>
   </data>
-  <data name="lgOutputsChanged" xml:space="preserve">
-    <value>A mentés megváltoztatja, mit kapcsolnak ezek a relék:{0}Munka előtt ellenőrizze a Relék oldalt. Mégis menti?</value>
-  </data>
   <data name="lgOutputLimit" xml:space="preserve">
-    <value>{0} kimenet: legfeljebb {1}. Csoportosítson több szakaszt, vagy használjon kevesebb keretet.</value>
+    <value>{0} kimenet: legfeljebb {1}.</value>
   </data>
-  <data name="lgOutputsHidden" xml:space="preserve">
-    <value>A(z) {0} kimenetek csak letiltott termékekkel rendelkező keretekhez tartoznak (nincsenek megrajzolva).</value>
+  <data name="lgOutputs" xml:space="preserve">
+    <value>Kimenetek</value>
   </data>
-  <data name="lgPerProduct" xml:space="preserve">
-    <value>Kimenetek termékenként</value>
+  <data name="lgOutput" xml:space="preserve">
+    <value>Kimenet</value>
+  </data>
+  <data name="lgSectionsHold" xml:space="preserve">
+    <value>Szakaszok tartása</value>
+  </data>
+  <data name="lgOutputsUsage" xml:space="preserve">
+    <value>Két cella között a + összevonja, a - szétválasztja őket. Számra koppintva módosítja (0 = nincs).</value>
+  </data>
+  <data name="lgSharedOutput" xml:space="preserve">
+    <value>Megosztott kimenetek: {0}</value>
+  </data>
+  <data name="lgSwitchBoth" xml:space="preserve">
+    <value>Termék- és szakaszkapcsoló: {0}</value>
+  </data>
+  <data name="lgWholeProduct" xml:space="preserve">
+    <value>teljes termék</value>
+  </data>
+  <data name="lgPrimeThrough" xml:space="preserve">
+    <value>Feltöltés ezen át</value>
+  </data>
+  <data name="lgNoBypassRelay" xml:space="preserve">
+    <value>Feltöltés elutasítva: nincs megkerülő relé.</value>
+  </data>
+  <data name="lgPrimeSkipped" xml:space="preserve">
+    <value>Nincs feltöltve (nincs megkerülés): {0}</value>
+  </data>
+  <data name="lgHintSectionsHold" xml:space="preserve">
+    <value>Szakaszok tartása: amikor a termék leáll, csak a termékkimenete zár; a szakaszkimenetek úgy maradnak, ahogy voltak.</value>
   </data>
 </root>

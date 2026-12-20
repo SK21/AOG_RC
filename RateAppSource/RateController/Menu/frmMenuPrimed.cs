@@ -47,6 +47,7 @@ namespace RateController.Menu
                 Props.ResumeAfterPrime = ckResume.Checked;
 
                 if (int.TryParse(tbPrimeRate.Text, out int Pct)) Props.PrimeRatePct = Pct;
+                Props.PrimeThroughBypass = rbThroughBypass.Checked;
                 Props.PrimeEndOnMovement = rbEndMoving.Checked;
                 if (double.TryParse(tbEndSpeed.Text, out double EndSpd))
                 {
@@ -132,6 +133,9 @@ namespace RateController.Menu
             gbPrimeEnds.Text = Lang.lgPrimeEnds;
             rbEndTime.Text = Lang.lgPrimeEndTime;
             rbEndMoving.Text = Lang.lgPrimeEndMoving;
+            gbPrimeThrough.Text = Lang.lgPrimeThrough;
+            rbThroughSections.Text = Lang.lgSections;
+            rbThroughBypass.Text = Lang.lgBypass;
         }
 
         private void tbEndSpeed_Enter(object sender, EventArgs e)
@@ -201,9 +205,14 @@ namespace RateController.Menu
             }
         }
 
-        // the end speed box follows the "When moving" choice; the hint says what will flow
+        // the end speed box follows the "When moving" choice; the hint says what will flow. Bypass needs End on
+        // movement (sections shut while moving): it turns it on and greys the choice; back to Sections it stays on
+        // and can be changed again (decision 25)
         private void UpdatePrimeInfo()
         {
+            if (rbThroughBypass.Checked && !rbEndMoving.Checked) rbEndMoving.Checked = true;
+            rbEndTime.Enabled = !rbThroughBypass.Checked;
+            rbEndMoving.Enabled = !rbThroughBypass.Checked;
             tbEndSpeed.Enabled = rbEndMoving.Checked;
 
             double.TryParse(tbSpeed.Text, out double Spd);
@@ -313,6 +322,8 @@ namespace RateController.Menu
             ckResume.Checked = Props.ResumeAfterPrime;
 
             tbPrimeRate.Text = Props.PrimeRatePct.ToString("N0");
+            rbThroughBypass.Checked = Props.PrimeThroughBypass;
+            rbThroughSections.Checked = !Props.PrimeThroughBypass;
             rbEndMoving.Checked = Props.PrimeEndOnMovement;
             rbEndTime.Checked = !Props.PrimeEndOnMovement;
             double endSpeed = Props.UseMetric ? Props.PrimeEndSpeed_KMH : Props.PrimeEndSpeed_KMH / Props.MPHtoKPH;

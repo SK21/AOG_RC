@@ -358,28 +358,10 @@ namespace RateController.Classes
 
         private void SetSectionsSwitchesMain()
         {
-            // Master switch form main form also turns on all sections
-            foreach (clsSection Sec in Core.Sections.Items)
+            // Master switch from the main form also turns on every switch the Outputs page uses (section switches and
+            // product switches): without a switchbox or the switch panel they could never come on
+            foreach (int ID in Core.Outputs.UsedSwitches())
             {
-                if (Sec.Enabled)
-                {
-                    int ID = Sec.SwitchID;
-                    cSwitch[ID] = true;
-                    if (ID < 8)
-                    {
-                        PGNdata[3] = (byte)(PGNdata[3] | (byte)(Math.Pow(2, ID)));
-                    }
-                    else
-                    {
-                        PGNdata[4] = (byte)(PGNdata[4] | (byte)(Math.Pow(2, ID - 8)));
-                    }
-                }
-            }
-
-            // and the boom switches: without a switchbox or the switch panel a boom with a switch could never come on
-            foreach (clsBoom Bm in Core.Booms.Items)
-            {
-                int ID = Bm.SwitchID;
                 if (ID >= 0 && ID < Props.MaxSwitches)
                 {
                     cSwitch[ID] = true;

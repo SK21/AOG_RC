@@ -127,6 +127,7 @@
             // 
             // widthDataGridViewTextBoxColumn
             // 
+            this.widthDataGridViewTextBoxColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
             this.widthDataGridViewTextBoxColumn.DataPropertyName = "Width";
             dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
             dataGridViewCellStyle2.Format = "N1";
@@ -145,6 +146,7 @@
             this.switchDataGridViewTextBoxColumn.HeaderText = "Switch";
             this.switchDataGridViewTextBoxColumn.Name = "switchDataGridViewTextBoxColumn";
             this.switchDataGridViewTextBoxColumn.Resizable = System.Windows.Forms.DataGridViewTriState.False;
+            this.switchDataGridViewTextBoxColumn.Visible = false;
             // 
             // dataSet1
             // 
@@ -245,6 +247,7 @@
             // 
             // widthDataGridViewTextBoxColumn1
             // 
+            this.widthDataGridViewTextBoxColumn1.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
             this.widthDataGridViewTextBoxColumn1.DataPropertyName = "Width";
             dataGridViewCellStyle8.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
             dataGridViewCellStyle8.Format = "N0";
@@ -263,6 +266,7 @@
             this.switchDataGridViewTextBoxColumn1.HeaderText = "Switch";
             this.switchDataGridViewTextBoxColumn1.Name = "switchDataGridViewTextBoxColumn1";
             this.switchDataGridViewTextBoxColumn1.Resizable = System.Windows.Forms.DataGridViewTriState.False;
+            this.switchDataGridViewTextBoxColumn1.Visible = false;
             // 
             // dataSet2
             // 

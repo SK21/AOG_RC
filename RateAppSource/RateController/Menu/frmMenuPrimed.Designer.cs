@@ -49,7 +49,11 @@
             this.tbEndSpeed = new System.Windows.Forms.TextBox();
             this.lbEndSpeedUnit = new System.Windows.Forms.Label();
             this.lbPrimeHint = new System.Windows.Forms.Label();
+            this.gbPrimeThrough = new System.Windows.Forms.GroupBox();
+            this.rbThroughSections = new System.Windows.Forms.RadioButton();
+            this.rbThroughBypass = new System.Windows.Forms.RadioButton();
             this.gbPrimeEnds.SuspendLayout();
+            this.gbPrimeThrough.SuspendLayout();
             this.SuspendLayout();
             // 
             // btnCancel
@@ -253,7 +257,44 @@
             this.gbPrimeEnds.TabStop = false;
             this.gbPrimeEnds.Text = "Prime ends";
             this.gbPrimeEnds.Paint += new System.Windows.Forms.PaintEventHandler(this.gbPrimeEnds_Paint);
-            // 
+            //
+            // gbPrimeThrough
+            //
+            this.gbPrimeThrough.Controls.Add(this.rbThroughSections);
+            this.gbPrimeThrough.Controls.Add(this.rbThroughBypass);
+            this.gbPrimeThrough.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.gbPrimeThrough.Location = new System.Drawing.Point(62, 14);
+            this.gbPrimeThrough.Name = "gbPrimeThrough";
+            this.gbPrimeThrough.Size = new System.Drawing.Size(392, 74);
+            this.gbPrimeThrough.TabIndex = 9;
+            this.gbPrimeThrough.TabStop = false;
+            this.gbPrimeThrough.Text = "Prime through";
+            this.gbPrimeThrough.Paint += new System.Windows.Forms.PaintEventHandler(this.gbPrimeEnds_Paint);
+            //
+            // rbThroughSections
+            //
+            this.rbThroughSections.AutoSize = true;
+            this.rbThroughSections.Location = new System.Drawing.Point(15, 32);
+            this.rbThroughSections.Name = "rbThroughSections";
+            this.rbThroughSections.Size = new System.Drawing.Size(100, 27);
+            this.rbThroughSections.TabIndex = 0;
+            this.rbThroughSections.TabStop = true;
+            this.rbThroughSections.Text = "Sections";
+            this.rbThroughSections.UseVisualStyleBackColor = true;
+            this.rbThroughSections.CheckedChanged += new System.EventHandler(this.tbPrime_TextChanged);
+            //
+            // rbThroughBypass
+            //
+            this.rbThroughBypass.AutoSize = true;
+            this.rbThroughBypass.Location = new System.Drawing.Point(200, 32);
+            this.rbThroughBypass.Name = "rbThroughBypass";
+            this.rbThroughBypass.Size = new System.Drawing.Size(90, 27);
+            this.rbThroughBypass.TabIndex = 1;
+            this.rbThroughBypass.TabStop = true;
+            this.rbThroughBypass.Text = "Bypass";
+            this.rbThroughBypass.UseVisualStyleBackColor = true;
+            this.rbThroughBypass.CheckedChanged += new System.EventHandler(this.tbPrime_TextChanged);
+            //
             // rbEndTime
             // 
             this.rbEndTime.AutoSize = true;
@@ -316,6 +357,7 @@
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(540, 678);
+            this.Controls.Add(this.gbPrimeThrough);
             this.Controls.Add(this.lbPrimeHint);
             this.Controls.Add(this.gbPrimeEnds);
             this.Controls.Add(this.ckResume);
@@ -341,6 +383,8 @@
             this.Load += new System.EventHandler(this.frmMenuPrimed_Load);
             this.gbPrimeEnds.ResumeLayout(false);
             this.gbPrimeEnds.PerformLayout();
+            this.gbPrimeThrough.ResumeLayout(false);
+            this.gbPrimeThrough.PerformLayout();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -369,5 +413,8 @@
         private System.Windows.Forms.TextBox tbEndSpeed;
         private System.Windows.Forms.Label lbEndSpeedUnit;
         private System.Windows.Forms.Label lbPrimeHint;
+        private System.Windows.Forms.GroupBox gbPrimeThrough;
+        private System.Windows.Forms.RadioButton rbThroughSections;
+        private System.Windows.Forms.RadioButton rbThroughBypass;
     }
 }

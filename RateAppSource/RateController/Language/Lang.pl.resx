@@ -487,10 +487,12 @@
     <value>Pomoc</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Włączony, gdy jego wyjście jest włączone. Numer = wyjście: sekcja lub grupa na stronie Belki.</value>
+    <value>Włączony, gdy jego wyjście jest włączone. Numer = wyjście na stronie Wyjścia.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Włączony, gdy jego wyjście jest wyłączone. Przykład: strona zamykania zaworu sekcji.</value>
+    <value>Włączony, gdy jego wyjście jest wyłączone.
+Przykład 1: strona zamykająca zaworu sekcji.
+Przykład 2: zawór obejściowy produktu, na własnym wyjściu produktu (strona Wyjścia, wiersz nazwy).</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Włączony, gdy master jest włączony i, w trybie Auto, maszyna jedzie. Przykład: odcięcie dla belki.</value>
@@ -505,10 +507,10 @@
     <value>Włączony, gdy master jest wyłączony.</value>
   </data>
   <data name="lgHintSlave" xml:space="preserve">
-    <value>Włączony, gdy dowolna sekcja jest włączona. Przykład: pompa, sprzęgło lub napęd siewnika.</value>
+    <value>Włączony, gdy dowolne wyjście jest włączone. Przykład: pompa, sprzęgło lub napęd siewnika.</value>
   </data>
   <data name="lgHintBypass" xml:space="preserve">
-    <value>Włączony, gdy wszystkie sekcje są wyłączone. Przykład: zawór powrotny lub obejściowy.</value>
+    <value>Włączony, gdy żadne wyjście nie jest włączone. Przykład: zawór powrotny lub obejściowy. Obejście jednego produktu: Wyjście + Odwróć na jego wyjściu całego produktu.</value>
   </data>
   <data name="lgHintPower" xml:space="preserve">
     <value>Zawsze włączony.</value>
@@ -1274,30 +1276,6 @@ Moduł nie steruje do końca aktualizacji.</value>
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Krycie okna</value>
   </data>
-  <data name="lgBooms" xml:space="preserve">
-    <value>Belki</value>
-  </data>
-  <data name="lgBoom" xml:space="preserve">
-    <value>Belka</value>
-  </data>
-  <data name="lgPerStrip" xml:space="preserve">
-    <value>Każda sekcja osobno</value>
-  </data>
-  <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Sekcje zmienione: grupy {0} nie pasują już do sekcji. Sprawdź stronę Belki.</value>
-  </data>
-  <data name="lgBoomsHint" xml:space="preserve">
-    <value>Czerwone belki nie pasują już do sekcji. Sprawdź ich grupy i zapisz.</value>
-  </data>
-  <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Odznacz Każda sekcja osobno przy belce, potem dotknij między dwiema sekcjami, aby je zgrupować lub rozdzielić.</value>
-  </data>
-  <data name="lgSwitchOnSections" xml:space="preserve">
-    <value>Przełącznik {0} jest już używany na stronie Sekcje: {1}.</value>
-  </data>
-  <data name="lgSwitchOnBoom" xml:space="preserve">
-    <value>Przełącznik {0} jest przełącznikiem {1}.</value>
-  </data>
   <data name="lgHintOutput" xml:space="preserve">
     <value>Wyjście {0}: {1}.</value>
   </data>
@@ -1307,16 +1285,40 @@ Moduł nie steruje do końca aktualizacji.</value>
   <data name="lgNoOutput" xml:space="preserve">
     <value>brak wyjścia</value>
   </data>
-  <data name="lgOutputsChanged" xml:space="preserve">
-    <value>Zapis zmieni to, czym sterują te przekaźniki:{0}Przed pracą sprawdź stronę Przekaźniki. Zapisać mimo to?</value>
-  </data>
   <data name="lgOutputLimit" xml:space="preserve">
-    <value>{0} wyjść: najwyżej {1}. Zgrupuj więcej sekcji lub użyj mniej belek.</value>
+    <value>{0} wyjść: najwyżej {1}.</value>
   </data>
-  <data name="lgOutputsHidden" xml:space="preserve">
-    <value>Wyjścia {0} należą do belek, których wszystkie produkty są wyłączone (nie rysowane).</value>
+  <data name="lgOutputs" xml:space="preserve">
+    <value>Wyjścia</value>
   </data>
-  <data name="lgPerProduct" xml:space="preserve">
-    <value>Wyjścia na produkt</value>
+  <data name="lgOutput" xml:space="preserve">
+    <value>Wyjście</value>
+  </data>
+  <data name="lgSectionsHold" xml:space="preserve">
+    <value>Sekcje trzymają</value>
+  </data>
+  <data name="lgOutputsUsage" xml:space="preserve">
+    <value>Dotknij + między dwiema komórkami, aby je połączyć, a -, aby je rozdzielić. Dotknij liczby, aby ją zmienić (0 = brak).</value>
+  </data>
+  <data name="lgSharedOutput" xml:space="preserve">
+    <value>Wspólne wyjścia: {0}</value>
+  </data>
+  <data name="lgSwitchBoth" xml:space="preserve">
+    <value>Przełącznik produktu i sekcji: {0}</value>
+  </data>
+  <data name="lgWholeProduct" xml:space="preserve">
+    <value>cały produkt</value>
+  </data>
+  <data name="lgPrimeThrough" xml:space="preserve">
+    <value>Napełnianie przez</value>
+  </data>
+  <data name="lgNoBypassRelay" xml:space="preserve">
+    <value>Napełnianie odrzucone: brak przekaźnika obejścia.</value>
+  </data>
+  <data name="lgPrimeSkipped" xml:space="preserve">
+    <value>Nie napełniono (brak obejścia): {0}</value>
+  </data>
+  <data name="lgHintSectionsHold" xml:space="preserve">
+    <value>Sekcje trzymają: gdy produkt się zatrzyma, zamyka się tylko jego wyjście produktu; wyjścia sekcji pozostają bez zmian.</value>
   </data>
 </root>

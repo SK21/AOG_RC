@@ -376,10 +376,12 @@
     <value>hydr. omhoog</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Aan zolang de uitgang aan is. Nummer = de uitgang: de sectie, of een groep op de pagina Bomen.</value>
+    <value>Aan zolang de uitgang aan is. Nummer = een uitgang op de pagina Uitgangen.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Aan zolang de uitgang uit is. Voorbeeld: de sluitkant van een sectieventiel.</value>
+    <value>Aan zolang de uitgang uit is.
+Voorbeeld 1: de sluitkant van een sectieklep.
+Voorbeeld 2: de bypassklep van een product, op de eigen uitgang van het product (pagina Uitgangen, naamregel).</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Aan zolang master aan is en, in Auto, de machine rijdt. Voorbeeld: een afsluiter voor de boom.</value>
@@ -394,10 +396,10 @@
     <value>Aan zolang master uit is.</value>
   </data>
   <data name="lgHintSlave" xml:space="preserve">
-    <value>Aan zolang een sectie aan is. Voorbeeld: pomp, koppeling of zaaimachine-aandrijving.</value>
+    <value>Aan zolang een uitgang aan is. Voorbeeld: pomp, koppeling of zaaiaandrijving.</value>
   </data>
   <data name="lgHintBypass" xml:space="preserve">
-    <value>Aan zolang alle secties uit zijn. Voorbeeld: een retour- of bypassventiel.</value>
+    <value>Aan zolang geen uitgang aan is. Voorbeeld: retour- of bypassklep. Bypass van één product: Uitgang + Omkeren op zijn uitgang voor het hele product.</value>
   </data>
   <data name="lgHintPower" xml:space="preserve">
     <value>Altijd aan.</value>
@@ -1274,30 +1276,6 @@ De module regelt niet tot de update klaar is.</value>
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Vensterdekking</value>
   </data>
-  <data name="lgBooms" xml:space="preserve">
-    <value>Bomen</value>
-  </data>
-  <data name="lgBoom" xml:space="preserve">
-    <value>Boom</value>
-  </data>
-  <data name="lgPerStrip" xml:space="preserve">
-    <value>Elke sectie apart</value>
-  </data>
-  <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Secties gewijzigd: de groepen van {0} passen niet meer bij de secties. Controleer de pagina Bomen.</value>
-  </data>
-  <data name="lgBoomsHint" xml:space="preserve">
-    <value>Rode bomen passen niet meer bij de secties. Controleer hun groepen en sla op.</value>
-  </data>
-  <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Vink Elke sectie apart uit bij een boom en tik tussen twee secties om ze te groeperen of te splitsen.</value>
-  </data>
-  <data name="lgSwitchOnSections" xml:space="preserve">
-    <value>Schakelaar {0} wordt al gebruikt op de pagina Secties: {1}.</value>
-  </data>
-  <data name="lgSwitchOnBoom" xml:space="preserve">
-    <value>Schakelaar {0} is de schakelaar van {1}.</value>
-  </data>
   <data name="lgHintOutput" xml:space="preserve">
     <value>Uitgang {0}: {1}.</value>
   </data>
@@ -1307,16 +1285,40 @@ De module regelt niet tot de update klaar is.</value>
   <data name="lgNoOutput" xml:space="preserve">
     <value>geen uitgang</value>
   </data>
-  <data name="lgOutputsChanged" xml:space="preserve">
-    <value>Opslaan verandert wat deze relais schakelen:{0}Controleer de pagina relais voor het werken. Toch opslaan?</value>
-  </data>
   <data name="lgOutputLimit" xml:space="preserve">
-    <value>{0} uitgangen: hoogstens {1}. Groepeer meer secties of gebruik minder bomen.</value>
+    <value>{0} uitgangen: hoogstens {1}.</value>
   </data>
-  <data name="lgOutputsHidden" xml:space="preserve">
-    <value>Uitgangen {0} horen bij bomen met alleen uitgeschakelde producten (niet getekend).</value>
+  <data name="lgOutputs" xml:space="preserve">
+    <value>Uitgangen</value>
   </data>
-  <data name="lgPerProduct" xml:space="preserve">
-    <value>Uitgangen per product</value>
+  <data name="lgOutput" xml:space="preserve">
+    <value>Uitgang</value>
+  </data>
+  <data name="lgSectionsHold" xml:space="preserve">
+    <value>Secties vasthouden</value>
+  </data>
+  <data name="lgOutputsUsage" xml:space="preserve">
+    <value>Tik op + tussen twee cellen om ze samen te voegen, op - om ze te splitsen. Tik op een nummer om het te wijzigen (0 = geen).</value>
+  </data>
+  <data name="lgSharedOutput" xml:space="preserve">
+    <value>Gedeelde uitgangen: {0}</value>
+  </data>
+  <data name="lgSwitchBoth" xml:space="preserve">
+    <value>Product- en sectieschakelaar: {0}</value>
+  </data>
+  <data name="lgWholeProduct" xml:space="preserve">
+    <value>heel product</value>
+  </data>
+  <data name="lgPrimeThrough" xml:space="preserve">
+    <value>Voorvullen via</value>
+  </data>
+  <data name="lgNoBypassRelay" xml:space="preserve">
+    <value>Voorvullen geweigerd: geen bypassrelais.</value>
+  </data>
+  <data name="lgPrimeSkipped" xml:space="preserve">
+    <value>Niet voorgevuld (geen bypass): {0}</value>
+  </data>
+  <data name="lgHintSectionsHold" xml:space="preserve">
+    <value>Secties vasthouden: als het product stopt, sluit alleen de productuitgang; de sectie-uitgangen blijven zoals ze waren.</value>
   </data>
 </root>

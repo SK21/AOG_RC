@@ -256,6 +256,7 @@ namespace RateController
             int max = 25;
             string Nm = Props.CurrentFileName().Length <= max ? Props.CurrentFileName() : Props.CurrentFileName().Substring(0, max) + "...";
             lbFileName.Text = "[" + Nm + "]";
+            ShowChecks();       // the reminders are kept per profile
 
             if (Props.ReadOnly)
             {
@@ -556,7 +557,7 @@ namespace RateController
                     try
                     {
                         butSections.Visible = !Expanded;
-                        butBooms.Visible = !Expanded;
+                        butOutputs.Visible = !Expanded;
                         butRelays.Visible = !Expanded;
                         butCalibrate.Visible = !Expanded;
                         butSwitches.Visible = !Expanded;
@@ -590,6 +591,11 @@ namespace RateController
                             Pos += SubFirstSpacing;
                             butSections.Top = Pos;
 
+                            // right after Sections (decision 10): what each product's sections drive
+                            butOutputs.Left = butFile.Left + SubOffset;
+                            Pos += SubSpacing;
+                            butOutputs.Top = Pos;
+
                             butRelays.Left = butFile.Left + SubOffset;
                             Pos += SubSpacing;
                             butRelays.Top = Pos;
@@ -597,11 +603,6 @@ namespace RateController
                             butSwitches.Left = butFile.Left + SubOffset;
                             Pos += SubSpacing;
                             butSwitches.Top = Pos;
-
-                            // booms are optional (the default boom = today), so after the pages every machine needs
-                            butBooms.Left = butFile.Left + SubOffset;
-                            Pos += SubSpacing;
-                            butBooms.Top = Pos;
 
                             btnPressure.Left = butFile.Left + SubOffset;
                             Pos += SubSpacing;
@@ -992,15 +993,15 @@ namespace RateController
             }
         }
 
-        private void butBooms_Click(object sender, EventArgs e)
+        private void butOutputs_Click(object sender, EventArgs e)
         {
-            SaveLastScreen("frmMenuBooms");
+            SaveLastScreen("frmMenuOutputs");
             if (sender is Button button) HighlightButton(button);
             Form fs = Props.IsFormOpen(cLastScreen);
 
             if (fs == null)
             {
-                Form frm = new frmMenuBooms(this);
+                Form frm = new frmMenuOutputs(this);
                 frm.Owner = this;
                 frm.Show();
             }
@@ -1521,6 +1522,19 @@ namespace RateController
             // highlight btn
             btn.FlatAppearance.BorderSize = 1;
             btn.FlatAppearance.BorderColor = Color.Blue;
+
+            // a page shown clears its reminder (decision 23)
+            if (btn == butOutputs && clsOutputs.CheckOutputs) clsOutputs.CheckOutputs = false;
+            if (btn == butRelays && clsOutputs.CheckRelays) clsOutputs.CheckRelays = false;
+            ShowChecks();
+        }
+
+        // the Outputs / Relays buttons in light amber while their page needs a look (decision 23)
+        public void ShowChecks()
+        {
+            Color Amber = Color.FromArgb(250, 228, 180);
+            butOutputs.BackColor = clsOutputs.CheckOutputs ? Amber : Properties.Settings.Default.MainBackColour;
+            butRelays.BackColor = clsOutputs.CheckRelays ? Amber : Properties.Settings.Default.MainBackColour;
         }
 
         // pages not shown in ISOBUS mode (RC_Isobus_Mode_Design.md § 5), so the last screen isn't reopened there
@@ -1535,7 +1549,7 @@ namespace RateController
                 case "frmMenuCalibrate":
                 case "frmMenuRateGraph":
                 case "frmMenuSections":
-                case "frmMenuBooms":
+                case "frmMenuOutputs":
                 case "frmMenuRelays":
                 case "frmMenuSwitches":
                 case "frmMenuPrimed":
@@ -1623,12 +1637,12 @@ namespace RateController
                             HighlightButton(butSections);
                             break;
 
-                        case "frmMenuBooms":
+                        case "frmMenuOutputs":
                             butMachine.PerformClick();
-                            fs = new frmMenuBooms(this);
+                            fs = new frmMenuOutputs(this);
                             fs.Owner = this;
                             SaveLastScreen(Last);
-                            HighlightButton(butBooms);
+                            HighlightButton(butOutputs);
                             fs.Show();
                             break;
 
@@ -1819,7 +1833,7 @@ namespace RateController
             butMap.Text = Lang.lgRateMap;
 
             butSections.Text = Lang.lgSections;
-            butBooms.Text = Lang.lgBooms;
+            butOutputs.Text = Lang.lgOutputs;
             butRelays.Text = Lang.lgRelays;
             butSwitches.Text = Lang.lgSwitches;
             butPrimed.Text = Lang.lgPrimedStart;

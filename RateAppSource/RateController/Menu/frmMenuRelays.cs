@@ -15,7 +15,7 @@ namespace RateController.Menu
 
         private static readonly string[] RelayTypeDisplayOrder = new string[]
         {
-            Lang.lgSection,
+            Lang.lgOutput,      // the Section type, shown as Output (decision 8)
             Lang.lgFlowMaster,
             Lang.lgMaster,
             Lang.lgSlave,
@@ -176,21 +176,21 @@ namespace RateController.Menu
             ShowTypeHint(OneRow ? DGV.Rows[e.RowIndex] : null);
         }
 
-        // back in front (pages stay open behind each other): the hint again, the Booms or Sections page may have
+        // back in front (pages stay open behind each other): the hint again, the Outputs or Sections page may have
         // changed what an output drives
         private void frmMenuRelays_Activated(object sender, EventArgs e)
         {
             ShowTypeHint();
         }
 
-        // what a Section row's Number drives (Booms_Option3_Output_Numbering.md § 2.5): "Output 4: Boom 2 (Seed),
-        // Section 1-3." or "No output 6: the relay stays off."; blank Number: nothing
+        // what an Output row's Number drives: "Output 5: Tank 2, Section 1-3.", "Output 9: NH3 (whole product)." or
+        // "No output 6: the relay stays off."; blank Number: nothing
         private string OutputHint(DataGridViewRow Row)
         {
             string Result = "";
             if (int.TryParse(Row.Cells[2].Value?.ToString(), out int Number) && Number >= 1)
             {
-                string Drives = clsBooms.OutputText(Core.Booms.Items, Core.Sections.Count, Number - 1);
+                string Drives = Core.Outputs.OutputText(Number);
                 Result = Drives == "" ? string.Format(Lang.lgHintNoOutput, Number) : string.Format(Lang.lgHintOutput, Number, Drives);
             }
             return Result;
@@ -217,7 +217,8 @@ namespace RateController.Menu
                 switch (Base)
                 {
                     case RelayTypes.Section:
-                        Hint = (Inv ? Lang.lgHintInvertSection : Lang.lgHintSection) + Environment.NewLine + OutputHint(Row);
+                        // what the number drives first, so a long type hint never cuts it off
+                        Hint = OutputHint(Row) + Environment.NewLine + (Inv ? Lang.lgHintInvertSection : Lang.lgHintSection);
                         break;
 
                     case RelayTypes.FlowMaster:

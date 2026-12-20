@@ -78,7 +78,7 @@ namespace RateController.Classes
         public static bool cShowCoverageRemaining;
         public static bool cShowQuantityRemaining;
 
-        public static string[] TypeDescriptions = new string[] { Lang.lgSection, Lang.lgSlave, Lang.lgMaster, Lang.lgPower,
+        public static string[] TypeDescriptions = new string[] { Lang.lgOutput, Lang.lgSlave, Lang.lgMaster, Lang.lgPower,
             Lang.lgInvertSection,Lang.lgHydUp,Lang.lgHydDown,Lang.lgTramRight,
             Lang.lgTramLeft,Lang.lgGeoStop,Lang.lgSwitch, Lang.lgNone,Lang.lgInvert_Master,Lang.lgBypass,Lang.lgFlowMaster,Lang.lgInvert_FlowMaster};
 
@@ -106,6 +106,7 @@ namespace RateController.Classes
         private static MasterSwitchMode cMasterSwitchMode = MasterSwitchMode.Standard;
         private static int cPrimeDelay = 3;
         private static bool cPrimeEndOnMovement;
+        private static bool cPrimeThroughBypass;
         private static double cPrimeEndSpeed = 0.8;
         private static int cPrimeRatePct = 100;
         private static double cPrimeTime = 20;
@@ -402,6 +403,17 @@ namespace RateController.Classes
             {
                 cPrimeEndOnMovement = value;
                 SetProp("PrimeEndOnMovement", cPrimeEndOnMovement.ToString());
+            }
+        }
+
+        // prime through the bypass (section valves shut, bypass open) instead of the sections (decision 25)
+        public static bool PrimeThroughBypass
+        {
+            get { return cPrimeThroughBypass; }
+            set
+            {
+                cPrimeThroughBypass = value;
+                SetProp("PrimeThroughBypass", cPrimeThroughBypass.ToString());
             }
         }
 
@@ -1411,6 +1423,7 @@ namespace RateController.Classes
 
             cPrimeDelay = int.TryParse(GetProp("PrimeDelay"), out int pd) ? pd : 3;
             cPrimeEndOnMovement = bool.TryParse(GetProp("PrimeEndOnMovement"), out bool pem) ? pem : false;
+            cPrimeThroughBypass = bool.TryParse(GetProp("PrimeThroughBypass"), out bool ptb) ? ptb : false;
             cPrimeEndSpeed = TryParseNumber(GetProp("PrimeEndSpeed"), out double pes) && pes >= 0.3 && pes <= 5 ? pes : 0.8;
             cPrimeRatePct = int.TryParse(GetProp("PrimeRatePct"), out int prp) && prp >= 0 && prp <= 100 ? prp : 100;
             cPrimeTime = TryParseNumber(GetProp("PrimeTime"), out double pt) ? pt : 20;

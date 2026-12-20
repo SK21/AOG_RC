@@ -583,15 +583,6 @@ namespace RateController.Language {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Outputs per product.
-        /// </summary>
-        internal static string lgPerProduct {
-            get {
-                return ResourceManager.GetString("lgPerProduct", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to no output.
         /// </summary>
         internal static string lgNoOutput {
@@ -601,29 +592,11 @@ namespace RateController.Language {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Saving changes what these relays drive:{0}Check the Relays page before operating. Save anyway?.
-        /// </summary>
-        internal static string lgOutputsChanged {
-            get {
-                return ResourceManager.GetString("lgOutputsChanged", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to {0} outputs: at most {1}. Group more sections or use fewer booms..
         /// </summary>
         internal static string lgOutputLimit {
             get {
                 return ResourceManager.GetString("lgOutputLimit", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Outputs {0} belong to booms with only disabled products (not drawn)..
-        /// </summary>
-        internal static string lgOutputsHidden {
-            get {
-                return ResourceManager.GetString("lgOutputsHidden", resourceCulture);
             }
         }
 
@@ -1671,23 +1644,6 @@ namespace RateController.Language {
             }
         }
 
-        /// <summary>
-        ///   Looks up a localized string similar to Switch {0} is {1}&apos;s switch..
-        /// </summary>
-        internal static string lgSwitchOnBoom {
-            get {
-                return ResourceManager.GetString("lgSwitchOnBoom", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Switch {0} is already used on the Sections page: {1}..
-        /// </summary>
-        internal static string lgSwitchOnSections {
-            get {
-                return ResourceManager.GetString("lgSwitchOnSections", resourceCulture);
-            }
-        }
         
         /// <summary>
         ///   Looks up a localized string similar to Hold Master to start Prime.
@@ -2031,60 +1987,6 @@ namespace RateController.Language {
             }
         }
         
-        /// <summary>
-        ///   Looks up a localized string similar to Boom.
-        /// </summary>
-        internal static string lgBoom {
-            get {
-                return ResourceManager.GetString("lgBoom", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Booms.
-        /// </summary>
-        internal static string lgBooms {
-            get {
-                return ResourceManager.GetString("lgBooms", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Sections changed: the groups of {0} no longer match the sections. Check the Booms page..
-        /// </summary>
-        internal static string lgBoomsCheck {
-            get {
-                return ResourceManager.GetString("lgBoomsCheck", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Red booms no longer match the sections. Check their groups and Save..
-        /// </summary>
-        internal static string lgBoomsHint {
-            get {
-                return ResourceManager.GetString("lgBoomsHint", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Untick Each section separate on a boom, then tap between two sections to group or split them..
-        /// </summary>
-        internal static string lgBoomsUsage {
-            get {
-                return ResourceManager.GetString("lgBoomsUsage", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Each section separate.
-        /// </summary>
-        internal static string lgPerStrip {
-            get {
-                return ResourceManager.GetString("lgPerStrip", resourceCulture);
-            }
-        }
-
         /// <summary>
         ///   Looks up a localized string similar to Zone.
         /// </summary>
@@ -3909,6 +3811,73 @@ namespace RateController.Language {
         internal static string lgImportWrongType {
             get {
                 return ResourceManager.GetString("lgImportWrongType", resourceCulture);
+            }
+        }
+
+        internal static string lgOutputs {
+            get {
+                return ResourceManager.GetString("lgOutputs", resourceCulture);
+            }
+        }
+
+        internal static string lgOutput {
+            get {
+                return ResourceManager.GetString("lgOutput", resourceCulture);
+            }
+        }
+
+        internal static string lgSectionsHold {
+            get {
+                return ResourceManager.GetString("lgSectionsHold", resourceCulture);
+            }
+        }
+
+        internal static string lgOutputsUsage {
+            get {
+                return ResourceManager.GetString("lgOutputsUsage", resourceCulture);
+            }
+        }
+
+        internal static string lgSharedOutput {
+            get {
+                return ResourceManager.GetString("lgSharedOutput", resourceCulture);
+            }
+        }
+
+        internal static string lgSwitchBoth {
+            get {
+                return ResourceManager.GetString("lgSwitchBoth", resourceCulture);
+            }
+        }
+
+        internal static string lgWholeProduct {
+            get {
+                return ResourceManager.GetString("lgWholeProduct", resourceCulture);
+            }
+        }
+
+        internal static string lgPrimeThrough {
+            get {
+                return ResourceManager.GetString("lgPrimeThrough", resourceCulture);
+            }
+        }
+
+        internal static string lgNoBypassRelay {
+            get {
+                return ResourceManager.GetString("lgNoBypassRelay", resourceCulture);
+            }
+        }
+
+        internal static string lgPrimeSkipped {
+            get {
+                return ResourceManager.GetString("lgPrimeSkipped", resourceCulture);
+            }
+        }
+
+
+        internal static string lgHintSectionsHold {
+            get {
+                return ResourceManager.GetString("lgHintSectionsHold", resourceCulture);
             }
         }
     }

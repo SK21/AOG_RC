@@ -35,27 +35,26 @@ namespace RateController.Menu
         {
             try
             {
-                // a switch that is a boom's switch: refused, nothing saved (one target per switch, booms plan § 3)
-                string Refused = BoomSwitchUsed();
-
-                // the section count sets the outputs of booms with each section separate (Booms_Option3_Output_Numbering.md):
-                // refused when it adds outputs over the limit (§ 6); Section relays whose output would drive something
-                // else are listed first, OK saves, Cancel saves nothing (§ 5.1)
-                int OldCount = Core.Sections.Count;
-                if (!int.TryParse(tbSectionCount.Text, out int NewCount) || NewCount < 0) NewCount = OldCount;
-                int After = clsBooms.OutputsOf(Core.Booms.Items, NewCount).Count;
-                if (Refused == "" && After > clsBooms.MaxOutputs && After > clsBooms.OutputsOf(Core.Booms.Items, OldCount).Count)
+                // the Outputs page's columns after the Save (sections, or zones); the cells follow the columns by position
+                // (rows padded / cut). Columns really changed (compared after the Save): the Outputs button highlighted
+                // until that page is opened (decision 23)
+                List<int[]> OldCols = clsOutputs.Columns();
+                List<int[]> NewCols = ColumnsAfterSave();
+                List<clsProductRow> OldRows = Core.Outputs.RowsFor(OldCols.Count);
+                List<clsProductRow> NewRows = Core.Outputs.RowsFor(NewCols.Count);
+                int After = clsOutputs.HighestOutput(NewRows);
+                if (After > clsOutputs.MaxOutputs && After > clsOutputs.HighestOutput(OldRows))
                 {
-                    Refused = string.Format(Lang.lgOutputLimit, After, clsBooms.MaxOutputs);
+                    Props.ShowMessage(string.Format(Lang.lgOutputLimit, After, clsOutputs.MaxOutputs), this.Text, 15000);
                 }
-
-                if (Refused != "")
-                {
-                    Props.ShowMessage(Refused, this.Text, 15000);
-                }
-                else if (clsBooms.ConfirmOutputChanges(Core.Booms.Items, OldCount, Core.Booms.Items, NewCount))
+                else
                 {
                     SaveChanges();
+                    if (!clsOutputs.SameColumns(OldCols, clsOutputs.Columns()))
+                    {
+                        clsOutputs.CheckOutputs = true;
+                        MainMenu.ShowChecks();
+                    }
                 }
             }
             catch (Exception ex)
@@ -64,49 +63,30 @@ namespace RateController.Menu
             }
         }
 
-        // the switch a strip / zone gets on Save that is a boom's switch: "Switch 5 is Boom 2's switch."; "" = none.
-        // Read from the grid as staged (strips past the old grid, and zones the Save rebuilds, keep their stored switch).
-        private string BoomSwitchUsed()
+        // the Outputs page's columns as they will be after Save: one per section, or the zones (rebuilt as Zones.Build
+        // does when the count or sections per zone changed, the last zone taking the rest; otherwise as they are)
+        private List<int[]> ColumnsAfterSave()
         {
-            string Result = "";
-            int.TryParse(tbSectionCount.Text, out int Count);
-            List<int> Switches = new List<int>();      // 0-15
-            if (UseZones)
+            List<int[]> Result = clsOutputs.Columns();
+            if (!int.TryParse(tbSectionCount.Text, out int Count) || Count < 0) Count = Core.Sections.Count;
+            if (!UseZones)
+            {
+                Result = new List<int[]>();
+                for (int i = 0; i < Count; i++) Result.Add(new int[] { i, i });
+            }
+            else if (SectionCountChanged || SectionsPerZoneChanged)
             {
                 int.TryParse(tbSectionsPerZone.Text, out int PerZone);
-                int Zones = 0;
-                if (SectionCountChanged || SectionsPerZoneChanged)
+                if (PerZone > 0)
                 {
-                    if (PerZone > 0) Zones = Math.Min((Count + PerZone - 1) / PerZone, 8);
-                }
-                for (int z = 0; z < 8; z++)
-                {
-                    bool Used = (SectionCountChanged || SectionsPerZoneChanged) ? z < Zones : Core.Zones.Item(z).Enabled;
-                    if (Used)
+                    Result = new List<int[]>();
+                    int Start = 0;
+                    while (Start < Count)
                     {
-                        int Sw = Core.Zones.Item(z).SwitchID;
-                        if (z < DGV2.Rows.Count && int.TryParse(DGV2.Rows[z].Cells[4].EditedFormattedValue.ToString(), out int Shown) && Shown > 0) Sw = Shown - 1;
-                        Switches.Add(Sw);
+                        int End = (Result.Count == 7) ? Count - 1 : Math.Min(Start + PerZone, Count) - 1;
+                        Result.Add(new int[] { Start, End });
+                        Start = End + 1;
                     }
-                }
-            }
-            else
-            {
-                for (int i = 0; i < Count && i < Props.MaxSections; i++)
-                {
-                    int Sw = Core.Sections.Item(i).SwitchID;
-                    if (i < DGV.Rows.Count && int.TryParse(DGV.Rows[i].Cells[2].EditedFormattedValue.ToString(), out int Shown) && Shown > 0) Sw = Shown - 1;
-                    Switches.Add(Sw);
-                }
-            }
-
-            foreach (int Sw in Switches)
-            {
-                int Boom = Core.Booms.BoomWithSwitch(Sw);
-                if (Boom >= 0)
-                {
-                    Result = string.Format(Lang.lgSwitchOnBoom, Sw + 1, Lang.lgBoom + " " + (Boom + 1).ToString());
-                    break;
                 }
             }
             return Result;
@@ -163,14 +143,6 @@ namespace RateController.Menu
                 Core.Sections.CheckSwitchDefinitions();
                 SetButtons(false);
                 UpdateForm();
-
-                // a boom with its own sections that no longer match the strips / zones: remind to check the Booms page
-                List<int> Invalid = Core.Booms.InvalidBooms();
-                if (Invalid.Count > 0)
-                {
-                    string Names = string.Join(", ", Invalid.Select(b => Lang.lgBoom + " " + b.ToString()));
-                    Props.ShowMessage(string.Format(Lang.lgBoomsCheck, Names), Lang.lgBooms, 20000);
-                }
             }
             catch (Exception ex)
             {

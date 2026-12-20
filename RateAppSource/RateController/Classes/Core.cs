@@ -35,7 +35,7 @@ namespace RateController.Classes
         public static clsSectionControl SectionControl;
         public static clsRateAdjustController RateAdjustController;
         public static clsSections Sections;
-        public static clsBooms Booms;       // products per boom and the boom's sections (Product_Sections_Plan.md)
+        public static clsOutputs Outputs;   // each product's outputs and switches per section (Outputs page, Session_2026-12-20.md)
         public static clsTaskControllerRate TCrate;
         public static PGN235 SectionsPGN;
         public static PGN32618 SwitchBox;
@@ -156,7 +156,7 @@ namespace RateController.Classes
                 if (Props.LogPID) PidLogger.Start();
 
                 Sections = new clsSections();
-                Booms = new clsBooms();     // the default boom until a profile is opened
+                Outputs = new clsOutputs();     // the default rows until a profile is opened
                 RCalarm = new clsAlarm();
 
                 Products = new clsProducts();
@@ -754,7 +754,7 @@ namespace RateController.Classes
             if (Props.OpenFile(NewProfile))
             {
                 Sections.Load();
-                Booms.Load();
+                Outputs.Load();
                 Sections.CheckSwitchDefinitions();
                 RelayObjects.Load();
                 Zones.Load();

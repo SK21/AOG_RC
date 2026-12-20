@@ -1,5 +1,7 @@
-﻿using RateController.PGNs;
+﻿using RateController.Language;
+using RateController.PGNs;
 using System;
+using System.Collections.Generic;
 
 namespace RateController.Classes
 {
@@ -18,6 +20,7 @@ namespace RateController.Classes
         private int MovingTicks;                     // consecutive ticks at or above PrimeEndSpeed
         private DateTime OnFirstPressed;
         private bool PrimeInitialized;
+        private bool PrimeRefused;
         private bool[] RCzoneOn;
         private bool[] SectionOnBySwitchBox;
         private int TimerCount;
@@ -47,9 +50,13 @@ namespace RateController.Classes
         public bool PrimeOn
         { get { return cPrimeOn; } }
 
+        // a prime through the bypass (decision 25): section and product outputs shut, bypass relays open
+        public bool BypassPrimeOn
+        { get { return cPrimeOn && Props.PrimeThroughBypass; } }
+
         public void StartPrime()
         {
-            if (!Props.MasterMaintained && Props.RealSpeed_KMH < 0.1)
+            if (!Props.MasterMaintained && Props.RealSpeed_KMH < 0.1 && BypassPrimeAllowed())
             {
                 cPrimeOn = true;
                 TimerCount = 0;
@@ -138,23 +145,27 @@ namespace RateController.Classes
             }
         }
 
+        // a section may come on when an enabled product's cell there has its switch on (or none) and its product switch
+        // is on (Outputs page, decision 1); AOG is told it is off only when no product allows it
         private void BuildSectionSwitchIntent()
         {
             Array.Clear(SectionOnBySwitchBox, 0, SectionOnBySwitchBox.Length);
+            List<int[]> Cols = clsOutputs.Columns();
 
             foreach (clsSection sec in Core.Sections.Items)
             {
-                SectionOnBySwitchBox[sec.ID] = sec.Enabled && Core.SwitchBox.SectionSwitchOn(sec.SwitchID);
+                SectionOnBySwitchBox[sec.ID] = sec.Enabled && Core.Outputs.SectionAllowed(clsOutputs.ColumnOf(sec.ID, Cols));
             }
         }
 
         private void BuildZoneSwitchIntent()
         {
             Array.Clear(RCzoneOn, 0, RCzoneOn.Length);
+            List<int[]> Cols = clsOutputs.Columns();
 
             foreach (clsZone zone in Core.Zones.Items)
             {
-                RCzoneOn[zone.ID] = zone.Enabled && Core.SwitchBox.SectionSwitchOn(zone.SwitchID);
+                RCzoneOn[zone.ID] = zone.Enabled && Core.Outputs.SectionAllowed(clsOutputs.ColumnOf(zone.Start - 1, Cols));
             }
         }
 
@@ -167,6 +178,7 @@ namespace RateController.Classes
             else
             {
                 PrimeInitialized = false;
+                PrimeRefused = false;
             }
 
             if (cPrimeOn)
@@ -207,16 +219,19 @@ namespace RateController.Classes
         private void PrimingTimerTick(object sender, EventArgs e)
         {
             bool endByMovement = false;
-            if (Props.PrimeEndOnMovement)
+            // a bypass prime always ends on movement, at the end speed but 2 km/h at most (sections shut while moving)
+            bool EndOnMovement = Props.PrimeEndOnMovement || BypassPrimeOn;
+            double EndSpeed = BypassPrimeOn ? Math.Min(Props.PrimeEndSpeed_KMH, 2.0) : Props.PrimeEndSpeed_KMH;
+            if (EndOnMovement)
             {
-                if (Props.RealSpeed_KMH >= Props.PrimeEndSpeed_KMH) MovingTicks++; else MovingTicks = 0;
+                if (Props.RealSpeed_KMH >= EndSpeed) MovingTicks++; else MovingTicks = 0;
 
                 // moving for about 1 s: normal or AOG section control takes over
                 endByMovement = MovingTicks >= TicksPerSecond;
             }
 
             // ending on movement, On Time is the longest prime may run while stopped
-            if (!Props.PrimeEndOnMovement || MovingTicks == 0) TimerCount++;
+            if (!EndOnMovement || MovingTicks == 0) TimerCount++;
 
             if (endByMovement)
             {
@@ -250,6 +265,27 @@ namespace RateController.Classes
             }
         }
 
+        // a bypass prime needs a bypass relay (refused with a message); products with no bypass of their own and no
+        // machine bypass are named, they aren't primed (decision 26). A prime through the sections is always allowed.
+        private bool BypassPrimeAllowed()
+        {
+            bool Result = true;
+            if (Props.PrimeThroughBypass)
+            {
+                if (!Core.Outputs.AnyBypass())
+                {
+                    Result = false;
+                    Props.ShowMessage(Lang.lgNoBypassRelay, Lang.lgPrimedStart, 10000);
+                }
+                else
+                {
+                    List<string> Skipped = Core.Outputs.NotPrimedByBypass();
+                    if (Skipped.Count > 0) Props.ShowMessage(string.Format(Lang.lgPrimeSkipped, string.Join(", ", Skipped)), Lang.lgPrimedStart, 10000);
+                }
+            }
+            return Result;
+        }
+
         private SwitchInputs ReadSwitchInputs()
         {
             return new SwitchInputs
@@ -275,12 +311,19 @@ namespace RateController.Classes
             {
                 if (PrimeInitialized)
                 {
-                    if (!cPrimeOn && (DateTime.Now - OnFirstPressed).TotalSeconds > Props.PrimeDelay && Core.SwitchBox.SwitchIsOn(SwIDs.MasterOn))
+                    if (!cPrimeOn && !PrimeRefused && (DateTime.Now - OnFirstPressed).TotalSeconds > Props.PrimeDelay && Core.SwitchBox.SwitchIsOn(SwIDs.MasterOn))
                     {
-                        cPrimeOn = true;
-                        TimerCount = 0;
-                        MovingTicks = 0;
-                        PrimeTimer.Enabled = true;
+                        if (BypassPrimeAllowed())
+                        {
+                            cPrimeOn = true;
+                            TimerCount = 0;
+                            MovingTicks = 0;
+                            PrimeTimer.Enabled = true;
+                        }
+                        else
+                        {
+                            PrimeRefused = true;    // said once per hold of the master switch
+                        }
                     }
                 }
                 else

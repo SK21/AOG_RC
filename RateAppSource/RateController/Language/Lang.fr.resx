@@ -439,10 +439,12 @@
     <value>Hyd. Haut</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Activé tant que sa sortie est activée. Numéro = la sortie : la section, ou un groupe de la page Rampes.</value>
+    <value>Actif tant que sa sortie est active. Numéro = une sortie de la page Sorties.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Activé tant que sa sortie est désactivée. Exemple : le côté fermeture d&apos;une vanne de section.</value>
+    <value>Actif tant que sa sortie est inactive.
+Exemple 1 : le côté fermeture d&apos;une vanne de section.
+Exemple 2 : la vanne de retour d&apos;un produit, sur la sortie propre du produit (page Sorties, ligne du nom).</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Activé tant que le master est activé et, en Auto, que la machine avance. Exemple : une coupure pour la rampe.</value>
@@ -457,10 +459,10 @@
     <value>Activé tant que le master est désactivé.</value>
   </data>
   <data name="lgHintSlave" xml:space="preserve">
-    <value>Activé tant qu&apos;une section est activée. Exemple : pompe, embrayage ou entraînement du semoir.</value>
+    <value>Actif tant qu&apos;une sortie est active. Exemple : pompe, embrayage ou entraînement du semoir.</value>
   </data>
   <data name="lgHintBypass" xml:space="preserve">
-    <value>Activé tant que toutes les sections sont désactivées. Exemple : une vanne de retour ou de bypass.</value>
+    <value>Actif tant qu&apos;aucune sortie n&apos;est active. Exemple : vanne de retour. Retour d&apos;un produit : Sortie + Inverser sur sa sortie produit entier.</value>
   </data>
   <data name="lgHintPower" xml:space="preserve">
     <value>Toujours activé.</value>
@@ -1274,30 +1276,6 @@ Le module ne régule plus jusqu'à la fin de la mise à jour.</value>
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Opacité de la fenêtre</value>
   </data>
-  <data name="lgBooms" xml:space="preserve">
-    <value>Rampes</value>
-  </data>
-  <data name="lgBoom" xml:space="preserve">
-    <value>Rampe</value>
-  </data>
-  <data name="lgPerStrip" xml:space="preserve">
-    <value>Chaque section séparée</value>
-  </data>
-  <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Sections modifiées : les groupes de {0} ne correspondent plus aux sections. Vérifiez la page Rampes.</value>
-  </data>
-  <data name="lgBoomsHint" xml:space="preserve">
-    <value>Les rampes en rouge ne correspondent plus aux sections. Vérifiez leurs groupes et enregistrez.</value>
-  </data>
-  <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Décochez Chaque section séparée sur une rampe, puis touchez entre deux sections pour les grouper ou les séparer.</value>
-  </data>
-  <data name="lgSwitchOnSections" xml:space="preserve">
-    <value>L&apos;interrupteur {0} est déjà utilisé sur la page Tronçons : {1}.</value>
-  </data>
-  <data name="lgSwitchOnBoom" xml:space="preserve">
-    <value>L&apos;interrupteur {0} est celui de {1}.</value>
-  </data>
   <data name="lgHintOutput" xml:space="preserve">
     <value>Sortie {0} : {1}.</value>
   </data>
@@ -1307,16 +1285,40 @@ Le module ne régule plus jusqu'à la fin de la mise à jour.</value>
   <data name="lgNoOutput" xml:space="preserve">
     <value>pas de sortie</value>
   </data>
-  <data name="lgOutputsChanged" xml:space="preserve">
-    <value>L&apos;enregistrement change ce que ces relais commandent :{0}Vérifiez la page Relais avant de travailler. Enregistrer quand même ?</value>
-  </data>
   <data name="lgOutputLimit" xml:space="preserve">
-    <value>{0} sorties : {1} au maximum. Groupez plus de sections ou utilisez moins de rampes.</value>
+    <value>{0} sorties : au plus {1}.</value>
   </data>
-  <data name="lgOutputsHidden" xml:space="preserve">
-    <value>Les sorties {0} appartiennent à des rampes dont tous les produits sont désactivés (non dessinées).</value>
+  <data name="lgOutputs" xml:space="preserve">
+    <value>Sorties</value>
   </data>
-  <data name="lgPerProduct" xml:space="preserve">
-    <value>Sorties par produit</value>
+  <data name="lgOutput" xml:space="preserve">
+    <value>Sortie</value>
+  </data>
+  <data name="lgSectionsHold" xml:space="preserve">
+    <value>Sections maintenues</value>
+  </data>
+  <data name="lgOutputsUsage" xml:space="preserve">
+    <value>Touchez + entre deux cases pour les joindre, touchez - pour les séparer. Touchez un numéro pour le changer (0 = aucun).</value>
+  </data>
+  <data name="lgSharedOutput" xml:space="preserve">
+    <value>Sorties partagées : {0}</value>
+  </data>
+  <data name="lgSwitchBoth" xml:space="preserve">
+    <value>Interrupteur de produit et de section : {0}</value>
+  </data>
+  <data name="lgWholeProduct" xml:space="preserve">
+    <value>produit entier</value>
+  </data>
+  <data name="lgPrimeThrough" xml:space="preserve">
+    <value>Amorcer par</value>
+  </data>
+  <data name="lgNoBypassRelay" xml:space="preserve">
+    <value>Amorçage refusé : aucun relais de retour.</value>
+  </data>
+  <data name="lgPrimeSkipped" xml:space="preserve">
+    <value>Non amorcé (pas de retour) : {0}</value>
+  </data>
+  <data name="lgHintSectionsHold" xml:space="preserve">
+    <value>Sections maintenues : quand le produit s&apos;arrête, seule sa sortie produit se ferme ; les sorties des sections restent comme elles étaient.</value>
   </data>
 </root>

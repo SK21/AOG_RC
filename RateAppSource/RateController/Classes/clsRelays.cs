@@ -26,19 +26,6 @@ namespace RateController.Classes
 
         public IList<clsRelay> Items { get => cItems; set => cItems = value; }
 
-        // any section on the machine is on, or this module is calibrating. One answer for the
-        // whole machine, matching the width the rate target is worked from. Also sent to the
-        // modules as the flow-path flag (PGN 32500 byte 12).
-        public bool AnySectionOn(int ModuleID)
-        {
-            bool Result = Props.RateCalibrationOn && Core.Products.CalibrationOnModule(ModuleID);
-            for (int i = 0; i < Props.MaxSections && !Result; i++)
-            {
-                Result = Core.Sections.Item(i).IsON;
-            }
-            return Result;
-        }
-
         public int Count()
         {
             return cRelays.Count;
@@ -241,7 +228,8 @@ namespace RateController.Classes
                 // other modules keep their normal relay states
                 bool CalibratingModule = Props.RateCalibrationOn && Core.Products.CalibrationOnModule(ModuleID);
 
-                bool SectionsOn = AnySectionOn(ModuleID);
+                // Slave: any output on (decision 5), or this module calibrating; Bypass is its inverse
+                bool SectionsOn = Core.Outputs.AnyOutputOn() || CalibratingModule;
                 bool MasterOn = Core.SectionControl.MasterOn || CalibratingModule;
                 bool FlowEnabled = Props.Speed_KMH > 0.1 || Core.SectionControl.PrimeOn;    // a low prime % can be below 0.1
                 bool FlowMasterOn;
@@ -289,17 +277,17 @@ namespace RateController.Classes
                             break;
 
                         case RelayTypes.Section:
-                            // Number = an output (Booms_Option3_Output_Numbering.md § 2): without booms output n = section n.
-                            // Calibration forces it on whatever the output's state (§ 2.7).
-                            state = (Rly.SectionID >= 0 && (Core.Booms.OutputOn(Rly.SectionID) || CalibratingModule));
+                            // shown as Output: Number = an output on the Outputs page (a group or a product's whole-
+                            // product output). Calibration forces it on whatever the output's state.
+                            state = (Rly.SectionID >= 0 && (Core.Outputs.OutputOn(Rly.SectionID) || CalibratingModule));
                             break;
 
                         case RelayTypes.Invert_Section:
                             // "not Section", also while calibrating: off while the module calibrates, as the other
                             // inverted types (user 2026-12-18, Relay_Types_Simplification_Plan.md § 5.1). No section or
                             // no such output: off (Booms_Option3_Output_Numbering.md § 2.5).
-                            state = (Rly.SectionID >= 0 && Rly.SectionID < Core.Booms.Outputs().Count
-                                && !(Core.Booms.OutputOn(Rly.SectionID) || CalibratingModule));
+                            state = (Rly.SectionID >= 0 && Core.Outputs.OutputUsed(Rly.SectionID)
+                                && !(Core.Outputs.OutputOn(Rly.SectionID) || CalibratingModule));
                             break;
 
                         case RelayTypes.HydUp:

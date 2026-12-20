@@ -380,10 +380,12 @@
     <value>Hyd. auf</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Ein, solange sein Ausgang ein ist. Nummer = der Ausgang: die Teilbreite oder eine Gruppe auf der Ausleger-Seite.</value>
+    <value>Ein, solange sein Ausgang ein ist. Nummer = ein Ausgang auf der Seite Ausgänge.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Ein, solange sein Ausgang aus ist. Beispiel: die Schließseite eines Teilbreitenventils.</value>
+    <value>Ein, solange sein Ausgang aus ist.
+Beispiel 1: die Schließseite eines Teilbreitenventils.
+Beispiel 2: das Bypassventil eines Produkts, auf dem eigenen Ausgang des Produkts (Seite Ausgänge, Namenszeile).</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Ein, solange Master ein ist und, in Auto, die Maschine fährt. Beispiel: eine Absperrung für das Gestänge.</value>
@@ -398,10 +400,10 @@
     <value>Ein, solange Master aus ist.</value>
   </data>
   <data name="lgHintSlave" xml:space="preserve">
-    <value>Ein, solange eine Teilbreite ein ist. Beispiel: Pumpe, Kupplung oder Sämaschinenantrieb.</value>
+    <value>Ein, solange irgendein Ausgang ein ist. Beispiel: Pumpe, Kupplung oder Säantrieb.</value>
   </data>
   <data name="lgHintBypass" xml:space="preserve">
-    <value>Ein, solange alle Teilbreiten aus sind. Beispiel: ein Rücklauf- oder Bypassventil.</value>
+    <value>Ein, solange kein Ausgang ein ist. Beispiel: Rücklauf- oder Bypassventil. Bypass eines Produkts: Ausgang + Invertieren auf seinem Ausgang für das ganze Produkt.</value>
   </data>
   <data name="lgHintPower" xml:space="preserve">
     <value>Immer ein.</value>
@@ -1275,30 +1277,6 @@ Das Modul regelt nicht, bis das Update fertig ist.</value>
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Fensterdeckkraft</value>
   </data>
-  <data name="lgBooms" xml:space="preserve">
-    <value>Ausleger</value>
-  </data>
-  <data name="lgBoom" xml:space="preserve">
-    <value>Ausleger</value>
-  </data>
-  <data name="lgPerStrip" xml:space="preserve">
-    <value>Jede Teilbreite einzeln</value>
-  </data>
-  <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Teilbreiten geändert: die Gruppen von {0} passen nicht mehr zu den Teilbreiten. Bitte die Ausleger-Seite prüfen.</value>
-  </data>
-  <data name="lgBoomsHint" xml:space="preserve">
-    <value>Rote Ausleger passen nicht mehr zu den Teilbreiten. Gruppen prüfen und speichern.</value>
-  </data>
-  <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Jede Teilbreite einzeln am Ausleger abwählen, dann zwischen zwei Teilbreiten tippen, um sie zu gruppieren oder zu trennen.</value>
-  </data>
-  <data name="lgSwitchOnSections" xml:space="preserve">
-    <value>Schalter {0} wird bereits auf der Teilbreiten-Seite verwendet: {1}.</value>
-  </data>
-  <data name="lgSwitchOnBoom" xml:space="preserve">
-    <value>Schalter {0} ist der Schalter von {1}.</value>
-  </data>
   <data name="lgHintOutput" xml:space="preserve">
     <value>Ausgang {0}: {1}.</value>
   </data>
@@ -1308,16 +1286,40 @@ Das Modul regelt nicht, bis das Update fertig ist.</value>
   <data name="lgNoOutput" xml:space="preserve">
     <value>kein Ausgang</value>
   </data>
-  <data name="lgOutputsChanged" xml:space="preserve">
-    <value>Speichern ändert, was diese Relais schalten:{0}Vor dem Arbeiten die Relais-Seite prüfen. Trotzdem speichern?</value>
-  </data>
   <data name="lgOutputLimit" xml:space="preserve">
-    <value>{0} Ausgänge: höchstens {1}. Mehr Teilbreiten gruppieren oder weniger Ausleger verwenden.</value>
+    <value>{0} Ausgänge: höchstens {1}.</value>
   </data>
-  <data name="lgOutputsHidden" xml:space="preserve">
-    <value>Die Ausgänge {0} gehören zu Auslegern mit nur deaktivierten Produkten (nicht gezeichnet).</value>
+  <data name="lgOutputs" xml:space="preserve">
+    <value>Ausgänge</value>
   </data>
-  <data name="lgPerProduct" xml:space="preserve">
-    <value>Ausgänge je Produkt</value>
+  <data name="lgOutput" xml:space="preserve">
+    <value>Ausgang</value>
+  </data>
+  <data name="lgSectionsHold" xml:space="preserve">
+    <value>Teilbreiten halten</value>
+  </data>
+  <data name="lgOutputsUsage" xml:space="preserve">
+    <value>Auf + zwischen zwei Zellen tippen: verbinden, auf - tippen: trennen. Auf eine Zahl tippen: ändern (0 = keiner).</value>
+  </data>
+  <data name="lgSharedOutput" xml:space="preserve">
+    <value>Geteilte Ausgänge: {0}</value>
+  </data>
+  <data name="lgSwitchBoth" xml:space="preserve">
+    <value>Produkt- und Teilbreitenschalter: {0}</value>
+  </data>
+  <data name="lgWholeProduct" xml:space="preserve">
+    <value>ganzes Produkt</value>
+  </data>
+  <data name="lgPrimeThrough" xml:space="preserve">
+    <value>Vorfüllen über</value>
+  </data>
+  <data name="lgNoBypassRelay" xml:space="preserve">
+    <value>Vorfüllen abgelehnt: kein Bypass-Relais.</value>
+  </data>
+  <data name="lgPrimeSkipped" xml:space="preserve">
+    <value>Nicht vorgefüllt (kein Bypass): {0}</value>
+  </data>
+  <data name="lgHintSectionsHold" xml:space="preserve">
+    <value>Teilbreiten halten: Wenn das Produkt stoppt, schließt nur sein Produktausgang; die Teilbreitenausgänge bleiben, wie sie waren.</value>
   </data>
 </root>

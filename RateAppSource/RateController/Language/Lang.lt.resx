@@ -496,10 +496,12 @@
     <value>Pagalba</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Įjungta, kol jos išvestis įjungta. Numeris = išvestis: sekcija arba grupė Strėlių puslapyje.</value>
+    <value>Įjungta, kol jos išėjimas įjungtas. Numeris = išėjimas puslapyje Išėjimai.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Įjungta, kol jos išvestis išjungta. Pavyzdys: sekcijos vožtuvo uždarymo pusė.</value>
+    <value>Įjungta, kol jos išėjimas išjungtas.
+1 pavyzdys: sekcijos vožtuvo uždarymo pusė.
+2 pavyzdys: produkto apėjimo vožtuvas, paties produkto išėjime (puslapis Išėjimai, pavadinimo eilutė).</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Įjungta, kol master įjungtas ir, Auto režime, mašina juda. Pavyzdys: štangos uždarymo vožtuvas.</value>
@@ -514,10 +516,10 @@
     <value>Įjungta, kol master išjungtas.</value>
   </data>
   <data name="lgHintSlave" xml:space="preserve">
-    <value>Įjungta, kol bet kuri sekcija įjungta. Pavyzdys: siurblys, sankaba arba sėjamosios pavara.</value>
+    <value>Įjungta, kol įjungtas bet kuris išėjimas. Pavyzdys: siurblys, sankaba ar sėjamosios pavara.</value>
   </data>
   <data name="lgHintBypass" xml:space="preserve">
-    <value>Įjungta, kol visos sekcijos išjungtos. Pavyzdys: grąžinimo arba apėjimo vožtuvas.</value>
+    <value>Įjungta, kol neįjungtas nė vienas išėjimas. Pavyzdys: grąžinimo ar apėjimo vožtuvas. Vieno produkto apėjimas: Išėjimas + Invertuoti jo viso produkto išėjime.</value>
   </data>
   <data name="lgHintPower" xml:space="preserve">
     <value>Visada įjungta.</value>
@@ -1274,30 +1276,6 @@ Modulis nevaldo, kol atnaujinimas baigsis.</value>
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Lango nepermatomumas</value>
   </data>
-  <data name="lgBooms" xml:space="preserve">
-    <value>Strėlės</value>
-  </data>
-  <data name="lgBoom" xml:space="preserve">
-    <value>Strėlė</value>
-  </data>
-  <data name="lgPerStrip" xml:space="preserve">
-    <value>Kiekviena sekcija atskirai</value>
-  </data>
-  <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Sekcijos pakeistos: {0} grupės nebeatitinka sekcijų. Patikrinkite Strėlių puslapį.</value>
-  </data>
-  <data name="lgBoomsHint" xml:space="preserve">
-    <value>Raudonos strėlės nebeatitinka sekcijų. Patikrinkite jų grupes ir išsaugokite.</value>
-  </data>
-  <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Atžymėkite Kiekviena sekcija atskirai, tada bakstelėkite tarp dviejų sekcijų, kad jas sugrupuotumėte ar atskirtumėte.</value>
-  </data>
-  <data name="lgSwitchOnSections" xml:space="preserve">
-    <value>Jungiklis {0} jau naudojamas Sekcijų puslapyje: {1}.</value>
-  </data>
-  <data name="lgSwitchOnBoom" xml:space="preserve">
-    <value>Jungiklis {0} yra {1} jungiklis.</value>
-  </data>
   <data name="lgHintOutput" xml:space="preserve">
     <value>Išvestis {0}: {1}.</value>
   </data>
@@ -1307,16 +1285,40 @@ Modulis nevaldo, kol atnaujinimas baigsis.</value>
   <data name="lgNoOutput" xml:space="preserve">
     <value>nėra išvesties</value>
   </data>
-  <data name="lgOutputsChanged" xml:space="preserve">
-    <value>Išsaugojus pasikeis, ką valdo šios relės:{0}Prieš dirbdami patikrinkite Relių puslapį. Vis tiek išsaugoti?</value>
-  </data>
   <data name="lgOutputLimit" xml:space="preserve">
-    <value>{0} išvestys: daugiausia {1}. Sugrupuokite daugiau sekcijų arba naudokite mažiau strėlių.</value>
+    <value>{0} išėjimų: daugiausia {1}.</value>
   </data>
-  <data name="lgOutputsHidden" xml:space="preserve">
-    <value>Išvestys {0} priklauso strėlėms, kurių visi produktai išjungti (nenupieštos).</value>
+  <data name="lgOutputs" xml:space="preserve">
+    <value>Išėjimai</value>
   </data>
-  <data name="lgPerProduct" xml:space="preserve">
-    <value>Išvestys kiekvienam produktui</value>
+  <data name="lgOutput" xml:space="preserve">
+    <value>Išėjimas</value>
+  </data>
+  <data name="lgSectionsHold" xml:space="preserve">
+    <value>Sekcijos laikomos</value>
+  </data>
+  <data name="lgOutputsUsage" xml:space="preserve">
+    <value>Bakstelėkite + tarp dviejų langelių, kad juos sujungtumėte, -, kad atskirtumėte. Bakstelėkite skaičių, kad jį pakeistumėte (0 = nėra).</value>
+  </data>
+  <data name="lgSharedOutput" xml:space="preserve">
+    <value>Bendri išėjimai: {0}</value>
+  </data>
+  <data name="lgSwitchBoth" xml:space="preserve">
+    <value>Produkto ir sekcijos jungiklis: {0}</value>
+  </data>
+  <data name="lgWholeProduct" xml:space="preserve">
+    <value>visas produktas</value>
+  </data>
+  <data name="lgPrimeThrough" xml:space="preserve">
+    <value>Užpildyti per</value>
+  </data>
+  <data name="lgNoBypassRelay" xml:space="preserve">
+    <value>Užpildymas atmestas: nėra apėjimo relės.</value>
+  </data>
+  <data name="lgPrimeSkipped" xml:space="preserve">
+    <value>Neužpildyta (nėra apėjimo): {0}</value>
+  </data>
+  <data name="lgHintSectionsHold" xml:space="preserve">
+    <value>Sekcijos laikomos: kai produktas sustoja, užsidaro tik jo produkto išėjimas; sekcijų išėjimai lieka, kaip buvo.</value>
   </data>
 </root>

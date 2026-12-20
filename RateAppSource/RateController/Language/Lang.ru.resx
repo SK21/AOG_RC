@@ -412,10 +412,12 @@
     <value>Гидравлика вверх</value>
   </data>
   <data name="lgHintSection" xml:space="preserve">
-    <value>Включено, пока его выход включён. Номер = выход: секция или группа на странице Штанги.</value>
+    <value>Включено, пока включён его выход. Номер = выход на странице Выходы.</value>
   </data>
   <data name="lgHintInvertSection" xml:space="preserve">
-    <value>Включено, пока его выход выключен. Пример: закрывающая сторона клапана секции.</value>
+    <value>Включено, пока его выход выключен.
+Пример 1: сторона закрытия клапана секции.
+Пример 2: клапан перепуска продукта, на собственном выходе продукта (страница Выходы, строка названия).</value>
   </data>
   <data name="lgHintMainValve" xml:space="preserve">
     <value>Включено, пока master включен и, в режиме Auto, машина движется. Пример: отсечной клапан штанги.</value>
@@ -430,10 +432,10 @@
     <value>Включено, пока master выключен.</value>
   </data>
   <data name="lgHintSlave" xml:space="preserve">
-    <value>Включено, пока включена любая секция. Пример: насос, муфта или привод сеялки.</value>
+    <value>Включено, пока включён любой выход. Пример: насос, муфта или привод сеялки.</value>
   </data>
   <data name="lgHintBypass" xml:space="preserve">
-    <value>Включено, пока все секции выключены. Пример: возвратный или байпасный клапан.</value>
+    <value>Включено, пока не включён ни один выход. Пример: клапан возврата или перепуска. Перепуск одного продукта: Выход + Инверсия на его выходе всего продукта.</value>
   </data>
   <data name="lgHintPower" xml:space="preserve">
     <value>Всегда включено.</value>
@@ -1274,30 +1276,6 @@
   <data name="lgWindowOpacity" xml:space="preserve">
     <value>Непрозрачность окна</value>
   </data>
-  <data name="lgBooms" xml:space="preserve">
-    <value>Штанги</value>
-  </data>
-  <data name="lgBoom" xml:space="preserve">
-    <value>Штанга</value>
-  </data>
-  <data name="lgPerStrip" xml:space="preserve">
-    <value>Каждая секция отдельно</value>
-  </data>
-  <data name="lgBoomsCheck" xml:space="preserve">
-    <value>Секции изменены: группы {0} больше не совпадают с секциями. Проверьте страницу Штанги.</value>
-  </data>
-  <data name="lgBoomsHint" xml:space="preserve">
-    <value>Красные штанги больше не совпадают с секциями. Проверьте их группы и сохраните.</value>
-  </data>
-  <data name="lgBoomsUsage" xml:space="preserve">
-    <value>Снимите Каждая секция отдельно у штанги, затем нажмите между двумя секциями, чтобы сгруппировать или разделить их.</value>
-  </data>
-  <data name="lgSwitchOnSections" xml:space="preserve">
-    <value>Переключатель {0} уже используется на странице Секции: {1}.</value>
-  </data>
-  <data name="lgSwitchOnBoom" xml:space="preserve">
-    <value>Переключатель {0} — переключатель {1}.</value>
-  </data>
   <data name="lgHintOutput" xml:space="preserve">
     <value>Выход {0}: {1}.</value>
   </data>
@@ -1307,16 +1285,40 @@
   <data name="lgNoOutput" xml:space="preserve">
     <value>нет выхода</value>
   </data>
-  <data name="lgOutputsChanged" xml:space="preserve">
-    <value>Сохранение изменит то, чем управляют эти реле:{0}Перед работой проверьте страницу Реле. Всё равно сохранить?</value>
-  </data>
   <data name="lgOutputLimit" xml:space="preserve">
-    <value>{0} выходов: не более {1}. Сгруппируйте больше секций или используйте меньше штанг.</value>
+    <value>{0} выходов: не более {1}.</value>
   </data>
-  <data name="lgOutputsHidden" xml:space="preserve">
-    <value>Выходы {0} относятся к штангам, у которых все продукты отключены (не показаны).</value>
+  <data name="lgOutputs" xml:space="preserve">
+    <value>Выходы</value>
   </data>
-  <data name="lgPerProduct" xml:space="preserve">
-    <value>Выходы по продуктам</value>
+  <data name="lgOutput" xml:space="preserve">
+    <value>Выход</value>
+  </data>
+  <data name="lgSectionsHold" xml:space="preserve">
+    <value>Секции удерживаются</value>
+  </data>
+  <data name="lgOutputsUsage" xml:space="preserve">
+    <value>Нажмите + между двумя ячейками, чтобы объединить их, или -, чтобы разделить. Нажмите на число, чтобы изменить его (0 = нет).</value>
+  </data>
+  <data name="lgSharedOutput" xml:space="preserve">
+    <value>Общие выходы: {0}</value>
+  </data>
+  <data name="lgSwitchBoth" xml:space="preserve">
+    <value>Переключатель продукта и секции: {0}</value>
+  </data>
+  <data name="lgWholeProduct" xml:space="preserve">
+    <value>весь продукт</value>
+  </data>
+  <data name="lgPrimeThrough" xml:space="preserve">
+    <value>Заполнение через</value>
+  </data>
+  <data name="lgNoBypassRelay" xml:space="preserve">
+    <value>Заполнение отклонено: нет реле перепуска.</value>
+  </data>
+  <data name="lgPrimeSkipped" xml:space="preserve">
+    <value>Не заполнено (нет перепуска): {0}</value>
+  </data>
+  <data name="lgHintSectionsHold" xml:space="preserve">
+    <value>Секции удерживаются: когда продукт останавливается, закрывается только выход продукта; выходы секций остаются как были.</value>
   </data>
 </root>

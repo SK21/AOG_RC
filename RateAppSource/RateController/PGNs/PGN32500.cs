@@ -220,8 +220,9 @@ namespace RateController.PGNs
                     cData[5] = (byte)((int)RateSet >> 16);
                 }
 
-                // a fan doesn't depend on the sections: its speed is still measured with them off
-                bool FlowExpected = Prod.ControlType == ControlTypeEnum.Fan || Core.RelayObjects.AnySectionOn(Prod.ModuleID);
+                // a fan doesn't depend on the sections: its speed is still measured with them off. Otherwise a cell of
+                // this product on (decision 18), calibration, or a bypass prime priming it
+                bool FlowExpected = Prod.ControlType == ControlTypeEnum.Fan || Core.Outputs.FlowExpected(Prod.ID);
                 if (!FlowExpected) cData[12] |= 1;
 
                 // CRC
