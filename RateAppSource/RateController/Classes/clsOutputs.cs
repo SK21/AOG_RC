@@ -346,6 +346,71 @@ namespace RateController.Classes
             return Result;
         }
 
+        // ---- section masks (Section_Mapping_Edit_List.md S1) ----
+
+        public const int MaxMaskSections = 64;      // CSV Sections1-5: 16 hex characters (plan question 6)
+
+        // product p's sections on now, one per enabled section left to right: a group counts whole, as
+        // ProductWorkingWidth (one output, all or nothing), with the offset delay, switches and product switch. null:
+        // ISOBUS mode, fans, no sections or more than 64 (drawn full width). AtTool: at the tool point, before the
+        // product's offset delay (Section_Edge_Rows_Edit_List.md E1, Q2)
+        public bool[] ProductSectionMask(int p, bool AtTool = false)
+        {
+            bool[] Result = null;
+            if (p >= 0 && p < MaxRowProducts && !Props.IsobusMode && SectionsReady())
+            {
+                int n = Core.Sections.Count;
+                if (n > 0 && n <= MaxMaskSections)
+                {
+                    Result = new bool[n];
+                    if (!(Core.SectionControl.BypassPrimeOn && !HasBypass(p)))
+                    {
+                        List<int[]> Cols = Columns();
+                        clsProductRow Rw = Row(p);
+                        foreach (int Out in Rw.Outputs.Distinct())
+                        {
+                            bool On = false;
+                            for (int c = 0; c < Cols.Count && !On; c++)
+                            {
+                                if (Rw.Outputs[c] == Out)
+                                {
+                                    On = AtTool ? ColumnOn(Cols[c], 0) && SwitchOn(Rw.Switches[c]) && ProductSwitchOn(Rw)
+                                        : CellOn(Rw, Cols, c);
+                                }
+                            }
+                            if (On)
+                            {
+                                for (int c = 0; c < Cols.Count; c++)
+                                {
+                                    if (Rw.Outputs[c] == Out)
+                                    {
+                                        for (int s = Cols[c][0]; s <= Cols[c][1] && s < n; s++) Result[s] = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return Result;
+        }
+
+        // the enabled sections' widths, cm, left to right, as the masks see them; null when there is no mask
+        public int[] SectionWidths_cm()
+        {
+            int[] Result = null;
+            if (!Props.IsobusMode && SectionsReady())
+            {
+                int n = Core.Sections.Count;
+                if (n > 0 && n <= MaxMaskSections)
+                {
+                    Result = new int[n];
+                    for (int s = 0; s < n; s++) Result[s] = (int)Math.Round(Core.Sections.Item(s).Width_cm);
+                }
+            }
+            return Result;
+        }
+
         // every column's width (each product covers the whole width)
         public float ProductTotalWidth(int ProductID, bool ReturnFeet = false)
         {

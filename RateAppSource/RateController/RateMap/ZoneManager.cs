@@ -348,7 +348,9 @@ namespace RateController.RateMap
 
                     if (canBridge)
                     {
-                        Trail.AddPoint(currPoint, heading, rateValue, r.WidthFor(ProductFilter));    // ISOBUS: the product's own width
+                        // S9: the product's sections on at the point; no mask (older file, ISOBUS): the whole width,
+                        // ISOBUS the product's own
+                        Trail.AddPoint(currPoint, heading, rateValue, r.SpansFor(ProductFilter));
                     }
                     else
                     {
@@ -765,6 +767,21 @@ namespace RateController.RateMap
 
         public void ResetTrail() => Trail.Reset();
 
+        // the job's data deleted: its applied zones go too and the map is saved with the target zones only, or the
+        // overlay would fall back to them (ShowAppliedOverlay) and show the deleted coverage again
+        public void ClearAppliedZones()
+        {
+            try
+            {
+                cAppliedZonesList.Clear();
+                MapController.SaveMap();
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("ZoneManager/ClearAppliedZones: " + ex.Message);
+            }
+        }
+
         // nothing applied: the live trail's next point starts a new run, it doesn't bridge the gap
         public void BreakTrail() => Trail.Break();
 
@@ -904,6 +921,12 @@ namespace RateController.RateMap
 
         public void UpdateAppliedOverlay(double[] AppliedRates)
         {
+            UpdateAppliedOverlay(AppliedRates, Core.Outputs.ProductSectionMask(MapController.ProductFilter), MapController.TrailPosition);
+        }
+
+        // Mask: the shown product's sections to draw this point with (S9); TrailPos: the shown product's point
+        public void UpdateAppliedOverlay(double[] AppliedRates, bool[] Mask, PointLatLng TrailPos)
+        {
             Dictionary<string, Color> newLegend = new Dictionary<string, Color>();
             try
             {
@@ -920,9 +943,11 @@ namespace RateController.RateMap
 
                         // ISOBUS: the shown product's implement width (RC's sections mean nothing there, § 12b)
                         double Width = Props.IsobusMode ? Core.Products.Item(MapController.ProductFilter).ImplementWidthM() : Core.Sections.TotalWidth();
+                        // S9: the shown product's sections on now (delayed by its offset, as its point); null = the whole width
+                        List<TrailSpan> Spans = TrailSpan.FromMask(Mask, Core.Outputs.SectionWidths_cm(), Width);
                         // M1: drawn at the shown product's point; the last saved row can lag by up to the largest offset (M2)
-                        Trail.UpdateTrail(cAppliedOverlay, readings, MapController.TrailPosition, MapController.TravelHeading,
-                            Width, Rates, MapController.ProductFilter, Core.Outputs.MaxOffset() + Math.Abs(clsOffsets.ToolBehindM));
+                        Trail.UpdateTrail(cAppliedOverlay, readings, TrailPos, MapController.TravelHeading,
+                            Width, Rates, MapController.ProductFilter, Core.Outputs.MaxOffset() + Math.Abs(clsOffsets.ToolBehindM), Spans);
 
                         if (cAppliedOverlay.Polygons.Count > 0 && !MapController.legendManager.IsVisible)
                         {

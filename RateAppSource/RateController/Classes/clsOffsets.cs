@@ -3,6 +3,7 @@ using RateController.RateMap;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 
 namespace RateController.Classes
 {
@@ -29,6 +30,11 @@ namespace RateController.Classes
         private readonly bool[] WasAllowed = new bool[Props.MaxSections];
         private readonly double[] HoldUntil = new double[Props.MaxSections];
         private string LastDelayed = "";
+        private double[] PrevRates = null;              // last tick's map rates and masks (Section_Edge_Rows_Edit_List.md E2, E3)
+        private bool[][] PrevMasks = null;
+        private string LastToolState = null;            // E1: last tick's masks at the tool point
+        private bool[][] LastToolMasks = null;
+        private string LastShownState = null;           // E5: last tick's mask of the shown product
 
         public clsOffsets()
         {
@@ -174,6 +180,83 @@ namespace RateController.Classes
             if (Drop > 0) Record.RemoveRange(0, Drop);
         }
 
+        // Section_Edge_Rows_Edit_List.md E1: a change of any product's sections or on / off at the tool point (Q1, Q2) gives
+        // a row at once: a closing row with the previous tick's state, or, coming on from all off, a row with the new
+        // state (E4). E5: the shown product's own (delayed) change gives the live trail a point. Standard mode only.
+        private void CheckEdges(double[] RatesNow, bool[][] MasksNow)
+        {
+            // stopped (master off while parked …): no edge, a row on the same spot would draw only a sliver
+            if (Props.IsobusMode || PrevRates == null || PrevMasks == null || Props.RealSpeed_KMH < 0.1)
+            {
+                LastToolState = null;
+                LastShownState = null;
+            }
+            else
+            {
+                bool[][] ToolMasks = Core.Products.ProductSectionMasks(true);
+                string ToolState = MasksText(ToolMasks);
+                if (LastToolState != null && ToolState != LastToolState)
+                {
+                    if (AnyOn(LastToolMasks))
+                    {
+                        MapController.RecordEdge(PrevRates, PrevMasks, true);
+                    }
+                    else
+                    {
+                        MapController.RecordEdge(RatesNow, MasksNow, false);
+                    }
+                }
+                LastToolState = ToolState;
+                LastToolMasks = ToolMasks;
+
+                int P = MapController.ProductFilter;
+                if (P >= 0 && P < MasksNow.Length && P < PrevMasks.Length)
+                {
+                    string Shown = MasksText(new bool[][] { MasksNow[P] });
+                    if (LastShownState != null && Shown != LastShownState)
+                    {
+                        bool WasOn = PrevMasks[P] != null && PrevMasks[P].Any(B => B) && P < PrevRates.Length && PrevRates[P] > 0;
+                        if (WasOn)
+                        {
+                            MapController.LiveEdge(PrevRates, PrevMasks[P]);
+                        }
+                        else
+                        {
+                            MapController.LiveEdge(RatesNow, MasksNow[P]);
+                        }
+                    }
+                    LastShownState = Shown;
+                }
+            }
+        }
+
+        private static bool AnyOn(bool[][] Masks)
+        {
+            return Masks != null && Masks.Any(M => M != null && M.Any(B => B));
+        }
+
+        // the masks as one text, to notice a change ('-' = no mask)
+        private static string MasksText(bool[][] Masks)
+        {
+            System.Text.StringBuilder Result = new System.Text.StringBuilder();
+            if (Masks != null)
+            {
+                foreach (bool[] M in Masks)
+                {
+                    if (M == null)
+                    {
+                        Result.Append('-');
+                    }
+                    else
+                    {
+                        foreach (bool B in M) Result.Append(B ? '1' : '0');
+                    }
+                    Result.Append('|');
+                }
+            }
+            return Result.ToString();
+        }
+
         private void Ticker_Tick(object sender, EventArgs e)
         {
             try
@@ -184,8 +267,15 @@ namespace RateController.Classes
                     Sample();
                     Prune();
 
-                    // M2: a product behind fills in the saved rows when it reaches them
-                    MapController.RateCollector?.FillPending(cDistance, Core.Products.ProductAppliedRates());
+                    // M2: a product behind fills in the saved rows when it reaches them (a closing row from the previous
+                    // tick, Section_Edge_Rows_Edit_List.md E3)
+                    double[] RatesNow = Core.Products.ProductAppliedRates();
+                    bool[][] MasksNow = Core.Products.ProductSectionMasks();
+                    MapController.RateCollector?.FillPending(cDistance, RatesNow, MasksNow, PrevRates, PrevMasks);
+
+                    CheckEdges(RatesNow, MasksNow);
+                    PrevRates = RatesNow;
+                    PrevMasks = MasksNow;
 
                     // E6: a recorded change reached a product's offset
                     string Delayed = Core.Outputs.DelayedState();

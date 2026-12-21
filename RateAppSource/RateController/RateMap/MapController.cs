@@ -992,7 +992,8 @@ namespace RateController.RateMap
                     double[] Offsets = new double[Props.MaxProducts - 2];
                     for (int p = 0; p < Offsets.Length; p++) Offsets[p] = Core.Outputs.OffsetOf(p);
                     cRateCollector.QueueReading(cToolPosition.Lat, cToolPosition.Lng, Core.Offsets.Distance, Offsets, Rates, 0.0,
-                        Core.Products.ProductRxModes(), Core.Products.ProductWidths(), Core.Products.ProductRateUnits());
+                        Core.Products.ProductRxModes(), Core.Products.ProductWidths(), Core.Products.ProductRateUnits(),
+                        Core.Products.ProductSectionMasks(), Core.Outputs.SectionWidths_cm());     // S5
                     ZnOverlays.UpdateAppliedOverlay(Rates);
                 }
                 else if (cState == MapState.Tracking || cState == MapState.Preview)
@@ -1004,6 +1005,47 @@ namespace RateController.RateMap
                 legendManager.UpdateLBV();
             }
             UpdateVariableRates();
+        }
+
+        /// <summary>Section_Edge_Rows_Edit_List.md E2 / E4: a row at the tool point now, at a section change (clsOffsets).
+        /// Closing: Rates / Masks are the state just before the change, recorded even when nothing is on now.</summary>
+        public static void RecordEdge(double[] Rates, bool[][] Masks, bool Closing)
+        {
+            try
+            {
+                if (cRateCollector != null && Rates != null && Core.GPS.Connected() && (cState == MapState.Tracking || cState == MapState.Preview))
+                {
+                    PointLatLng Tool = clsOffsets.ToolPoint(new PointLatLng(Core.GPS.Latitude, Core.GPS.Longitude));
+                    double[] Offsets = new double[Props.MaxProducts - 2];
+                    for (int p = 0; p < Offsets.Length; p++) Offsets[p] = Core.Outputs.OffsetOf(p);
+                    cRateCollector.QueueReading(Tool.Lat, Tool.Lng, Core.Offsets.Distance, Offsets, Rates, 0.0,
+                        Core.Products.ProductRxModes(), Core.Products.ProductWidths(), Core.Products.ProductRateUnits(),
+                        Masks, Core.Outputs.SectionWidths_cm(), true, Closing);
+                }
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("MapController/RecordEdge: " + ex.Message);
+            }
+        }
+
+        /// <summary>E5: the live trail gets a point now at the shown product's point, when its own (delayed) sections
+        /// change: Rates / Mask the state before the change (closing), or the new state coming on from all off.</summary>
+        public static void LiveEdge(double[] Rates, bool[] Mask)
+        {
+            try
+            {
+                if (ZnOverlays != null && Rates != null && Core.GPS.Connected() && (cState == MapState.Tracking || cState == MapState.Preview))
+                {
+                    PointLatLng Tool = clsOffsets.ToolPoint(new PointLatLng(Core.GPS.Latitude, Core.GPS.Longitude));
+                    PointLatLng TrailPos = clsOffsets.Shift(Tool, clsOffsets.Heading(), -Core.Outputs.OffsetOf(ProductFilter));
+                    ZnOverlays.UpdateAppliedOverlay(Rates, Mask, TrailPos);
+                }
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("MapController/LiveEdge: " + ex.Message);
+            }
         }
 
         private static void UpdateVariableRates()

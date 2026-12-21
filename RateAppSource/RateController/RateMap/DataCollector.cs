@@ -17,9 +17,13 @@ namespace RateController.RateMap
             "WidthMeters,Elevation," +
             "RxMode1,RxMode2,RxMode3,RxMode4,RxMode5," +    // ISOBUS: DDI 288 per product, blank otherwise (written only)
             "Width1,Width2,Width3,Width4,Width5," +          // ISOBUS: each product's implement width, m, blank otherwise (§ 12b)
-            "Unit1,Unit2,Unit3,Unit4,Unit5";                 // each product's rate unit ("US Gal/ac"), blank when not recorded
+            "Unit1,Unit2,Unit3,Unit4,Unit5," +              // each product's rate unit ("US Gal/ac"), blank when not recorded
+            "Sections1,Sections2,Sections3,Sections4,Sections5," +  // each product's sections on, hex, bit 0 = section 1, blank when not recorded
+            "SectionWidths";                                // the sections' widths, cm, ';' between (Section_Mapping_Edit_List.md S6)
         private const int CSVwidthColumn = 15;              // Width1
         private const int CSVunitColumn = 20;               // Unit1 (Units_Plan.md § 11)
+        private const int CSVsectionsColumn = 25;           // Sections1
+        private const int CSVsectionWidthsColumn = 30;      // SectionWidths
 
         private readonly object _lock = new object();
         private readonly List<RateReading> Readings = new List<RateReading>();
@@ -97,6 +101,16 @@ namespace RateController.RateMap
                     else if (!firstLine.StartsWith("Timestamp", StringComparison.OrdinalIgnoreCase))
                     {
                         headerIsMissing = true;
+                    }
+
+                    // an older header (fewer columns, the start of this one): the new header, the rows kept as they are,
+                    // so a job started before keeps its column names when new rows are added (S6)
+                    if (!headerIsMissing && firstLine.Length < CSVheader.Length
+                        && CSVheader.StartsWith(firstLine.TrimEnd(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        string[] existingLines = File.ReadAllLines(DataFilePath);
+                        existingLines[0] = CSVheader;
+                        File.WriteAllLines(DataFilePath, existingLines);
                     }
 
                     // prepend header to any existing data
@@ -246,9 +260,31 @@ namespace RateController.RateMap
                                 }
                             }
 
+                            // each product's sections on (Sections1-5) and the widths they were recorded with, when the
+                            // file has them (S6); a mask that doesn't fit the widths is left out (drawn full width)
+                            bool[][] sectionMasks = null;
+                            int[] sectionWidths = null;
+                            if (parts.Length > CSVsectionWidthsColumn)
+                            {
+                                sectionWidths = ParseWidths(parts[CSVsectionWidthsColumn]);
+                                if (sectionWidths != null)
+                                {
+                                    for (int j = 0; j < 5; j++)
+                                    {
+                                        bool[] Mask = ParseMask(parts[CSVsectionsColumn + j], sectionWidths.Length);
+                                        if (Mask != null)
+                                        {
+                                            if (sectionMasks == null) sectionMasks = new bool[5][];
+                                            sectionMasks[j] = Mask;
+                                        }
+                                    }
+                                }
+                            }
+
                             if (appliedRates.Count > 0)
                             {
-                                var reading = new RateReading(timestamp, latitude, longitude, appliedRates.ToArray(), width, elevation, null, productWidths, rateUnits);
+                                var reading = new RateReading(timestamp, latitude, longitude, appliedRates.ToArray(), width, elevation, null, productWidths, rateUnits,
+                                    sectionMasks, sectionWidths);
                                 lock (_lock)
                                 {
                                     Readings.Add(reading);
@@ -280,8 +316,11 @@ namespace RateController.RateMap
         /// gets its rate in the row when it reaches the point (FillPending, at distance At + its offset); the row is kept
         /// until every product has filled in, then added. No offsets: added at once, as before.</summary>
         public void QueueReading(double latitude, double longitude, double At, double[] OffsetsM, double[] appliedRates, double elevation = 0.0,
-            byte?[] rxModes = null, double[] productWidths = null, string[] rateUnits = null)
+            byte?[] rxModes = null, double[] productWidths = null, string[] rateUnits = null, bool[][] sectionMasks = null, int[] sectionWidths_cm = null,
+            bool Edge = false, bool Closing = false)
         {
+            // Edge (Section_Edge_Rows_Edit_List.md E2): a row at a section change, recorded however little the tool moved.
+            // Closing: it carries the state just before the change; a product behind fills it in from the previous tick (E3)
             if (cEnabled)
             {
                 // ISOBUS: RC's sections mean nothing, each product has its implement's width (§ 12b); WidthMeters = the widest
@@ -297,11 +336,19 @@ namespace RateController.RateMap
                     IsValid = false;
                 }
 
-                if (IsValid && HasMoved(latitude, longitude))
+                bool Moved = HasMoved(latitude, longitude);
+                if (IsValid && (Moved || Edge))
                 {
                     double[] Rates = (double[])appliedRates.Clone();
-                    var reading = new RateReading(DateTime.Now, latitude, longitude, Rates, ImplementWidthMeters, elevation, rxModes, productWidths, rateUnits);
-                    PendingRow Row = new PendingRow { Reading = reading, At = At, Due = new double[Rates.Length], Filled = new bool[Rates.Length] };
+                    // S4: the masks as the rates; a product behind fills its own in with its rate (FillPending)
+                    bool[][] Masks = (sectionMasks != null && sectionWidths_cm != null) ? new bool[Rates.Length][] : null;
+                    if (Masks != null)
+                    {
+                        for (int p = 0; p < Masks.Length && p < sectionMasks.Length; p++) Masks[p] = sectionMasks[p];
+                    }
+                    var reading = new RateReading(DateTime.Now, latitude, longitude, Rates, ImplementWidthMeters, elevation, rxModes, productWidths, rateUnits,
+                        Masks, Masks != null ? sectionWidths_cm : null);
+                    PendingRow Row = new PendingRow { Reading = reading, At = At, Due = new double[Rates.Length], Filled = new bool[Rates.Length], Closing = Closing };
                     bool AllFilled = true;
                     for (int p = 0; p < Rates.Length; p++)
                     {
@@ -311,6 +358,7 @@ namespace RateController.RateMap
                         if (!Row.Filled[p])
                         {
                             Rates[p] = 0;
+                            if (Masks != null) Masks[p] = null;
                             AllFilled = false;
                         }
                     }
@@ -337,18 +385,33 @@ namespace RateController.RateMap
         }
 
         /// <summary>M2: each product whose offset has been passed (distance at or past the row's due point) fills in its
-        /// rate now; finished rows are added in order.</summary>
-        public void FillPending(double Distance, double[] RatesNow)
+        /// rate now, and its sections on now (S4: delayed by its offset, so the product's own at that point); finished
+        /// rows are added in order.</summary>
+        public void FillPending(double Distance, double[] RatesNow, bool[][] MasksNow = null, double[] RatesPrev = null, bool[][] MasksPrev = null)
         {
             lock (_lock)
             {
+                double[] RatesNowKept = RatesNow;
+                bool[][] MasksNowKept = MasksNow;
                 foreach (PendingRow Row in Pending)
                 {
+                    // E3: a closing row takes the previous tick's state: the product reaches the point in the same tick its
+                    // delayed state changes, so the previous tick is the state before the change
+                    bool UsePrev = Row.Closing && RatesPrev != null;
+                    RatesNow = UsePrev ? RatesPrev : RatesNowKept;
+                    MasksNow = UsePrev ? MasksPrev : MasksNowKept;
                     for (int p = 0; p < Row.Filled.Length; p++)
                     {
                         if (!Row.Filled[p] && Distance >= Row.Due[p])
                         {
                             Row.Reading.AppliedRates[p] = (RatesNow != null && p < RatesNow.Length) ? RatesNow[p] : 0;
+                            bool[][] Masks = Row.Reading.SectionMasks;
+                            if (Masks != null && p < Masks.Length)
+                            {
+                                bool[] Now = (MasksNow != null && p < MasksNow.Length) ? MasksNow[p] : null;
+                                // only a mask over the same sections as the row's widths
+                                Masks[p] = (Now != null && Now.Length == Row.Reading.SectionWidths_cm.Length) ? Now : null;
+                            }
                             Row.Filled[p] = true;
                         }
                     }
@@ -462,7 +525,19 @@ namespace RateController.RateMap
                                 }
                                 string unitData = string.Join(",", unitColumns);
 
-                                string csvLine = string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6}", basicValues, appliedData, implementWidthMeters, elevation, rxData, widthData, unitData);
+                                // S6: Sections1-5 (hex mask) and SectionWidths (cm, ';' between)
+                                string[] maskColumns = new string[5];
+                                for (int i = 0; i < 5; i++)
+                                {
+                                    bool[] Mask = (reading.SectionMasks != null && i < reading.SectionMasks.Length) ? reading.SectionMasks[i] : null;
+                                    maskColumns[i] = MaskText(Mask);
+                                }
+                                string maskData = string.Join(",", maskColumns);
+                                string sectionWidths = reading.SectionWidths_cm != null
+                                    ? string.Join(";", reading.SectionWidths_cm.Select(w => w.ToString(CultureInfo.InvariantCulture))) : string.Empty;
+
+                                string csvLine = string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6},{7},{8}", basicValues, appliedData, implementWidthMeters, elevation, rxData, widthData, unitData,
+                                    maskData, sectionWidths);
                                 writer.WriteLine(csvLine);
                             }
                         }
@@ -550,6 +625,55 @@ namespace RateController.RateMap
             }
         }
 
+        // S6: a mask as hex, bit 0 = section 1 (up to 64 sections); "" = not recorded
+        private static string MaskText(bool[] Mask)
+        {
+            string Result = string.Empty;
+            if (Mask != null && Mask.Length <= clsOutputs.MaxMaskSections)
+            {
+                ulong Bits = 0;
+                for (int s = 0; s < Mask.Length; s++)
+                {
+                    if (Mask[s]) Bits |= 1UL << s;
+                }
+                Result = Bits.ToString("X", CultureInfo.InvariantCulture);
+            }
+            return Result;
+        }
+
+        // a hex mask over Count sections; null when blank or not a mask
+        private static bool[] ParseMask(string Text, int Count)
+        {
+            bool[] Result = null;
+            string T = (Text ?? "").Trim();
+            if (T != "" && Count > 0 && Count <= clsOutputs.MaxMaskSections
+                && ulong.TryParse(T, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong Bits))
+            {
+                Result = new bool[Count];
+                for (int s = 0; s < Count; s++) Result[s] = (Bits & (1UL << s)) != 0;
+            }
+            return Result;
+        }
+
+        // section widths "305;305;305", cm; null when blank or not widths
+        private static int[] ParseWidths(string Text)
+        {
+            int[] Result = null;
+            string T = (Text ?? "").Trim();
+            if (T != "")
+            {
+                string[] Parts = T.Split(';');
+                int[] W = new int[Parts.Length];
+                bool Ok = Parts.Length <= clsOutputs.MaxMaskSections;
+                for (int i = 0; i < Parts.Length && Ok; i++)
+                {
+                    Ok = int.TryParse(Parts[i].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out W[i]) && W[i] >= 0;
+                }
+                if (Ok) Result = W;
+            }
+            return Result;
+        }
+
         private void Core_ProfileChanged(object sender, EventArgs e)
         {
             FlushPending();     // rows still waiting for a product behind belong to the profile being left (M2)
@@ -583,6 +707,7 @@ namespace RateController.RateMap
             public double At;           // distance (clsOffsets) when the row was made
             public double[] Due;        // per product: the distance at which it reaches the row
             public bool[] Filled;
+            public bool Closing;        // a closing row (Section_Edge_Rows_Edit_List.md E3)
         }
     }
 }

@@ -151,6 +151,19 @@ namespace RateController.Classes
             return Result;
         }
 
+        /// <summary>Section_Mapping_Edit_List.md S2: each product's sections on now (clsOutputs.ProductSectionMask), as
+        /// ProductAppliedRates: null for a product not recorded (no sensor data), and in ISOBUS mode. AtTool: at the tool
+        /// point, before each product's offset delay (Section_Edge_Rows_Edit_List.md E1).</summary>
+        public bool[][] ProductSectionMasks(bool AtTool = false)
+        {
+            bool[][] Result = new bool[Props.MaxProducts - 2][];
+            for (int i = 0; i < Props.MaxProducts - 2; i++)
+            {
+                if (cProducts[i].RateSensorData.Connected() && Core.Outputs != null) Result[i] = Core.Outputs.ProductSectionMask(i, AtTool);
+            }
+            return Result;
+        }
+
         /// <summary>The job CSV's RxMode1-5 (D4): DDI 288 as an announced ISOBUS product's implement reports it
         /// (0 unknown, 1 TC rate, 2 manual, 3 peer, 4/5 max/min override); null for any other product.</summary>
         public byte?[] ProductRxModes()

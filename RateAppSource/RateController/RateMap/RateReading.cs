@@ -8,8 +8,11 @@ namespace RateController.RateMap
 {
     public class RateReading
     {
-        public RateReading(DateTime timestamp, double latitude, double longitude, double[] appliedRates, double widthMeters, double elevation = 0.0, byte?[] rxModes = null, double[] productWidths = null, string[] rateUnits = null)
+        public RateReading(DateTime timestamp, double latitude, double longitude, double[] appliedRates, double widthMeters, double elevation = 0.0, byte?[] rxModes = null, double[] productWidths = null, string[] rateUnits = null,
+            bool[][] sectionMasks = null, int[] sectionWidths_cm = null)
         {
+            SectionMasks = sectionMasks;
+            SectionWidths_cm = sectionWidths_cm;
             RateUnits = rateUnits;
             Timestamp = timestamp;
             Latitude = latitude;
@@ -36,6 +39,16 @@ namespace RateController.RateMap
         /// § 11); "" when the product wasn't on, null for an older reading. Loaded rows are already converted to the
         /// product's unit at load.</summary>
         public string[] RateUnits { get; }
+
+        /// <summary>Per product, its sections on at this ground point (Section_Mapping_Edit_List.md S3, CSV Sections1-5),
+        /// left to right; a null array or entry = not recorded (drawn full width). A product behind fills its entry in
+        /// when it reaches the point (DataCollector.FillPending).</summary>
+        public bool[][] SectionMasks { get; }
+
+        /// <summary>The enabled sections' widths, cm, left to right, when the row was made (CSV SectionWidths); null = not
+        /// recorded.</summary>
+        public int[] SectionWidths_cm { get; }
+
         public double Latitude { get; }
         public double Longitude { get; }
         public double ImplementWidthMeters { get; }
@@ -48,6 +61,13 @@ namespace RateController.RateMap
             double Result = ImplementWidthMeters;
             if (ProductWidths != null && Product >= 0 && Product < ProductWidths.Length && ProductWidths[Product] >= 0.1) Result = ProductWidths[Product];
             return Result;
+        }
+
+        /// <summary>S9: the strips to draw the product with, its sections on; the whole width when no mask was recorded.</summary>
+        public List<TrailSpan> SpansFor(int Product)
+        {
+            bool[] Mask = (SectionMasks != null && Product >= 0 && Product < SectionMasks.Length) ? SectionMasks[Product] : null;
+            return TrailSpan.FromMask(Mask, SectionWidths_cm, WidthFor(Product));
         }
     }
 }

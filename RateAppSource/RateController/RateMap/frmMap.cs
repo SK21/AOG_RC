@@ -173,6 +173,7 @@ namespace RateController.Forms
             if (Result)
             {
                 MapController.RateCollector.ClearReadings();
+                MapController.ZnOverlays.ClearAppliedZones();     // saved coverage in the job's map, or it is drawn again
 
                 // Immediately clear coverage overlay and legend from the map
                 MapController.ClearAppliedRatesOverlay();
