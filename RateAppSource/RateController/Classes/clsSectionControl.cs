@@ -83,6 +83,19 @@ namespace RateController.Classes
             return Result;
         }
 
+        // switch Sw (0-based) as a product OffsetM metres behind sees it: as it was OffsetM metres ago, at once in the
+        // same cases as SectionOnFor. Used for a product's cell switches and product switch (2026-12-21).
+        public bool SwitchOnFor(int Sw, double OffsetM)
+        {
+            bool Result = Core.SwitchBox.SectionSwitchOn(Sw);
+            bool AtOnce = cPrimeOn || Props.RateCalibrationOn || (!MasterIsOn && Props.RealSpeed_KMH < 0.1);
+            if (OffsetM > 0 && !AtOnce && Core.Offsets != null)
+            {
+                Result = Core.Offsets.SwitchAt(Sw, OffsetM);
+            }
+            return Result;
+        }
+
         public void StartPrime()
         {
             if (!Props.MasterMaintained && Props.RealSpeed_KMH < 0.1 && BypassPrimeAllowed())

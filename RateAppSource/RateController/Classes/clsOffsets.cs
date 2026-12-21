@@ -27,6 +27,7 @@ namespace RateController.Classes
         private double AnchorLat;
         private double AnchorLon;
         private bool[] LastBits = null;
+        private bool[] LastSwitches = null;
         private readonly bool[] WasAllowed = new bool[Props.MaxSections];
         private readonly double[] HoldUntil = new double[Props.MaxSections];
         private string LastDelayed = "";
@@ -95,32 +96,46 @@ namespace RateController.Classes
             return Shift(GpsPos, Heading(), -ToolBehindM);
         }
 
+        public const int RecordedSwitches = 16;         // switchbox switches 1-16 (0-based 0-15)
+
         // E3: section s as it was OffsetM metres ago (AOG's auto, master and switches together, Q1)
         public bool AOGBitAt(int s, double OffsetM)
         {
             bool Result = Core.Sections.Item(s).IsON;
-            if (Record.Count > 0 && s >= 0 && s < Props.MaxSections)
-            {
-                double At = cDistance - OffsetM;
-                int Found = 0;      // before the record starts: its oldest entry
-                int Lo = 0;
-                int Hi = Record.Count - 1;
-                while (Lo <= Hi)
-                {
-                    int Mid = (Lo + Hi) / 2;
-                    if (Record[Mid].At <= At)
-                    {
-                        Found = Mid;
-                        Lo = Mid + 1;
-                    }
-                    else
-                    {
-                        Hi = Mid - 1;
-                    }
-                }
-                Result = Record[Found].Bits[s];
-            }
+            if (Record.Count > 0 && s >= 0 && s < Props.MaxSections) Result = Record[EntryAt(OffsetM)].Bits[s];
             return Result;
+        }
+
+        // switch Sw (0-based) as it was OffsetM metres ago, so a product's own cell switch and product switch are delayed
+        // like its sections (2026-12-21: they acted at once on a product behind)
+        public bool SwitchAt(int Sw, double OffsetM)
+        {
+            bool Result = Core.SwitchBox.SectionSwitchOn(Sw);
+            if (Record.Count > 0 && Sw >= 0 && Sw < RecordedSwitches) Result = Record[EntryAt(OffsetM)].Switches[Sw];
+            return Result;
+        }
+
+        // the record entry in force OffsetM metres ago (before the record starts: its oldest entry)
+        private int EntryAt(double OffsetM)
+        {
+            double At = cDistance - OffsetM;
+            int Found = 0;
+            int Lo = 0;
+            int Hi = Record.Count - 1;
+            while (Lo <= Hi)
+            {
+                int Mid = (Lo + Hi) / 2;
+                if (Record[Mid].At <= At)
+                {
+                    Found = Mid;
+                    Lo = Mid + 1;
+                }
+                else
+                {
+                    Hi = Mid - 1;
+                }
+            }
+            return Found;
         }
 
         // adds the distance since the last call and records the bits if they changed (called on the tick and on every
@@ -134,12 +149,15 @@ namespace RateController.Classes
                 if (!cReversing) cDistance += Math.Max(0, Props.RealSpeed_KMH) / 3.6 * Secs;
 
                 bool[] Bits = CurrentBits();
-                bool Changed = LastBits == null;
+                bool[] Switches = CurrentSwitches();
+                bool Changed = LastBits == null || LastSwitches == null;
                 for (int s = 0; s < Bits.Length && !Changed; s++) Changed = Bits[s] != LastBits[s];
+                for (int w = 0; w < Switches.Length && !Changed; w++) Changed = Switches[w] != LastSwitches[w];
                 if (Changed)
                 {
-                    Record.Add(new Entry { At = cDistance, Bits = Bits });
+                    Record.Add(new Entry { At = cDistance, Bits = Bits, Switches = Switches });
                     LastBits = Bits;
+                    LastSwitches = Switches;
                 }
             }
             catch (Exception ex)
@@ -168,6 +186,14 @@ namespace RateController.Classes
 
                 Result[s] = Core.Sections.Item(s).IsON || (Auto && cDistance < HoldUntil[s]);
             }
+            return Result;
+        }
+
+        // the switchbox switches 1-16 now (on-screen, phone or switchbox)
+        private static bool[] CurrentSwitches()
+        {
+            bool[] Result = new bool[RecordedSwitches];
+            for (int w = 0; w < Result.Length; w++) Result[w] = Core.SwitchBox.SectionSwitchOn(w);
             return Result;
         }
 
@@ -333,6 +359,7 @@ namespace RateController.Classes
         {
             public double At;
             public bool[] Bits;
+            public bool[] Switches;
         }
     }
 }

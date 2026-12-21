@@ -236,10 +236,16 @@ namespace RateController.Classes
         }
 
         // product p's cell in column c is on: the column's sections on (master, AOG / manual, AOG delayed by the
-        // product's offset), its switch and the product switch on
+        // product's offset), its switch and the product switch on, both delayed by the offset too (2026-12-21)
         private bool CellOn(clsProductRow Rw, List<int[]> Cols, int c)
         {
-            return ColumnOn(Cols[c], Rw.OffsetM) && SwitchOn(Rw.Switches[c]) && ProductSwitchOn(Rw);
+            return ColumnOn(Cols[c], Rw.OffsetM) && SwitchOnFor(Rw.Switches[c], Rw.OffsetM) && SwitchOnFor(Rw.ProductSwitch, Rw.OffsetM);
+        }
+
+        // switch Sw as a product OffsetM metres behind sees it; "-" (none) is always on
+        private static bool SwitchOnFor(int Sw, double OffsetM)
+        {
+            return Sw < 0 || Core.SectionControl.SwitchOnFor(Sw, OffsetM);
         }
 
         // product p's offset behind the front-most product, m (fans: 0)
@@ -275,6 +281,8 @@ namespace RateController.Classes
                     if (ProductEnabled(p) && Rows[p].OffsetM > 0)
                     {
                         for (int c = 0; c < Cols.Count; c++) Result.Append(ColumnOn(Cols[c], Rows[p].OffsetM) ? '1' : '0');
+                        for (int c = 0; c < Cols.Count; c++) Result.Append(SwitchOnFor(Rows[p].Switches[c], Rows[p].OffsetM) ? '1' : '0');
+                        Result.Append(SwitchOnFor(Rows[p].ProductSwitch, Rows[p].OffsetM) ? '1' : '0');
                     }
                     Result.Append('|');
                 }
@@ -482,7 +490,7 @@ namespace RateController.Classes
                     {
                         AnyCells = true;
                         if (!(Rw.SectionsHold && HoldAllowed(p, Rw) && !IsApplying)) AllHold = false;
-                        if (!CellPart && ProductSwitchOn(Rw) && RateOn(p))
+                        if (!CellPart && RateOn(p))     // product switch: in CellOn, delayed by the offset
                         {
                             for (int c = 0; c < Cols.Count && !CellPart; c++)
                             {
