@@ -1312,6 +1312,9 @@ De module regelt niet tot de update klaar is.</value>
   <data name="lgPrimeThrough" xml:space="preserve">
     <value>Voorvullen via</value>
   </data>
+  <data name="lgPrimeBypassNote" xml:space="preserve">
+    <value>bypass: terug naar de tank, niet geteld. Vereist een bypassrelais.</value>
+  </data>
   <data name="lgNoBypassRelay" xml:space="preserve">
     <value>Voorvullen geweigerd: geen bypassrelais.</value>
   </data>

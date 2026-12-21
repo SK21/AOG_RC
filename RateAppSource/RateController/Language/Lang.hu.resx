@@ -1312,6 +1312,9 @@ A modul a frissítés végéig nem szabályoz.</value>
   <data name="lgPrimeThrough" xml:space="preserve">
     <value>Feltöltés ezen át</value>
   </data>
+  <data name="lgPrimeBypassNote" xml:space="preserve">
+    <value>Bypass: vissza a tartályba, nem számolódik. Megkerülő relé szükséges.</value>
+  </data>
   <data name="lgNoBypassRelay" xml:space="preserve">
     <value>Feltöltés elutasítva: nincs megkerülő relé.</value>
   </data>

@@ -1222,6 +1222,15 @@ namespace RateController.Language {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Bypass: back to the tank, not counted. Needs a bypass relay..
+        /// </summary>
+        internal static string lgPrimeBypassNote {
+            get {
+                return ResourceManager.GetString("lgPrimeBypassNote", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to A product&apos;s Min UPM still applies.
         /// </summary>
         internal static string lgPrimeFloorNote {

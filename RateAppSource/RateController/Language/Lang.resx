@@ -1418,6 +1418,9 @@ This can't be undone.</value>
   <data name="lgPrimeThrough" xml:space="preserve">
     <value>Prime through</value>
   </data>
+  <data name="lgPrimeBypassNote" xml:space="preserve">
+    <value>Bypass: back to the tank, not counted. Needs a bypass relay.</value>
+  </data>
   <data name="lgNoBypassRelay" xml:space="preserve">
     <value>Prime refused: no bypass relay.</value>
   </data>

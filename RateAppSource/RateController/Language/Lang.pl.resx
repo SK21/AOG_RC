@@ -1312,6 +1312,9 @@ Moduł nie steruje do końca aktualizacji.</value>
   <data name="lgPrimeThrough" xml:space="preserve">
     <value>Napełnianie przez</value>
   </data>
+  <data name="lgPrimeBypassNote" xml:space="preserve">
+    <value>Bypass: powrót do zbiornika, nie liczone. Wymaga przekaźnika obejścia.</value>
+  </data>
   <data name="lgNoBypassRelay" xml:space="preserve">
     <value>Napełnianie odrzucone: brak przekaźnika obejścia.</value>
   </data>

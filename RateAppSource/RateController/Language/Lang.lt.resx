@@ -1312,6 +1312,9 @@ Modulis nevaldo, kol atnaujinimas baigsis.</value>
   <data name="lgPrimeThrough" xml:space="preserve">
     <value>Užpildyti per</value>
   </data>
+  <data name="lgPrimeBypassNote" xml:space="preserve">
+    <value>Bypass: grįžta į baką, neskaičiuojama. Reikia apėjimo relės.</value>
+  </data>
   <data name="lgNoBypassRelay" xml:space="preserve">
     <value>Užpildymas atmestas: nėra apėjimo relės.</value>
   </data>

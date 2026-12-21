@@ -1313,6 +1313,9 @@ Das Modul regelt nicht, bis das Update fertig ist.</value>
   <data name="lgPrimeThrough" xml:space="preserve">
     <value>Vorfüllen über</value>
   </data>
+  <data name="lgPrimeBypassNote" xml:space="preserve">
+    <value>Bypass: zurück in den Tank, nicht gezählt. Benötigt ein Bypass-Relais.</value>
+  </data>
   <data name="lgNoBypassRelay" xml:space="preserve">
     <value>Vorfüllen abgelehnt: kein Bypass-Relais.</value>
   </data>

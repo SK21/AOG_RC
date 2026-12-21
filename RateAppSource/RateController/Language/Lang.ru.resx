@@ -1312,6 +1312,9 @@
   <data name="lgPrimeThrough" xml:space="preserve">
     <value>Заполнение через</value>
   </data>
+  <data name="lgPrimeBypassNote" xml:space="preserve">
+    <value>Байпас: возврат в бак, не учитывается. Нужно реле перепуска.</value>
+  </data>
   <data name="lgNoBypassRelay" xml:space="preserve">
     <value>Заполнение отклонено: нет реле перепуска.</value>
   </data>

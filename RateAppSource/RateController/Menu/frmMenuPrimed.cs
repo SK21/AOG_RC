@@ -223,7 +223,9 @@ namespace RateController.Menu
             }
             else
             {
-                string Hint = Lang.lgPrimeFloorNote;
+                // Bypass first: what it does and what it needs (the general line, 2026-12-21)
+                string Hint = rbThroughBypass.Checked ? Lang.lgPrimeBypassNote + Environment.NewLine : "";
+                Hint += Lang.lgPrimeFloorNote;
                 if (rbEndMoving.Checked) Hint += Environment.NewLine + Lang.lgPrimeMaxStopped;
                 lbPrimeHint.Text = Hint;
             }

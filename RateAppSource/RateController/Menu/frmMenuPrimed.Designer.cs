@@ -95,7 +95,7 @@
             // ckResume
             // 
             this.ckResume.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.ckResume.Location = new System.Drawing.Point(62, 431);
+            this.ckResume.Location = new System.Drawing.Point(58, 365);
             this.ckResume.Name = "ckResume";
             this.ckResume.Size = new System.Drawing.Size(466, 27);
             this.ckResume.TabIndex = 7;
@@ -107,7 +107,7 @@
             // 
             this.lbDelaySeconds.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.lbDelaySeconds.ForeColor = System.Drawing.Color.DarkGreen;
-            this.lbDelaySeconds.Location = new System.Drawing.Point(377, 102);
+            this.lbDelaySeconds.Location = new System.Drawing.Point(373, 36);
             this.lbDelaySeconds.Name = "lbDelaySeconds";
             this.lbDelaySeconds.Size = new System.Drawing.Size(89, 24);
             this.lbDelaySeconds.TabIndex = 344;
@@ -117,7 +117,7 @@
             // tbTime
             // 
             this.tbTime.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.tbTime.Location = new System.Drawing.Point(306, 148);
+            this.tbTime.Location = new System.Drawing.Point(302, 82);
             this.tbTime.MaxLength = 8;
             this.tbTime.Name = "tbTime";
             this.tbTime.Size = new System.Drawing.Size(65, 30);
@@ -131,7 +131,7 @@
             // tbSpeed
             // 
             this.tbSpeed.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.tbSpeed.Location = new System.Drawing.Point(306, 197);
+            this.tbSpeed.Location = new System.Drawing.Point(302, 131);
             this.tbSpeed.MaxLength = 8;
             this.tbSpeed.Name = "tbSpeed";
             this.tbSpeed.Size = new System.Drawing.Size(65, 30);
@@ -145,7 +145,7 @@
             // tbDelay
             // 
             this.tbDelay.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.tbDelay.Location = new System.Drawing.Point(306, 99);
+            this.tbDelay.Location = new System.Drawing.Point(302, 33);
             this.tbDelay.MaxLength = 8;
             this.tbDelay.Name = "tbDelay";
             this.tbDelay.Size = new System.Drawing.Size(65, 30);
@@ -160,9 +160,9 @@
             // 
             this.lbPrimedSpeed.AutoSize = true;
             this.lbPrimedSpeed.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lbPrimedSpeed.Location = new System.Drawing.Point(62, 201);
+            this.lbPrimedSpeed.Location = new System.Drawing.Point(58, 135);
             this.lbPrimedSpeed.Name = "lbPrimedSpeed";
-            this.lbPrimedSpeed.Size = new System.Drawing.Size(153, 23);
+            this.lbPrimedSpeed.Size = new System.Drawing.Size(152, 23);
             this.lbPrimedSpeed.TabIndex = 5;
             this.lbPrimedSpeed.Text = "Simulated Speed";
             // 
@@ -170,7 +170,7 @@
             // 
             this.lbSpeed.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.lbSpeed.ForeColor = System.Drawing.Color.DarkGreen;
-            this.lbSpeed.Location = new System.Drawing.Point(377, 200);
+            this.lbSpeed.Location = new System.Drawing.Point(373, 134);
             this.lbSpeed.Name = "lbSpeed";
             this.lbSpeed.Size = new System.Drawing.Size(57, 24);
             this.lbSpeed.TabIndex = 338;
@@ -181,7 +181,7 @@
             // 
             this.lbDelay.AutoSize = true;
             this.lbDelay.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lbDelay.Location = new System.Drawing.Point(62, 103);
+            this.lbDelay.Location = new System.Drawing.Point(58, 37);
             this.lbDelay.Name = "lbDelay";
             this.lbDelay.Size = new System.Drawing.Size(228, 23);
             this.lbDelay.TabIndex = 3;
@@ -191,7 +191,7 @@
             // 
             this.lbOnTime.AutoSize = true;
             this.lbOnTime.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lbOnTime.Location = new System.Drawing.Point(62, 152);
+            this.lbOnTime.Location = new System.Drawing.Point(58, 86);
             this.lbOnTime.Name = "lbOnTime";
             this.lbOnTime.Size = new System.Drawing.Size(135, 23);
             this.lbOnTime.TabIndex = 6;
@@ -201,7 +201,7 @@
             // 
             this.lbOnSeconds.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.lbOnSeconds.ForeColor = System.Drawing.Color.DarkGreen;
-            this.lbOnSeconds.Location = new System.Drawing.Point(377, 151);
+            this.lbOnSeconds.Location = new System.Drawing.Point(373, 85);
             this.lbOnSeconds.Name = "lbOnSeconds";
             this.lbOnSeconds.Size = new System.Drawing.Size(89, 24);
             this.lbOnSeconds.TabIndex = 341;
@@ -212,7 +212,7 @@
             // 
             this.lbPrimeRate.AutoSize = true;
             this.lbPrimeRate.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lbPrimeRate.Location = new System.Drawing.Point(62, 250);
+            this.lbPrimeRate.Location = new System.Drawing.Point(58, 184);
             this.lbPrimeRate.Name = "lbPrimeRate";
             this.lbPrimeRate.Size = new System.Drawing.Size(145, 23);
             this.lbPrimeRate.TabIndex = 345;
@@ -221,7 +221,7 @@
             // tbPrimeRate
             // 
             this.tbPrimeRate.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.tbPrimeRate.Location = new System.Drawing.Point(306, 246);
+            this.tbPrimeRate.Location = new System.Drawing.Point(302, 180);
             this.tbPrimeRate.MaxLength = 8;
             this.tbPrimeRate.Name = "tbPrimeRate";
             this.tbPrimeRate.Size = new System.Drawing.Size(65, 30);
@@ -236,7 +236,7 @@
             // 
             this.lbPrimeRatePct.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.lbPrimeRatePct.ForeColor = System.Drawing.Color.DarkGreen;
-            this.lbPrimeRatePct.Location = new System.Drawing.Point(377, 249);
+            this.lbPrimeRatePct.Location = new System.Drawing.Point(373, 183);
             this.lbPrimeRatePct.Name = "lbPrimeRatePct";
             this.lbPrimeRatePct.Size = new System.Drawing.Size(57, 24);
             this.lbPrimeRatePct.TabIndex = 347;
@@ -250,51 +250,14 @@
             this.gbPrimeEnds.Controls.Add(this.tbEndSpeed);
             this.gbPrimeEnds.Controls.Add(this.lbEndSpeedUnit);
             this.gbPrimeEnds.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.gbPrimeEnds.Location = new System.Drawing.Point(62, 298);
+            this.gbPrimeEnds.Location = new System.Drawing.Point(58, 232);
             this.gbPrimeEnds.Name = "gbPrimeEnds";
             this.gbPrimeEnds.Size = new System.Drawing.Size(392, 114);
             this.gbPrimeEnds.TabIndex = 8;
             this.gbPrimeEnds.TabStop = false;
             this.gbPrimeEnds.Text = "Prime ends";
             this.gbPrimeEnds.Paint += new System.Windows.Forms.PaintEventHandler(this.gbPrimeEnds_Paint);
-            //
-            // gbPrimeThrough
-            //
-            this.gbPrimeThrough.Controls.Add(this.rbThroughSections);
-            this.gbPrimeThrough.Controls.Add(this.rbThroughBypass);
-            this.gbPrimeThrough.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.gbPrimeThrough.Location = new System.Drawing.Point(62, 14);
-            this.gbPrimeThrough.Name = "gbPrimeThrough";
-            this.gbPrimeThrough.Size = new System.Drawing.Size(392, 74);
-            this.gbPrimeThrough.TabIndex = 9;
-            this.gbPrimeThrough.TabStop = false;
-            this.gbPrimeThrough.Text = "Prime through";
-            this.gbPrimeThrough.Paint += new System.Windows.Forms.PaintEventHandler(this.gbPrimeEnds_Paint);
-            //
-            // rbThroughSections
-            //
-            this.rbThroughSections.AutoSize = true;
-            this.rbThroughSections.Location = new System.Drawing.Point(15, 32);
-            this.rbThroughSections.Name = "rbThroughSections";
-            this.rbThroughSections.Size = new System.Drawing.Size(100, 27);
-            this.rbThroughSections.TabIndex = 0;
-            this.rbThroughSections.TabStop = true;
-            this.rbThroughSections.Text = "Sections";
-            this.rbThroughSections.UseVisualStyleBackColor = true;
-            this.rbThroughSections.CheckedChanged += new System.EventHandler(this.tbPrime_TextChanged);
-            //
-            // rbThroughBypass
-            //
-            this.rbThroughBypass.AutoSize = true;
-            this.rbThroughBypass.Location = new System.Drawing.Point(200, 32);
-            this.rbThroughBypass.Name = "rbThroughBypass";
-            this.rbThroughBypass.Size = new System.Drawing.Size(90, 27);
-            this.rbThroughBypass.TabIndex = 1;
-            this.rbThroughBypass.TabStop = true;
-            this.rbThroughBypass.Text = "Bypass";
-            this.rbThroughBypass.UseVisualStyleBackColor = true;
-            this.rbThroughBypass.CheckedChanged += new System.EventHandler(this.tbPrime_TextChanged);
-            //
+            // 
             // rbEndTime
             // 
             this.rbEndTime.AutoSize = true;
@@ -346,11 +309,48 @@
             // lbPrimeHint
             // 
             this.lbPrimeHint.Font = new System.Drawing.Font("Tahoma", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lbPrimeHint.Location = new System.Drawing.Point(62, 478);
+            this.lbPrimeHint.Location = new System.Drawing.Point(12, 491);
             this.lbPrimeHint.Name = "lbPrimeHint";
-            this.lbPrimeHint.Size = new System.Drawing.Size(392, 60);
+            this.lbPrimeHint.Size = new System.Drawing.Size(512, 109);
             this.lbPrimeHint.TabIndex = 349;
             this.lbPrimeHint.Text = "A product\'s Min UPM still applies.";
+            // 
+            // gbPrimeThrough
+            // 
+            this.gbPrimeThrough.Controls.Add(this.rbThroughSections);
+            this.gbPrimeThrough.Controls.Add(this.rbThroughBypass);
+            this.gbPrimeThrough.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.gbPrimeThrough.Location = new System.Drawing.Point(58, 398);
+            this.gbPrimeThrough.Name = "gbPrimeThrough";
+            this.gbPrimeThrough.Size = new System.Drawing.Size(392, 74);
+            this.gbPrimeThrough.TabIndex = 9;
+            this.gbPrimeThrough.TabStop = false;
+            this.gbPrimeThrough.Text = "Prime through";
+            this.gbPrimeThrough.Paint += new System.Windows.Forms.PaintEventHandler(this.gbPrimeEnds_Paint);
+            // 
+            // rbThroughSections
+            // 
+            this.rbThroughSections.AutoSize = true;
+            this.rbThroughSections.Location = new System.Drawing.Point(15, 32);
+            this.rbThroughSections.Name = "rbThroughSections";
+            this.rbThroughSections.Size = new System.Drawing.Size(97, 27);
+            this.rbThroughSections.TabIndex = 0;
+            this.rbThroughSections.TabStop = true;
+            this.rbThroughSections.Text = "Sections";
+            this.rbThroughSections.UseVisualStyleBackColor = true;
+            this.rbThroughSections.CheckedChanged += new System.EventHandler(this.tbPrime_TextChanged);
+            // 
+            // rbThroughBypass
+            // 
+            this.rbThroughBypass.AutoSize = true;
+            this.rbThroughBypass.Location = new System.Drawing.Point(200, 32);
+            this.rbThroughBypass.Name = "rbThroughBypass";
+            this.rbThroughBypass.Size = new System.Drawing.Size(85, 27);
+            this.rbThroughBypass.TabIndex = 1;
+            this.rbThroughBypass.TabStop = true;
+            this.rbThroughBypass.Text = "Bypass";
+            this.rbThroughBypass.UseVisualStyleBackColor = true;
+            this.rbThroughBypass.CheckedChanged += new System.EventHandler(this.tbPrime_TextChanged);
             // 
             // frmMenuPrimed
             // 
