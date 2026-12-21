@@ -765,6 +765,9 @@ namespace RateController.RateMap
 
         public void ResetTrail() => Trail.Reset();
 
+        // nothing applied: the live trail's next point starts a new run, it doesn't bridge the gap
+        public void BreakTrail() => Trail.Break();
+
         public void ShowAppliedOverlay()
         {
             try

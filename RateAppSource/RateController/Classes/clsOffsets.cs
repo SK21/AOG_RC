@@ -12,6 +12,7 @@ namespace RateController.Classes
     public class clsOffsets
     {
         private const double MarginM = 5;               // kept past the largest offset
+        private const double SwitchOnHoldM = 1.5;       // after a switch comes on, recorded on until AOG turns the section on
         private const double MetresPerDegLat = 111320.0;
         private const double ReverseStepM = 0.3;        // travel needed before the direction is judged again
         private const int TickMs = 100;                 // E1
@@ -25,6 +26,8 @@ namespace RateController.Classes
         private double AnchorLat;
         private double AnchorLon;
         private bool[] LastBits = null;
+        private readonly bool[] WasAllowed = new bool[Props.MaxSections];
+        private readonly double[] HoldUntil = new double[Props.MaxSections];
         private string LastDelayed = "";
 
         public clsOffsets()
@@ -86,10 +89,10 @@ namespace RateController.Classes
             return Shift(GpsPos, Heading(), -ToolBehindM);
         }
 
-        // E3: AOG's bit for section s as it was OffsetM metres ago (RC's own hold recorded as on, E4)
+        // E3: section s as it was OffsetM metres ago (AOG's auto, master and switches together, Q1)
         public bool AOGBitAt(int s, double OffsetM)
         {
-            bool Result = Core.AOGsections.SectionIsOn(s);
+            bool Result = Core.Sections.Item(s).IsON;
             if (Record.Count > 0 && s >= 0 && s < Props.MaxSections)
             {
                 double At = cDistance - OffsetM;
@@ -139,8 +142,8 @@ namespace RateController.Classes
             }
         }
 
-        // the bits recorded now: AOG's, but a section RC itself holds off, or anything outside auto, is recorded as on
-        // (nothing was applied there, so the ground is new; Q1)
+        // the bits recorded now: what was on (AOG's auto, master and switches together), so every product starts and
+        // stops at the same ground point (Q1, decided 2026-12-20)
         private bool[] CurrentBits()
         {
             bool[] Result = new bool[Props.MaxSections];
@@ -148,7 +151,16 @@ namespace RateController.Classes
             bool Auto = Sc != null && Sc.AutoFromAOG;
             for (int s = 0; s < Result.Length; s++)
             {
-                Result[s] = !Auto || !Sc.RCAllows(s) || Core.AOGsections.SectionIsOn(s);
+                bool Allowed = Sc != null && Sc.RCAllows(s);
+                bool AOGon = Core.AOGsections.SectionIsOn(s);
+
+                // a switch or master just came on: AOG takes a moment to turn the section back on. That moment is held
+                // as on (up to SwitchOnHoldM), or a product behind would blink off when it gets there
+                if (Allowed && !WasAllowed[s]) HoldUntil[s] = cDistance + SwitchOnHoldM;
+                if (AOGon || !Allowed) HoldUntil[s] = 0;
+                WasAllowed[s] = Allowed;
+
+                Result[s] = Core.Sections.Item(s).IsON || (Auto && cDistance < HoldUntil[s]);
             }
             return Result;
         }

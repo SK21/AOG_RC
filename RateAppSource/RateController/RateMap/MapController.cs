@@ -995,6 +995,11 @@ namespace RateController.RateMap
                         Core.Products.ProductRxModes(), Core.Products.ProductWidths(), Core.Products.ProductRateUnits());
                     ZnOverlays.UpdateAppliedOverlay(Rates);
                 }
+                else if (cState == MapState.Tracking || cState == MapState.Preview)
+                {
+                    // nothing on (e.g. master off): no row, and the live trail must not bridge to the next point
+                    ZnOverlays.BreakTrail();
+                }
 
                 legendManager.UpdateLBV();
             }

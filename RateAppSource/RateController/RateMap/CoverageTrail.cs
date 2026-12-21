@@ -22,7 +22,9 @@ namespace RateController.RateMap
         private PointLatLng _prev;
         private int _runId;
 
-        public void AddPoint(PointLatLng pos, double headingDeg, double rate, double implementWidthMeters)
+        // maxGapMeters: a jump further than this starts a new run. The live trail passes its own (wider) snap distance,
+        // as the last saved row can lag the shown product's point by the offsets and tool distance
+        public void AddPoint(PointLatLng pos, double headingDeg, double rate, double implementWidthMeters, double maxGapMeters = 5.0)
         {
             lock (_lock)
             {
@@ -57,7 +59,6 @@ namespace RateController.RateMap
                 double distMeters = Math.Sqrt(dxMeters * dxMeters + dyMeters * dyMeters);
 
                 // Large-gap break: if we jumped too far, start a new run and don't bridge.
-                double maxGapMeters = 5.0; // tweak as needed
                 if (distMeters > maxGapMeters)
                 {
                     _hasPrev = false;
@@ -240,7 +241,7 @@ namespace RateController.RateMap
 
                     if (currValue > NearZero && distToLast <= maxSnapMeters)
                     {
-                        AddPoint(tractorPos, headingDegrees, currValue, implementWidthMeters);
+                        AddPoint(tractorPos, headingDegrees, currValue, implementWidthMeters, maxSnapMeters);
                     }
                     else
                     {

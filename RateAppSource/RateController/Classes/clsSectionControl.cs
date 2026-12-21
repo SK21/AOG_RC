@@ -69,14 +69,16 @@ namespace RateController.Classes
             return Result;
         }
 
-        // section s as a product OffsetM metres behind sees it (Product_Offsets_Edit_List.md C1): in auto with AOG, AOG's
-        // bit from OffsetM metres ago; master, switches, manual and prime act at once (C3). Offset 0: the section's state.
+        // section s as a product OffsetM metres behind sees it (Product_Offsets_Edit_List.md Q1, decided 2026-12-20): what
+        // was on OffsetM metres ago (AOG's auto, master and switches, auto or manual), so every product starts and stops
+        // at the same ground point. At once: prime, calibration, and master off while stopped (all off). Offset 0: now.
         public bool SectionOnFor(int s, double OffsetM)
         {
             bool Result = Core.Sections.Item(s).IsON;
-            if (OffsetM > 0 && cAutoFromAOG && Core.Offsets != null)
+            bool AtOnce = cPrimeOn || Props.RateCalibrationOn || (!MasterIsOn && Props.RealSpeed_KMH < 0.1);
+            if (OffsetM > 0 && !AtOnce && Core.Offsets != null)
             {
-                Result = RCAllows(s) && Core.Offsets.AOGBitAt(s, OffsetM);
+                Result = Core.Offsets.AOGBitAt(s, OffsetM);
             }
             return Result;
         }

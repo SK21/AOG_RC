@@ -153,8 +153,7 @@ namespace RateController.RateMap
                     // Ensure file is in the new format before loading
                     ConvertOldCsvToNewFormat(JobManager.CurrentRateDataPath);
 
-                    FlushPending();     // rows still waiting for a product behind belong to the job being left (M2)
-                    SaveData(); // save any unrecorded data
+                    SaveData(); // save any unrecorded data (rows still waiting for a product behind stay waiting, M2)
 
                     // Clear the existing readings before loading.
                     lock (_lock)
@@ -553,6 +552,7 @@ namespace RateController.RateMap
 
         private void Core_ProfileChanged(object sender, EventArgs e)
         {
+            FlushPending();     // rows still waiting for a product behind belong to the profile being left (M2)
             LoadData();
         }
 
@@ -573,6 +573,7 @@ namespace RateController.RateMap
 
         private void Props_JobChanged(object sender, EventArgs e)
         {
+            FlushPending();     // rows still waiting for a product behind belong to the job being left (M2)
             LoadData();
         }
 
