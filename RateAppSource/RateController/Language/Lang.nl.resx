@@ -1321,4 +1321,19 @@ De module regelt niet tot de update klaar is.</value>
   <data name="lgHintSectionsHold" xml:space="preserve">
     <value>Secties vasthouden: als het product stopt, sluit alleen de productuitgang; de sectie-uitgangen blijven zoals ze waren.</value>
   </data>
+  <data name="lgHintOffset" xml:space="preserve">
+    <value>Afstand achter het voorste product. 0 = volgt de secties van AOG.</value>
+  </data>
+  <data name="lgToolDistance" xml:space="preserve">
+    <value>Werktuigafstand tot GPS-positie</value>
+  </data>
+  <data name="lgToolBehind" xml:space="preserve">
+    <value>Achter</value>
+  </data>
+  <data name="lgToolAhead" xml:space="preserve">
+    <value>Voor</value>
+  </data>
+  <data name="lgHintToolDistance" xml:space="preserve">
+    <value>Uit de voertuiginstelling van AOG: de afstand van de GPS-antenne tot het toedieningspunt van het voorste product. Achter voor een getrokken of achterboom, voor voor een frontboom.</value>
+  </data>
 </root>

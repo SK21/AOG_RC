@@ -3880,5 +3880,35 @@ namespace RateController.Language {
                 return ResourceManager.GetString("lgHintSectionsHold", resourceCulture);
             }
         }
+
+        internal static string lgHintOffset {
+            get {
+                return ResourceManager.GetString("lgHintOffset", resourceCulture);
+            }
+        }
+
+        internal static string lgToolDistance {
+            get {
+                return ResourceManager.GetString("lgToolDistance", resourceCulture);
+            }
+        }
+
+        internal static string lgToolBehind {
+            get {
+                return ResourceManager.GetString("lgToolBehind", resourceCulture);
+            }
+        }
+
+        internal static string lgToolAhead {
+            get {
+                return ResourceManager.GetString("lgToolAhead", resourceCulture);
+            }
+        }
+
+        internal static string lgHintToolDistance {
+            get {
+                return ResourceManager.GetString("lgHintToolDistance", resourceCulture);
+            }
+        }
     }
 }

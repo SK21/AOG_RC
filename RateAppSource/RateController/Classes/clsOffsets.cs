@@ -1,0 +1,236 @@
+using GMap.NET;
+using RateController.RateMap;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+
+namespace RateController.Classes
+{
+    // Product fore/aft offsets (Design Docs\Product_Offsets_Edit_List.md § 3). A running distance and a record of AOG's
+    // section bits by distance, so a product some metres behind the front-most one can follow AOG's signal as it was
+    // that many metres ago. Also the tool point for the map (M3).
+    public class clsOffsets
+    {
+        private const double MarginM = 5;               // kept past the largest offset
+        private const double MetresPerDegLat = 111320.0;
+        private const double ReverseStepM = 0.3;        // travel needed before the direction is judged again
+        private const int TickMs = 100;                 // E1
+
+        private readonly System.Windows.Forms.Timer Ticker;
+        private readonly Stopwatch Clock = new Stopwatch();
+        private readonly List<Entry> Record = new List<Entry>();
+        private double cDistance = 0;
+        private bool cReversing = false;
+        private bool HasAnchor = false;
+        private double AnchorLat;
+        private double AnchorLon;
+        private bool[] LastBits = null;
+        private string LastDelayed = "";
+
+        public clsOffsets()
+        {
+            Clock.Start();
+            Ticker = new System.Windows.Forms.Timer();
+            Ticker.Interval = TickMs;
+            Ticker.Tick += Ticker_Tick;
+            Ticker.Enabled = true;
+        }
+
+        // metres travelled forward since start (E1)
+        public double Distance
+        { get { return cDistance; } }
+
+        public bool Reversing
+        { get { return cReversing; } }
+
+        // M3: the tool's distance from the GPS position, m; behind > 0, ahead (front boom) < 0. Per profile.
+        public const double MaxToolBehindM = 50;
+        public const double MaxToolAheadM = 20;
+
+        public static double ToolBehindM
+        {
+            get
+            {
+                double Result = 0;
+                if (Props.TryParseNumber(Props.GetProp("ToolBehindM"), out double V)) Result = Math.Max(-MaxToolAheadM, Math.Min(MaxToolBehindM, V));
+                return Result;
+            }
+            set
+            {
+                double V = Math.Max(-MaxToolAheadM, Math.Min(MaxToolBehindM, value));
+                Props.SetProp("ToolBehindM", Props.NumberText(V));
+            }
+        }
+
+        // the vehicle heading, degrees: AOG's (24-byte PGN 100) or, without it, the map's travel heading
+        public static double Heading()
+        {
+            double Result = MapController.TravelHeading;
+            double H = Core.GPS.GPS0.Fix2FixHeading;
+            if (H >= 0 && H <= 360) Result = H;
+            return Result;
+        }
+
+        // Pos moved Metres along HeadingDeg (negative = back)
+        public static PointLatLng Shift(PointLatLng Pos, double HeadingDeg, double Metres)
+        {
+            double Rad = HeadingDeg * Math.PI / 180.0;
+            double Lat = Pos.Lat + Metres * Math.Cos(Rad) / MetresPerDegLat;
+            double Lon = Pos.Lng + Metres * Math.Sin(Rad) / Math.Max(1.0, MetresPerDegLat * Math.Cos(Pos.Lat * Math.PI / 180.0));
+            return new PointLatLng(Lat, Lon);
+        }
+
+        // M3: the front-most product's point of application, from the GPS position
+        public static PointLatLng ToolPoint(PointLatLng GpsPos)
+        {
+            return Shift(GpsPos, Heading(), -ToolBehindM);
+        }
+
+        // E3: AOG's bit for section s as it was OffsetM metres ago (RC's own hold recorded as on, E4)
+        public bool AOGBitAt(int s, double OffsetM)
+        {
+            bool Result = Core.AOGsections.SectionIsOn(s);
+            if (Record.Count > 0 && s >= 0 && s < Props.MaxSections)
+            {
+                double At = cDistance - OffsetM;
+                int Found = 0;      // before the record starts: its oldest entry
+                int Lo = 0;
+                int Hi = Record.Count - 1;
+                while (Lo <= Hi)
+                {
+                    int Mid = (Lo + Hi) / 2;
+                    if (Record[Mid].At <= At)
+                    {
+                        Found = Mid;
+                        Lo = Mid + 1;
+                    }
+                    else
+                    {
+                        Hi = Mid - 1;
+                    }
+                }
+                Result = Record[Found].Bits[s];
+            }
+            return Result;
+        }
+
+        // adds the distance since the last call and records the bits if they changed (called on the tick and on every
+        // section change, so a change is recorded where it happened)
+        public void Sample()
+        {
+            try
+            {
+                double Secs = Clock.Elapsed.TotalSeconds;
+                Clock.Restart();
+                if (!cReversing) cDistance += Math.Max(0, Props.RealSpeed_KMH) / 3.6 * Secs;
+
+                bool[] Bits = CurrentBits();
+                bool Changed = LastBits == null;
+                for (int s = 0; s < Bits.Length && !Changed; s++) Changed = Bits[s] != LastBits[s];
+                if (Changed)
+                {
+                    Record.Add(new Entry { At = cDistance, Bits = Bits });
+                    LastBits = Bits;
+                }
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("clsOffsets/Sample: " + ex.Message);
+            }
+        }
+
+        // the bits recorded now: AOG's, but a section RC itself holds off, or anything outside auto, is recorded as on
+        // (nothing was applied there, so the ground is new; Q1)
+        private bool[] CurrentBits()
+        {
+            bool[] Result = new bool[Props.MaxSections];
+            clsSectionControl Sc = Core.SectionControl;
+            bool Auto = Sc != null && Sc.AutoFromAOG;
+            for (int s = 0; s < Result.Length; s++)
+            {
+                Result[s] = !Auto || !Sc.RCAllows(s) || Core.AOGsections.SectionIsOn(s);
+            }
+            return Result;
+        }
+
+        // drops entries no product can reach any more (one before the oldest reachable point is kept)
+        private void Prune()
+        {
+            double Keep = cDistance - Core.Outputs.MaxOffset() - MarginM;
+            int Drop = 0;
+            while (Drop + 1 < Record.Count && Record[Drop + 1].At <= Keep) Drop++;
+            if (Drop > 0) Record.RemoveRange(0, Drop);
+        }
+
+        private void Ticker_Tick(object sender, EventArgs e)
+        {
+            try
+            {
+                if (Core.SectionControl != null && Core.Outputs != null && Core.Sections != null && Core.GPS != null && Core.Products != null)
+                {
+                    UpdateReverse();
+                    Sample();
+                    Prune();
+
+                    // M2: a product behind fills in the saved rows when it reaches them
+                    MapController.RateCollector?.FillPending(cDistance, Core.Products.ProductAppliedRates());
+
+                    // E6: a recorded change reached a product's offset
+                    string Delayed = Core.Outputs.DelayedState();
+                    if (Delayed != LastDelayed)
+                    {
+                        bool Send = LastDelayed != "";
+                        LastDelayed = Delayed;
+                        if (Send) Core.SendRelays();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("clsOffsets/Ticker_Tick: " + ex.Message);
+            }
+        }
+
+        // E5: reversing when the direction between positions points more than 90 degrees from AOG's vehicle heading.
+        // Only with the 24-byte PGN 100; without it, never reversing.
+        private void UpdateReverse()
+        {
+            double H = Core.GPS.GPS0.Fix2FixHeading;
+            if (H < 0 || H > 360)
+            {
+                cReversing = false;
+                HasAnchor = false;
+            }
+            else
+            {
+                double Lat = Core.GPS.GPS0.Latitude;
+                double Lon = Core.GPS.GPS0.Longitude;
+                if (!HasAnchor)
+                {
+                    AnchorLat = Lat;
+                    AnchorLon = Lon;
+                    HasAnchor = true;
+                }
+                else
+                {
+                    double North = (Lat - AnchorLat) * MetresPerDegLat;
+                    double East = (Lon - AnchorLon) * MetresPerDegLat * Math.Cos(Lat * Math.PI / 180.0);
+                    if (Math.Sqrt(North * North + East * East) >= ReverseStepM)
+                    {
+                        double Bearing = Math.Atan2(East, North) * 180.0 / Math.PI;
+                        double Diff = Math.Abs(((Bearing - H) % 360.0 + 540.0) % 360.0 - 180.0);
+                        cReversing = Diff > 90.0;
+                        AnchorLat = Lat;
+                        AnchorLon = Lon;
+                    }
+                }
+            }
+        }
+
+        private class Entry
+        {
+            public double At;
+            public bool[] Bits;
+        }
+    }
+}

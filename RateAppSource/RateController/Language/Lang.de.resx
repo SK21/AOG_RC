@@ -1322,4 +1322,19 @@ Das Modul regelt nicht, bis das Update fertig ist.</value>
   <data name="lgHintSectionsHold" xml:space="preserve">
     <value>Teilbreiten halten: Wenn das Produkt stoppt, schließt nur sein Produktausgang; die Teilbreitenausgänge bleiben, wie sie waren.</value>
   </data>
+  <data name="lgHintOffset" xml:space="preserve">
+    <value>Abstand hinter dem vordersten Produkt. 0 = folgt den Teilbreiten von AOG.</value>
+  </data>
+  <data name="lgToolDistance" xml:space="preserve">
+    <value>Geräteabstand zur GPS-Position</value>
+  </data>
+  <data name="lgToolBehind" xml:space="preserve">
+    <value>Hinten</value>
+  </data>
+  <data name="lgToolAhead" xml:space="preserve">
+    <value>Vorne</value>
+  </data>
+  <data name="lgHintToolDistance" xml:space="preserve">
+    <value>Aus der Fahrzeugeinstellung von AOG: Abstand von der GPS-Antenne zum Ausbringpunkt des vordersten Produkts. Hinten für ein gezogenes oder Heckgestänge, vorne für ein Frontgestänge.</value>
+  </data>
 </root>

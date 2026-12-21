@@ -1321,4 +1321,19 @@ Moduł nie steruje do końca aktualizacji.</value>
   <data name="lgHintSectionsHold" xml:space="preserve">
     <value>Sekcje trzymają: gdy produkt się zatrzyma, zamyka się tylko jego wyjście produktu; wyjścia sekcji pozostają bez zmian.</value>
   </data>
+  <data name="lgHintOffset" xml:space="preserve">
+    <value>Odległość za najbardziej wysuniętym produktem. 0 = podąża za sekcjami AOG.</value>
+  </data>
+  <data name="lgToolDistance" xml:space="preserve">
+    <value>Odległość narzędzia od pozycji GPS</value>
+  </data>
+  <data name="lgToolBehind" xml:space="preserve">
+    <value>Z tyłu</value>
+  </data>
+  <data name="lgToolAhead" xml:space="preserve">
+    <value>Z przodu</value>
+  </data>
+  <data name="lgHintToolDistance" xml:space="preserve">
+    <value>Z ustawień pojazdu w AOG: odległość od anteny GPS do punktu aplikacji najbardziej wysuniętego produktu. Z tyłu dla belki ciągnionej lub tylnej, z przodu dla belki przedniej.</value>
+  </data>
 </root>

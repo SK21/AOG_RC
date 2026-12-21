@@ -1321,4 +1321,19 @@ Modulis nevaldo, kol atnaujinimas baigsis.</value>
   <data name="lgHintSectionsHold" xml:space="preserve">
     <value>Sekcijos laikomos: kai produktas sustoja, užsidaro tik jo produkto išėjimas; sekcijų išėjimai lieka, kaip buvo.</value>
   </data>
+  <data name="lgHintOffset" xml:space="preserve">
+    <value>Atstumas už priekinio produkto. 0 = seka AOG sekcijas.</value>
+  </data>
+  <data name="lgToolDistance" xml:space="preserve">
+    <value>Padargo atstumas nuo GPS padėties</value>
+  </data>
+  <data name="lgToolBehind" xml:space="preserve">
+    <value>Už</value>
+  </data>
+  <data name="lgToolAhead" xml:space="preserve">
+    <value>Priekyje</value>
+  </data>
+  <data name="lgHintToolDistance" xml:space="preserve">
+    <value>Iš AOG transporto priemonės nustatymų: atstumas nuo GPS antenos iki priekinio produkto išbėrimo taško. Už – prikabinamai ar galinei štangai, priekyje – priekinei štangai.</value>
+  </data>
 </root>

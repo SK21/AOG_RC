@@ -700,9 +700,9 @@ namespace RateController.RateMap
                     }
                     else
                     {
-                        // use current rate (the base rate when the tractor is in no zone)
-                        zoneToUse = CurrentZone.Zone;
-                        targetRate = ZoneTarget(productIndex, zoneToUse, CurrentZone.IsDefined, out inZone);
+                        // the zone at the product's point (the base rate when it is in no zone)
+                        zoneToUse = FindZoneAtPoint(tractorPos);
+                        targetRate = ZoneTarget(productIndex, zoneToUse, zoneToUse != null, out inZone);
                     }
                     if (productIndex < cInZone.Length) cInZone[productIndex] = inZone;
                     if (productIndex < cRateSource.Length)
@@ -917,8 +917,9 @@ namespace RateController.RateMap
 
                         // ISOBUS: the shown product's implement width (RC's sections mean nothing there, § 12b)
                         double Width = Props.IsobusMode ? Core.Products.Item(MapController.ProductFilter).ImplementWidthM() : Core.Sections.TotalWidth();
-                        Trail.UpdateTrail(cAppliedOverlay, readings, MapController.TractorPosition, MapController.TravelHeading,
-                            Width, Rates, MapController.ProductFilter);
+                        // M1: drawn at the shown product's point; the last saved row can lag by up to the largest offset (M2)
+                        Trail.UpdateTrail(cAppliedOverlay, readings, MapController.TrailPosition, MapController.TravelHeading,
+                            Width, Rates, MapController.ProductFilter, Core.Outputs.MaxOffset() + Math.Abs(clsOffsets.ToolBehindM));
 
                         if (cAppliedOverlay.Polygons.Count > 0 && !MapController.legendManager.IsVisible)
                         {

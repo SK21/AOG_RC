@@ -93,6 +93,9 @@
             this.rbProductB = new System.Windows.Forms.RadioButton();
             this.ckRecord = new System.Windows.Forms.CheckBox();
             this.btnDeleteData = new System.Windows.Forms.Button();
+            this.lbToolDistance = new System.Windows.Forms.Label();
+            this.tbToolDistance = new System.Windows.Forms.TextBox();
+            this.ckToolAhead = new System.Windows.Forms.CheckBox();
             this.tabVR = new System.Windows.Forms.TabPage();
             this.label11 = new System.Windows.Forms.Label();
             this.tbTime5 = new System.Windows.Forms.TextBox();
@@ -199,7 +202,7 @@
             // lbDataPoints
             // 
             this.lbDataPoints.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lbDataPoints.Location = new System.Drawing.Point(157, 105);
+            this.lbDataPoints.Location = new System.Drawing.Point(157, 69);
             this.lbDataPoints.Name = "lbDataPoints";
             this.lbDataPoints.Size = new System.Drawing.Size(111, 23);
             this.lbDataPoints.TabIndex = 396;
@@ -209,7 +212,7 @@
             // label1
             // 
             this.label1.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label1.Location = new System.Drawing.Point(113, 72);
+            this.label1.Location = new System.Drawing.Point(113, 36);
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(198, 23);
             this.label1.TabIndex = 395;
@@ -446,6 +449,65 @@
             this.lbP1.TabIndex = 5;
             this.lbP1.Text = "1";
             // 
+            // lbU1
+            // 
+            this.lbU1.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
+            this.lbU1.Location = new System.Drawing.Point(328, 163);
+            this.lbU1.Name = "lbU1";
+            this.lbU1.Size = new System.Drawing.Size(88, 29);
+            this.lbU1.TabIndex = 351;
+            this.lbU1.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lbU1.Click += new System.EventHandler(this.lbU_Click);
+            // 
+            // lbU2
+            // 
+            this.lbU2.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
+            this.lbU2.Location = new System.Drawing.Point(328, 205);
+            this.lbU2.Name = "lbU2";
+            this.lbU2.Size = new System.Drawing.Size(88, 29);
+            this.lbU2.TabIndex = 352;
+            this.lbU2.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lbU2.Click += new System.EventHandler(this.lbU_Click);
+            // 
+            // lbU3
+            // 
+            this.lbU3.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
+            this.lbU3.Location = new System.Drawing.Point(328, 247);
+            this.lbU3.Name = "lbU3";
+            this.lbU3.Size = new System.Drawing.Size(88, 29);
+            this.lbU3.TabIndex = 353;
+            this.lbU3.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lbU3.Click += new System.EventHandler(this.lbU_Click);
+            // 
+            // lbU4
+            // 
+            this.lbU4.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
+            this.lbU4.Location = new System.Drawing.Point(328, 289);
+            this.lbU4.Name = "lbU4";
+            this.lbU4.Size = new System.Drawing.Size(88, 29);
+            this.lbU4.TabIndex = 354;
+            this.lbU4.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lbU4.Click += new System.EventHandler(this.lbU_Click);
+            // 
+            // lbU5
+            // 
+            this.lbU5.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
+            this.lbU5.Location = new System.Drawing.Point(328, 331);
+            this.lbU5.Name = "lbU5";
+            this.lbU5.Size = new System.Drawing.Size(88, 29);
+            this.lbU5.TabIndex = 355;
+            this.lbU5.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lbU5.Click += new System.EventHandler(this.lbU_Click);
+            // 
+            // lbUnitWarning
+            // 
+            this.lbUnitWarning.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75F);
+            this.lbUnitWarning.ForeColor = System.Drawing.Color.Red;
+            this.lbUnitWarning.Location = new System.Drawing.Point(114, 84);
+            this.lbUnitWarning.Name = "lbUnitWarning";
+            this.lbUnitWarning.Size = new System.Drawing.Size(302, 34);
+            this.lbUnitWarning.TabIndex = 356;
+            // 
             // tbP1
             // 
             this.tbP1.Location = new System.Drawing.Point(244, 163);
@@ -639,65 +701,6 @@
             this.tabZones.Text = "Zones";
             this.tabZones.UseVisualStyleBackColor = true;
             // 
-            // lbU1
-            // 
-            this.lbU1.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
-            this.lbU1.Location = new System.Drawing.Point(328, 163);
-            this.lbU1.Name = "lbU1";
-            this.lbU1.Size = new System.Drawing.Size(88, 29);
-            this.lbU1.TabIndex = 351;
-            this.lbU1.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.lbU1.Click += new System.EventHandler(this.lbU_Click);
-            // 
-            // lbU2
-            // 
-            this.lbU2.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
-            this.lbU2.Location = new System.Drawing.Point(328, 205);
-            this.lbU2.Name = "lbU2";
-            this.lbU2.Size = new System.Drawing.Size(88, 29);
-            this.lbU2.TabIndex = 352;
-            this.lbU2.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.lbU2.Click += new System.EventHandler(this.lbU_Click);
-            // 
-            // lbU3
-            // 
-            this.lbU3.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
-            this.lbU3.Location = new System.Drawing.Point(328, 247);
-            this.lbU3.Name = "lbU3";
-            this.lbU3.Size = new System.Drawing.Size(88, 29);
-            this.lbU3.TabIndex = 353;
-            this.lbU3.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.lbU3.Click += new System.EventHandler(this.lbU_Click);
-            // 
-            // lbU4
-            // 
-            this.lbU4.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
-            this.lbU4.Location = new System.Drawing.Point(328, 289);
-            this.lbU4.Name = "lbU4";
-            this.lbU4.Size = new System.Drawing.Size(88, 29);
-            this.lbU4.TabIndex = 354;
-            this.lbU4.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.lbU4.Click += new System.EventHandler(this.lbU_Click);
-            // 
-            // lbU5
-            // 
-            this.lbU5.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F);
-            this.lbU5.Location = new System.Drawing.Point(328, 331);
-            this.lbU5.Name = "lbU5";
-            this.lbU5.Size = new System.Drawing.Size(88, 29);
-            this.lbU5.TabIndex = 355;
-            this.lbU5.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.lbU5.Click += new System.EventHandler(this.lbU_Click);
-            // 
-            // lbUnitWarning
-            // 
-            this.lbUnitWarning.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75F);
-            this.lbUnitWarning.ForeColor = System.Drawing.Color.Red;
-            this.lbUnitWarning.Location = new System.Drawing.Point(114, 84);
-            this.lbUnitWarning.Name = "lbUnitWarning";
-            this.lbUnitWarning.Size = new System.Drawing.Size(302, 34);
-            this.lbUnitWarning.TabIndex = 356;
-            // 
             // btnFiles
             // 
             this.btnFiles.BackColor = System.Drawing.Color.Transparent;
@@ -840,6 +843,9 @@
             this.tabData.Controls.Add(this.lbDataPoints);
             this.tabData.Controls.Add(this.ckRecord);
             this.tabData.Controls.Add(this.btnDeleteData);
+            this.tabData.Controls.Add(this.lbToolDistance);
+            this.tabData.Controls.Add(this.tbToolDistance);
+            this.tabData.Controls.Add(this.ckToolAhead);
             this.tabData.Location = new System.Drawing.Point(4, 54);
             this.tabData.Name = "tabData";
             this.tabData.Padding = new System.Windows.Forms.Padding(3);
@@ -853,7 +859,7 @@
             this.rbProductE.Appearance = System.Windows.Forms.Appearance.Button;
             this.rbProductE.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbProductE.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbProductE.Location = new System.Drawing.Point(336, 169);
+            this.rbProductE.Location = new System.Drawing.Point(336, 133);
             this.rbProductE.Name = "rbProductE";
             this.rbProductE.Size = new System.Drawing.Size(66, 40);
             this.rbProductE.TabIndex = 402;
@@ -868,7 +874,7 @@
             this.rbProductA.Checked = true;
             this.rbProductA.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbProductA.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbProductA.Location = new System.Drawing.Point(20, 169);
+            this.rbProductA.Location = new System.Drawing.Point(20, 133);
             this.rbProductA.Name = "rbProductA";
             this.rbProductA.Size = new System.Drawing.Size(66, 40);
             this.rbProductA.TabIndex = 401;
@@ -883,7 +889,7 @@
             this.rbProductD.Appearance = System.Windows.Forms.Appearance.Button;
             this.rbProductD.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbProductD.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbProductD.Location = new System.Drawing.Point(257, 169);
+            this.rbProductD.Location = new System.Drawing.Point(257, 133);
             this.rbProductD.Name = "rbProductD";
             this.rbProductD.Size = new System.Drawing.Size(66, 40);
             this.rbProductD.TabIndex = 398;
@@ -897,7 +903,7 @@
             this.rbProductC.Appearance = System.Windows.Forms.Appearance.Button;
             this.rbProductC.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbProductC.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbProductC.Location = new System.Drawing.Point(178, 169);
+            this.rbProductC.Location = new System.Drawing.Point(178, 133);
             this.rbProductC.Name = "rbProductC";
             this.rbProductC.Size = new System.Drawing.Size(66, 40);
             this.rbProductC.TabIndex = 399;
@@ -911,7 +917,7 @@
             this.rbProductB.Appearance = System.Windows.Forms.Appearance.Button;
             this.rbProductB.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbProductB.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbProductB.Location = new System.Drawing.Point(99, 169);
+            this.rbProductB.Location = new System.Drawing.Point(99, 133);
             this.rbProductB.Name = "rbProductB";
             this.rbProductB.Size = new System.Drawing.Size(66, 40);
             this.rbProductB.TabIndex = 400;
@@ -926,7 +932,7 @@
             this.ckRecord.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.ckRecord.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.ckRecord.Image = global::RateController.Properties.Resources.record;
-            this.ckRecord.Location = new System.Drawing.Point(106, 272);
+            this.ckRecord.Location = new System.Drawing.Point(106, 236);
             this.ckRecord.Name = "ckRecord";
             this.ckRecord.Size = new System.Drawing.Size(89, 64);
             this.ckRecord.TabIndex = 382;
@@ -939,12 +945,44 @@
             this.btnDeleteData.FlatAppearance.BorderSize = 0;
             this.btnDeleteData.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnDeleteData.Image = global::RateController.Properties.Resources.Trash;
-            this.btnDeleteData.Location = new System.Drawing.Point(232, 272);
+            this.btnDeleteData.Location = new System.Drawing.Point(232, 236);
             this.btnDeleteData.Name = "btnDeleteData";
             this.btnDeleteData.Size = new System.Drawing.Size(89, 64);
             this.btnDeleteData.TabIndex = 397;
             this.btnDeleteData.UseVisualStyleBackColor = true;
             this.btnDeleteData.Click += new System.EventHandler(this.btnDeleteData_Click);
+            // 
+            // lbToolDistance
+            // 
+            this.lbToolDistance.Location = new System.Drawing.Point(6, 346);
+            this.lbToolDistance.Name = "lbToolDistance";
+            this.lbToolDistance.Size = new System.Drawing.Size(407, 26);
+            this.lbToolDistance.TabIndex = 403;
+            this.lbToolDistance.Text = "Tool distance from GPS position";
+            this.lbToolDistance.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.lbToolDistance.Click += new System.EventHandler(this.lbToolDistance_Click);
+            // 
+            // tbToolDistance
+            // 
+            this.tbToolDistance.Location = new System.Drawing.Point(96, 380);
+            this.tbToolDistance.Name = "tbToolDistance";
+            this.tbToolDistance.Size = new System.Drawing.Size(99, 29);
+            this.tbToolDistance.TabIndex = 404;
+            this.tbToolDistance.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
+            this.tbToolDistance.Enter += new System.EventHandler(this.tbToolDistance_Enter);
+            // 
+            // ckToolAhead
+            // 
+            this.ckToolAhead.Appearance = System.Windows.Forms.Appearance.Button;
+            this.ckToolAhead.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.ckToolAhead.Location = new System.Drawing.Point(207, 376);
+            this.ckToolAhead.Name = "ckToolAhead";
+            this.ckToolAhead.Size = new System.Drawing.Size(114, 37);
+            this.ckToolAhead.TabIndex = 405;
+            this.ckToolAhead.Text = "Behind";
+            this.ckToolAhead.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.ckToolAhead.UseVisualStyleBackColor = true;
+            this.ckToolAhead.CheckedChanged += new System.EventHandler(this.ckToolAhead_CheckedChanged);
             // 
             // tabVR
             // 
@@ -1508,6 +1546,7 @@
             this.tabZones.ResumeLayout(false);
             this.tabZones.PerformLayout();
             this.tabData.ResumeLayout(false);
+            this.tabData.PerformLayout();
             this.tabVR.ResumeLayout(false);
             this.tabVR.PerformLayout();
             this.tabFiles.ResumeLayout(false);
@@ -1526,6 +1565,9 @@
         private System.Windows.Forms.Label lbDataPoints;
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.CheckBox ckRecord;
+        private System.Windows.Forms.Label lbToolDistance;
+        private System.Windows.Forms.TextBox tbToolDistance;
+        private System.Windows.Forms.CheckBox ckToolAhead;
         private System.Windows.Forms.Panel pnlControls;
         private System.Windows.Forms.Panel pnlMain;
         private System.Windows.Forms.Button btnZoomIn;

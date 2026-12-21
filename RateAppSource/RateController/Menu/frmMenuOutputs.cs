@@ -23,6 +23,8 @@ namespace RateController.Menu
         private const int LineH = 24;           // Output line, Switch line
         private const int MinColW = 34;
         private const int NameH = 24;
+        private const int OffsetW = 62;         // "-1.5 m" on the name line, left of Switch
+        private const double FeetPerMetre = 3.28084;
         private const int RulerH = 40;
 
         private int BlockH = NameH + JoinH + 2 * LineH + 8;     // the panel below the header divided by MaxRowProducts
@@ -197,6 +199,25 @@ namespace RateController.Menu
                             if (Value >= 0) Rw.ProductSwitch = Value - 1;
                             if (Rw.ProductSwitch != Was) SetButtons(true);
                         }
+                        else if (e.X >= OutX - 8 - BoxW - OffsetW && e.X < OutX - 8 - BoxW)
+                        {
+                            // the offset (P2): entered as shown, negative = behind, in the profile's units, one decimal
+                            lbHint.Text = Lang.lgHintOffset;
+                            double Factor = Props.UseMetric ? 1.0 : FeetPerMetre;
+                            double Max = Math.Floor(clsProductRow.MaxOffsetM * Factor);
+                            using (var form = new FormNumeric(-Max, 0, -Math.Round(Rw.OffsetM * Factor, 1)))
+                            {
+                                if (form.ShowDialog() == DialogResult.OK)
+                                {
+                                    double Metres = Math.Max(0, Math.Min(clsProductRow.MaxOffsetM, -Math.Round(form.ReturnValue, 1) / Factor));
+                                    if (Math.Abs(Metres - Rw.OffsetM) > 0.001)
+                                    {
+                                        Rw.OffsetM = Metres;
+                                        SetButtons(true);
+                                    }
+                                }
+                            }
+                        }
                     }
                     else if (e.X >= GutterW)
                     {
@@ -288,6 +309,14 @@ namespace RateController.Menu
             }
         }
 
+        // the offset as shown (P1): "-1.5 m" / "-5 ft", "0 m" / "0 ft"
+        private static string OffsetText(double OffsetM)
+        {
+            double V = Math.Round(OffsetM * (Props.UseMetric ? 1.0 : FeetPerMetre), 1);
+            string Result = V > 0 ? "-" + V.ToString("0.#") : "0";
+            return Result + (Props.UseMetric ? " m" : " ft");
+        }
+
         // the number pad: the number chosen, -1 = cancelled
         private static int AskNumber(int Min, int Max, int Current)
         {
@@ -329,7 +358,11 @@ namespace RateController.Menu
                     int HoldX = HoldLeft();
                     int OutX = HoldX - 8 - BoxW;
                     int SwX = OutX - 4 - BoxW;
-                    g.DrawString(Name, DrawFontBold, Brushes.Black, new RectangleF(2, TextY, Math.Max(SwX - 6, 0), NameH), new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisCharacter });
+                    int OffX = SwX - 4 - OffsetW;
+                    g.DrawString(Name, DrawFontBold, Brushes.Black, new RectangleF(2, TextY, Math.Max(OffX - 6, 0), NameH), new StringFormat(StringFormatFlags.NoWrap) { Trimming = StringTrimming.EllipsisCharacter });
+
+                    // the offset behind the front-most product (P1), "-1.5 m"
+                    DrawBox(g, new Rectangle(OffX, Top + 1, OffsetW - 2, NameH - 2), OffsetText(Rw.OffsetM), Centre);
 
                     DrawBox(g, new Rectangle(SwX, Top + 1, BoxW - 2, NameH - 2),
                         Lang.lgSwitch + ": " + (Rw.ProductSwitch < 0 ? "-" : (Rw.ProductSwitch + 1).ToString()), Centre);

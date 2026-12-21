@@ -60,6 +60,9 @@ namespace RateController
                 this.ClientSize = new Size(panelW, panelH);
                 btnUp.Location = new Point(gapX, top);
                 btnDown.Location = new Point(2 * gapX + btnW, top);
+
+                // the section and auto switches can't be seen any more: back to the switchbox
+                Core.SwitchBox.ScreenPanelClosed();
             }
             else
             {
@@ -309,6 +312,7 @@ namespace RateController
             Props.SaveFormLocation(this);
             timer1.Enabled = false;
             Core.vSwitchBox.UsefrmSwitches = false;
+            Core.SwitchBox.ScreenPanelClosed();
             Core.SwitchBox.SwitchPGNreceived -= SwitchBox_SwitchPGNreceived;
             Core.ProfileChanged -= Core_ProfileChanged;
             Core.ColorChanged -= Core_ColorChanged;

@@ -11,6 +11,7 @@ namespace RateController.Classes
         private readonly System.Windows.Forms.Timer PrimeTimer;
         private bool AutoSectionLast;
         private bool AutoSectionsChanged;
+        private bool cAutoFromAOG;                   // sections follow AOG's bits now (auto, AOG connected, not priming)
         private bool cPrimeOn;
         private bool ForceOff;
         private bool MasterIsOn;
@@ -54,6 +55,32 @@ namespace RateController.Classes
         public bool BypassPrimeOn
         { get { return cPrimeOn && Props.PrimeThroughBypass; } }
 
+        public bool AutoFromAOG
+        { get { return cAutoFromAOG; } }
+
+        // RC itself lets section s come on: master on and its switch intent (section or zone) on
+        public bool RCAllows(int s)
+        {
+            bool Result = false;
+            if (MasterIsOn && s >= 0 && s < Props.MaxSections)
+            {
+                Result = Props.UseZones ? ZoneSwitchOnForSection(s) : SectionOnBySwitchBox[s];
+            }
+            return Result;
+        }
+
+        // section s as a product OffsetM metres behind sees it (Product_Offsets_Edit_List.md C1): in auto with AOG, AOG's
+        // bit from OffsetM metres ago; master, switches, manual and prime act at once (C3). Offset 0: the section's state.
+        public bool SectionOnFor(int s, double OffsetM)
+        {
+            bool Result = Core.Sections.Item(s).IsON;
+            if (OffsetM > 0 && cAutoFromAOG && Core.Offsets != null)
+            {
+                Result = RCAllows(s) && Core.Offsets.AOGBitAt(s, OffsetM);
+            }
+            return Result;
+        }
+
         public void StartPrime()
         {
             if (!Props.MasterMaintained && Props.RealSpeed_KMH < 0.1 && BypassPrimeAllowed())
@@ -72,6 +99,7 @@ namespace RateController.Classes
             BuildSectionSwitchIntent();
             ApplySectionsNoZones(inputs);
             SyncAOGNoZones(inputs);
+            Core.Offsets?.Sample();
         }
 
         public void UpdateSectionStatusWithZones()
@@ -81,6 +109,7 @@ namespace RateController.Classes
             BuildZoneSwitchIntent();
             ApplySectionsWithZones(inputs);
             SyncAOGWithZones(inputs);
+            Core.Offsets?.Sample();
         }
 
         private void AOGsections_SectionsChanged(object sender, EventArgs e)
@@ -99,6 +128,7 @@ namespace RateController.Classes
 
         private void ApplySectionsNoZones(SwitchInputs inputs)
         {
+            cAutoFromAOG = !cPrimeOn && inputs.AOGConnected && inputs.AutoSectionOn;
             foreach (clsSection sec in Core.Sections.Items)
             {
                 bool IsOn = false;
@@ -123,6 +153,7 @@ namespace RateController.Classes
 
         private void ApplySectionsWithZones(SwitchInputs inputs)
         {
+            cAutoFromAOG = !cPrimeOn && inputs.AOGConnected && inputs.AutoSectionOn;
             for (int i = 0; i < Props.MaxSections; i++)
             {
                 bool zoneSwitchOn = ZoneSwitchOnForSection(i);

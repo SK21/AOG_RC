@@ -1321,4 +1321,19 @@
   <data name="lgHintSectionsHold" xml:space="preserve">
     <value>Секции удерживаются: когда продукт останавливается, закрывается только выход продукта; выходы секций остаются как были.</value>
   </data>
+  <data name="lgHintOffset" xml:space="preserve">
+    <value>Расстояние позади переднего продукта. 0 = следует секциям AOG.</value>
+  </data>
+  <data name="lgToolDistance" xml:space="preserve">
+    <value>Расстояние орудия от позиции GPS</value>
+  </data>
+  <data name="lgToolBehind" xml:space="preserve">
+    <value>Сзади</value>
+  </data>
+  <data name="lgToolAhead" xml:space="preserve">
+    <value>Спереди</value>
+  </data>
+  <data name="lgHintToolDistance" xml:space="preserve">
+    <value>Из настроек машины в AOG: расстояние от GPS-антенны до точки внесения переднего продукта. Сзади для прицепной или задней штанги, спереди для фронтальной штанги.</value>
+  </data>
 </root>

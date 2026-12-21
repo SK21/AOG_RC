@@ -33,6 +33,7 @@ namespace RateController.Classes
         public static PGN32501[] RelaySettings;
         public static PGN32296 ScaleIndicator;
         public static clsSectionControl SectionControl;
+        public static clsOffsets Offsets;   // product fore/aft offsets: distance and AOG's section record (Product_Offsets_Edit_List.md)
         public static clsRateAdjustController RateAdjustController;
         public static clsSections Sections;
         public static clsOutputs Outputs;   // each product's outputs and switches per section (Outputs page, Session_2026-12-20.md)
@@ -185,6 +186,7 @@ namespace RateController.Classes
                 SensorPins = new PGN32507();
                 AOGsections = new PGN229();
                 SectionControl = new clsSectionControl();
+                Offsets = new clsOffsets();
                 RateAdjustController = new clsRateAdjustController();
                 ScaleIndicator = new PGN32296();
                 GPS = new PGN208();

@@ -726,6 +726,24 @@ namespace RateController.Classes
             }
         }
 
+        /// <summary>The rate for a map row: on / off from the live section state, not the worked width of the
+        /// last product update (up to 1 s old), so the row's edge sits where the sections switched. In ISOBUS
+        /// mode (RC's sections mean nothing) and for a fan, the same as CurrentRate.</summary>
+        public double MapRate()
+        {
+            double Result = 0;
+            if (Props.IsobusMode || ControlType == ControlTypeEnum.Fan)
+            {
+                Result = CurrentRate();
+            }
+            else if (RateSensorData.Connected() && (Core.Outputs.ProductWorkingWidth(cProductID) > 0 || Props.RateCalibrationOn))
+            {
+                Result = RateApplied();
+                if (DensityActive()) Result *= cProdDensity;
+            }
+            return Result;
+        }
+
         public double Hz()
         {
             return RateSensorData.Hz;

@@ -1321,4 +1321,19 @@ Le module ne régule plus jusqu'à la fin de la mise à jour.</value>
   <data name="lgHintSectionsHold" xml:space="preserve">
     <value>Sections maintenues : quand le produit s&apos;arrête, seule sa sortie produit se ferme ; les sorties des sections restent comme elles étaient.</value>
   </data>
+  <data name="lgHintOffset" xml:space="preserve">
+    <value>Distance derrière le produit le plus en avant. 0 = suit les sections d&apos;AOG.</value>
+  </data>
+  <data name="lgToolDistance" xml:space="preserve">
+    <value>Distance de l&apos;outil à la position GPS</value>
+  </data>
+  <data name="lgToolBehind" xml:space="preserve">
+    <value>Derrière</value>
+  </data>
+  <data name="lgToolAhead" xml:space="preserve">
+    <value>Devant</value>
+  </data>
+  <data name="lgHintToolDistance" xml:space="preserve">
+    <value>Selon la configuration du véhicule dans AOG : distance entre l&apos;antenne GPS et le point d&apos;application du produit le plus en avant. Derrière pour une rampe traînée ou arrière, devant pour une rampe frontale.</value>
+  </data>
 </root>

@@ -15,6 +15,9 @@ namespace RateController.Classes
         public int ProductSwitch = -1;                  // 0-15, -1 = none
         public int ProductOutput = -1;                  // 1-128, -1 = none
         public bool SectionsHold = false;
+        public double OffsetM = 0;                      // metres behind the front-most product, 0 = follows AOG (Product_Offsets_Edit_List.md D1)
+
+        public const double MaxOffsetM = 30;            // D2
 
         public clsProductRow Copy()
         {
@@ -24,6 +27,7 @@ namespace RateController.Classes
             Result.ProductSwitch = ProductSwitch;
             Result.ProductOutput = ProductOutput;
             Result.SectionsHold = SectionsHold;
+            Result.OffsetM = OffsetM;
             return Result;
         }
 
@@ -204,12 +208,14 @@ namespace RateController.Classes
             return Result;
         }
 
-        private static bool ColumnOn(int[] Col)
+        // a column is on for a product when one of its sections is on as that product sees it: AOG's signal from
+        // OffsetM metres ago (C1, C2); offset 0 is the section's own state
+        private static bool ColumnOn(int[] Col, double OffsetM)
         {
             bool Result = false;
             for (int s = Col[0]; s <= Col[1] && s < Props.MaxSections; s++)
             {
-                if (Core.Sections.Item(s).IsON)
+                if (Core.SectionControl.SectionOnFor(s, OffsetM))
                 {
                     Result = true;
                     break;
@@ -229,11 +235,51 @@ namespace RateController.Classes
             return Result;
         }
 
-        // product p's cell in column c is on: the column's sections on (master, AOG / manual), its switch and the
-        // product switch on
+        // product p's cell in column c is on: the column's sections on (master, AOG / manual, AOG delayed by the
+        // product's offset), its switch and the product switch on
         private bool CellOn(clsProductRow Rw, List<int[]> Cols, int c)
         {
-            return ColumnOn(Cols[c]) && SwitchOn(Rw.Switches[c]) && ProductSwitchOn(Rw);
+            return ColumnOn(Cols[c], Rw.OffsetM) && SwitchOn(Rw.Switches[c]) && ProductSwitchOn(Rw);
+        }
+
+        // product p's offset behind the front-most product, m (fans: 0)
+        public double OffsetOf(int p)
+        {
+            double Result = 0;
+            if (p >= 0 && p < MaxRowProducts) Result = Row(p).OffsetM;
+            return Result;
+        }
+
+        // the largest offset of an enabled product, m
+        public double MaxOffset()
+        {
+            double Result = 0;
+            List<clsProductRow> Rows = RowsFor(Columns().Count);
+            for (int p = 0; p < MaxRowProducts; p++)
+            {
+                if (ProductEnabled(p)) Result = Math.Max(Result, Rows[p].OffsetM);
+            }
+            return Result;
+        }
+
+        // every product's state of every column as it sees it (cells on), for clsOffsets to notice a delayed change
+        public string DelayedState()
+        {
+            System.Text.StringBuilder Result = new System.Text.StringBuilder();
+            if (SectionsReady())
+            {
+                List<int[]> Cols = Columns();
+                List<clsProductRow> Rows = RowsFor(Cols.Count);
+                for (int p = 0; p < MaxRowProducts; p++)
+                {
+                    if (ProductEnabled(p) && Rows[p].OffsetM > 0)
+                    {
+                        for (int c = 0; c < Cols.Count; c++) Result.Append(ColumnOn(Cols[c], Rows[p].OffsetM) ? '1' : '0');
+                    }
+                    Result.Append('|');
+                }
+            }
+            return Result.ToString();
         }
 
         private bool AnyCellOn(clsProductRow Rw, List<int[]> Cols)
@@ -683,6 +729,7 @@ namespace RateController.Classes
                         if (int.TryParse(Props.GetProp(Key(p, "ProductSwitch")), out int Ps) && Ps >= 1 && Ps <= Props.MaxSwitches) Rw.ProductSwitch = Ps - 1;
                         if (int.TryParse(Props.GetProp(Key(p, "ProductOutput")), out int Po) && Po >= 1 && Po <= MaxOutputs) Rw.ProductOutput = Po;
                         bool.TryParse(Props.GetProp(Key(p, "SectionsHold")), out Rw.SectionsHold);
+                        if (Props.TryParseNumber(Props.GetProp(Key(p, "Offset")), out double Off)) Rw.OffsetM = Math.Max(0, Math.Min(clsProductRow.MaxOffsetM, Off));
                         cRows[p] = Rw;
                     }
                 }
@@ -709,6 +756,7 @@ namespace RateController.Classes
                     Props.SetProp(Key(p, "ProductSwitch"), (Rw.ProductSwitch + 1).ToString());
                     Props.SetProp(Key(p, "ProductOutput"), Math.Max(Rw.ProductOutput, 0).ToString());
                     Props.SetProp(Key(p, "SectionsHold"), Rw.SectionsHold.ToString());
+                    Props.SetProp(Key(p, "Offset"), Props.NumberText(Rw.OffsetM));
                     cRows[p] = Rw.Copy();
                 }
             }

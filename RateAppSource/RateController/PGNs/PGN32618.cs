@@ -4,7 +4,7 @@ using System;
 namespace RateController.PGNs
 {
     public enum RemoteEndReasons
-    { None, Cab, Timeout }
+    { None, Cab, Timeout, Panel }
 
     public enum RemoteSources
     { Phone, Screen }
@@ -372,6 +372,18 @@ namespace RateController.PGNs
             }
         }
 
+        public void ScreenPanelClosed()
+        {
+            // the on-screen panel closed: its switch states can't be seen any more, so the screen
+            // gives up control and the switches go back to the switchbox. Master is kept. A session
+            // the phone holds is left alone.
+            if (cRemoteActive && !cRemotePhone)
+            {
+                EndRemote(RemoteEndReasons.Panel);
+                SwitchPGNreceived?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
         public void RemotePrimeEnded()
         {
             // prime timed out without resume: master off, session and section states kept
@@ -485,7 +497,8 @@ namespace RateController.PGNs
             if (cRemoteActive)
             {
                 Props.WriteActivityLog("Switches: remote control ended, "
-                    + (Reason == RemoteEndReasons.Timeout ? "phone dead-man timed out, master off" : "cab switch moved"), false, true);
+                    + (Reason == RemoteEndReasons.Timeout ? "phone dead-man timed out, master off"
+                    : Reason == RemoteEndReasons.Panel ? "on-screen panel closed" : "cab switch moved"), false, true);
             }
             cRemoteActive = false;
             cRemotePhone = false;

@@ -142,9 +142,10 @@ namespace RateController.Classes
             double[] Result = new double[Props.MaxProducts - 2];
             for (int i = 0; i < Props.MaxProducts - 2; i++)
             {
+                // map rows: on / off from the live section state (clsProduct.MapRate)
                 if (cProducts[i].RateSensorData.Connected())
                 {
-                    Result[i] = cProducts[i].CurrentRate();
+                    Result[i] = cProducts[i].MapRate();
                 }
             }
             return Result;

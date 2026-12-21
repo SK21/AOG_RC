@@ -1321,4 +1321,19 @@ A modul a frissítés végéig nem szabályoz.</value>
   <data name="lgHintSectionsHold" xml:space="preserve">
     <value>Szakaszok tartása: amikor a termék leáll, csak a termékkimenete zár; a szakaszkimenetek úgy maradnak, ahogy voltak.</value>
   </data>
+  <data name="lgHintOffset" xml:space="preserve">
+    <value>Távolság a legelső termék mögött. 0 = az AOG szakaszait követi.</value>
+  </data>
+  <data name="lgToolDistance" xml:space="preserve">
+    <value>Munkagép távolsága a GPS pozíciótól</value>
+  </data>
+  <data name="lgToolBehind" xml:space="preserve">
+    <value>Mögötte</value>
+  </data>
+  <data name="lgToolAhead" xml:space="preserve">
+    <value>Előtte</value>
+  </data>
+  <data name="lgHintToolDistance" xml:space="preserve">
+    <value>Az AOG jármű beállításaiból: a GPS antenna és a legelső termék kijuttatási pontja közötti távolság. Mögötte vontatott vagy hátsó keretnél, előtte első keretnél.</value>
+  </data>
 </root>

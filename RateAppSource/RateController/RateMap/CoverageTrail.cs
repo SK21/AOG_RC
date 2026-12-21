@@ -220,7 +220,7 @@ namespace RateController.RateMap
         }
 
         public void UpdateTrail(GMapOverlay overlay, IReadOnlyList<RateReading> readings, PointLatLng tractorPos, double headingDegrees,
-            double implementWidthMeters, double? appliedOverride, int rateIndex)
+            double implementWidthMeters, double? appliedOverride, int rateIndex, double extraSnapMeters = 0)
         {
             try
             {
@@ -235,7 +235,7 @@ namespace RateController.RateMap
                     currValue = appliedOverride ?? appliedBase;
 
                     // Distance gate prevents trail bridging after relocation
-                    const double maxSnapMeters = 5.0;
+                    double maxSnapMeters = 5.0 + Math.Max(0, extraSnapMeters);
                     double distToLast = DistanceMeters(tractorPos, last.Latitude, last.Longitude);
 
                     if (currValue > NearZero && distToLast <= maxSnapMeters)

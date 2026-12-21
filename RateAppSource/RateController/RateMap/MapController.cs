@@ -57,6 +57,8 @@ namespace RateController.RateMap
         private static MapState cState;
         private static PointLatLng cTractorPosition;
         private static double cTravelHeading;
+        private static PointLatLng cToolPosition;       // M3: the front-most product's point of application
+        private static PointLatLng cTrailPosition;      // M1: the shown product's point (tool point less its offset)
         private static System.Windows.Forms.Timer UpdateTimer;
         public static ElevationOverlayCreator ElevationCreator;
         public static EcOverlayCreator EcCreator;
@@ -156,6 +158,9 @@ namespace RateController.RateMap
 
         public static double TravelHeading
         { get { return cTravelHeading; } }
+
+        public static PointLatLng TrailPosition
+        { get { return cTrailPosition; } }
 
         // Add a KML layer to the map from a file path.
         public static bool AddKmlLayer(string filePath)
@@ -426,7 +431,12 @@ namespace RateController.RateMap
                     // - finds the look-ahead zone, if any
                     // - falls back to CurrentZone.Zone when look-ahead is 0 or no zone
 
-                    Result = ZnOverlays.GetTargetRateWithLookAhead(RateID, cTractorPosition, cTravelHeading, speedMps);
+                    // the product's own point: the tool distance plus its offset behind the antenna
+                    double Behind = clsOffsets.ToolBehindM + (Core.Outputs != null ? Core.Outputs.OffsetOf(RateID) : 0);
+                    PointLatLng ProductPos = cTractorPosition;
+                    if (!cTractorPosition.IsEmpty && Behind != 0) ProductPos = clsOffsets.Shift(cTractorPosition, clsOffsets.Heading(), -Behind);
+
+                    Result = ZnOverlays.GetTargetRateWithLookAhead(RateID, ProductPos, cTravelHeading, speedMps);
                 }
             }
             catch (Exception ex)
@@ -968,10 +978,22 @@ namespace RateController.RateMap
             {
                 PointLatLng Position = new PointLatLng(Core.GPS.Latitude, Core.GPS.Longitude);
                 SetTractorPosition(Position);
-                if (Core.Products.ProductsAreOn() && (cState == MapState.Tracking || cState == MapState.Preview))
+
+                // M3: rows at the tool point; M1: the shown product's trail its offset further back
+                cToolPosition = clsOffsets.ToolPoint(Position);
+                cTrailPosition = clsOffsets.Shift(cToolPosition, clsOffsets.Heading(), -Core.Outputs.OffsetOf(ProductFilter));
+                // a row while a product is on: the last product update (up to 1 s old) or the live section state,
+                // so the first row after the sections come on isn't a tick late
+                double[] Rates = Core.Products.ProductAppliedRates();
+                bool AnyOn = Core.Products.ProductsAreOn();
+                for (int p = 0; p < Rates.Length && !AnyOn; p++) AnyOn = Rates[p] > 0;
+                if (AnyOn && (cState == MapState.Tracking || cState == MapState.Preview))
                 {
-                    cRateCollector.RecordReading(Position.Lat, Position.Lng, Core.Products.ProductAppliedRates(), 0.0, Core.Products.ProductRxModes(), Core.Products.ProductWidths(), Core.Products.ProductRateUnits());
-                    ZnOverlays.UpdateAppliedOverlay(Core.Products.ProductAppliedRates());
+                    double[] Offsets = new double[Props.MaxProducts - 2];
+                    for (int p = 0; p < Offsets.Length; p++) Offsets[p] = Core.Outputs.OffsetOf(p);
+                    cRateCollector.QueueReading(cToolPosition.Lat, cToolPosition.Lng, Core.Offsets.Distance, Offsets, Rates, 0.0,
+                        Core.Products.ProductRxModes(), Core.Products.ProductWidths(), Core.Products.ProductRateUnits());
+                    ZnOverlays.UpdateAppliedOverlay(Rates);
                 }
 
                 legendManager.UpdateLBV();

@@ -23,6 +23,7 @@ namespace RateController.RateMap
 
         private readonly object _lock = new object();
         private readonly List<RateReading> Readings = new List<RateReading>();
+        private readonly List<PendingRow> Pending = new List<PendingRow>();     // rows waiting for products behind (M2)
         private bool cEnabled = true;
         private double LastLatitude = 0;
         private double LastLongitude = 0;
@@ -47,6 +48,7 @@ namespace RateController.RateMap
             get { return cEnabled; }
             set
             {
+                if (!value) FlushPending();
                 cEnabled = value;
                 Props.SetProp("RecordRates", cEnabled.ToString());
             }
@@ -56,6 +58,7 @@ namespace RateController.RateMap
         {
             lock (_lock)
             {
+                Pending.Clear();
                 Readings.Clear();
                 lastSavedIndex = 0;
                 if (Props.IsPathSafe(JobManager.CurrentRateDataPath)) File.Delete(JobManager.CurrentRateDataPath);
@@ -150,6 +153,7 @@ namespace RateController.RateMap
                     // Ensure file is in the new format before loading
                     ConvertOldCsvToNewFormat(JobManager.CurrentRateDataPath);
 
+                    FlushPending();     // rows still waiting for a product behind belong to the job being left (M2)
                     SaveData(); // save any unrecorded data
 
                     // Clear the existing readings before loading.
@@ -270,6 +274,15 @@ namespace RateController.RateMap
         // Update RecordReading method signature
         public void RecordReading(double latitude, double longitude, double[] appliedRates, double elevation = 0.0, byte?[] rxModes = null, double[] productWidths = null, string[] rateUnits = null)
         {
+            QueueReading(latitude, longitude, 0, null, appliedRates, elevation, rxModes, productWidths, rateUnits);
+        }
+
+        /// <summary>A row at the tool point (Product_Offsets_Edit_List.md M2, Q3 a). A product OffsetsM[p] metres behind
+        /// gets its rate in the row when it reaches the point (FillPending, at distance At + its offset); the row is kept
+        /// until every product has filled in, then added. No offsets: added at once, as before.</summary>
+        public void QueueReading(double latitude, double longitude, double At, double[] OffsetsM, double[] appliedRates, double elevation = 0.0,
+            byte?[] rxModes = null, double[] productWidths = null, string[] rateUnits = null)
+        {
             if (cEnabled)
             {
                 // ISOBUS: RC's sections mean nothing, each product has its implement's width (§ 12b); WidthMeters = the widest
@@ -287,10 +300,32 @@ namespace RateController.RateMap
 
                 if (IsValid && HasMoved(latitude, longitude))
                 {
-                    var reading = new RateReading(DateTime.Now, latitude, longitude, appliedRates, ImplementWidthMeters, elevation, rxModes, productWidths, rateUnits);
+                    double[] Rates = (double[])appliedRates.Clone();
+                    var reading = new RateReading(DateTime.Now, latitude, longitude, Rates, ImplementWidthMeters, elevation, rxModes, productWidths, rateUnits);
+                    PendingRow Row = new PendingRow { Reading = reading, At = At, Due = new double[Rates.Length], Filled = new bool[Rates.Length] };
+                    bool AllFilled = true;
+                    for (int p = 0; p < Rates.Length; p++)
+                    {
+                        double Off = (OffsetsM != null && p < OffsetsM.Length) ? OffsetsM[p] : 0;
+                        Row.Due[p] = At + Off;
+                        Row.Filled[p] = Off <= 0;
+                        if (!Row.Filled[p])
+                        {
+                            Rates[p] = 0;
+                            AllFilled = false;
+                        }
+                    }
+
                     lock (_lock)
                     {
-                        Readings.Add(reading);
+                        if (AllFilled && Pending.Count == 0)
+                        {
+                            Readings.Add(reading);
+                        }
+                        else
+                        {
+                            Pending.Add(Row);
+                        }
                     }
 
                     if ((DateTime.Now - LastSaveTime).TotalSeconds > SaveIntervalSeconds)
@@ -299,6 +334,42 @@ namespace RateController.RateMap
                         LastSaveTime = DateTime.Now;
                     }
                 }
+            }
+        }
+
+        /// <summary>M2: each product whose offset has been passed (distance at or past the row's due point) fills in its
+        /// rate now; finished rows are added in order.</summary>
+        public void FillPending(double Distance, double[] RatesNow)
+        {
+            lock (_lock)
+            {
+                foreach (PendingRow Row in Pending)
+                {
+                    for (int p = 0; p < Row.Filled.Length; p++)
+                    {
+                        if (!Row.Filled[p] && Distance >= Row.Due[p])
+                        {
+                            Row.Reading.AppliedRates[p] = (RatesNow != null && p < RatesNow.Length) ? RatesNow[p] : 0;
+                            Row.Filled[p] = true;
+                        }
+                    }
+                }
+                while (Pending.Count > 0 && Pending[0].Filled.All(F => F))
+                {
+                    Readings.Add(Pending[0].Reading);
+                    Pending.RemoveAt(0);
+                }
+            }
+        }
+
+        /// <summary>Rows still waiting are added as they are (a product that never reached them: 0), when the job, the
+        /// profile or recording changes.</summary>
+        public void FlushPending()
+        {
+            lock (_lock)
+            {
+                foreach (PendingRow Row in Pending) Readings.Add(Row.Reading);
+                Pending.Clear();
             }
         }
 
@@ -503,6 +574,14 @@ namespace RateController.RateMap
         private void Props_JobChanged(object sender, EventArgs e)
         {
             LoadData();
+        }
+
+        private class PendingRow
+        {
+            public RateReading Reading;
+            public double At;           // distance (clsOffsets) when the row was made
+            public double[] Due;        // per product: the distance at which it reaches the row
+            public bool[] Filled;
         }
     }
 }

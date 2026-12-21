@@ -1427,4 +1427,19 @@ This can't be undone.</value>
   <data name="lgHintSectionsHold" xml:space="preserve">
     <value>Sections hold: when the product stops, only its product output closes; the section outputs stay as they were.</value>
   </data>
+  <data name="lgHintOffset" xml:space="preserve">
+    <value>Distance behind the front-most product. 0 = follows AOG&apos;s sections.</value>
+  </data>
+  <data name="lgToolDistance" xml:space="preserve">
+    <value>Tool distance from GPS position</value>
+  </data>
+  <data name="lgToolBehind" xml:space="preserve">
+    <value>Behind</value>
+  </data>
+  <data name="lgToolAhead" xml:space="preserve">
+    <value>Ahead</value>
+  </data>
+  <data name="lgHintToolDistance" xml:space="preserve">
+    <value>From AOG&apos;s vehicle setup: the distance from the GPS antenna to the front-most product&apos;s point of application. Behind for a trailed or rear boom, ahead for a front boom.</value>
+  </data>
 </root>

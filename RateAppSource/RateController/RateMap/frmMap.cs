@@ -1161,6 +1161,55 @@ namespace RateController.Forms
             }
         }
 
+        // ---- tool distance from the GPS position (Product_Offsets_Edit_List.md M3): behind or ahead, applied at once ----
+
+        private const double FeetPerMetre = 3.28084;
+
+        private void ShowToolDistance()
+        {
+            bool Was = Initializing;
+            Initializing = true;
+            double M = clsOffsets.ToolBehindM;
+            double Factor = Props.UseMetric ? 1.0 : FeetPerMetre;
+            lbToolDistance.Text = Lang.lgToolDistance;
+            tbToolDistance.Text = (Math.Abs(M) * Factor).ToString("N1") + (Props.UseMetric ? " m" : " ft");
+            ckToolAhead.Checked = M < 0;
+            ckToolAhead.Text = M < 0 ? Lang.lgToolAhead : Lang.lgToolBehind;
+            Initializing = Was;
+        }
+
+        private void tbToolDistance_Enter(object sender, EventArgs e)
+        {
+            double Factor = Props.UseMetric ? 1.0 : FeetPerMetre;
+            bool Ahead = ckToolAhead.Checked;
+            double Max = Math.Floor((Ahead ? clsOffsets.MaxToolAheadM : clsOffsets.MaxToolBehindM) * Factor);
+            using (var form = new FormNumeric(0, Max, Math.Round(Math.Abs(clsOffsets.ToolBehindM) * Factor, 1)))
+            {
+                if (form.ShowDialog() == DialogResult.OK)
+                {
+                    double Metres = Math.Round(form.ReturnValue, 1) / Factor;
+                    clsOffsets.ToolBehindM = Ahead ? -Metres : Metres;
+                }
+            }
+            ShowToolDistance();
+        }
+
+        private void ckToolAhead_CheckedChanged(object sender, EventArgs e)
+        {
+            if (!Initializing)
+            {
+                double M = Math.Abs(clsOffsets.ToolBehindM);
+                if (ckToolAhead.Checked) M = Math.Min(M, clsOffsets.MaxToolAheadM);
+                clsOffsets.ToolBehindM = ckToolAhead.Checked ? -M : M;
+                ShowToolDistance();
+            }
+        }
+
+        private void lbToolDistance_Click(object sender, EventArgs e)
+        {
+            Props.ShowMessage(Lang.lgHintToolDistance, Lang.lgToolDistance, 15000);
+        }
+
         private void ckSatView_CheckedChanged(object sender, EventArgs e)
         {
             if (!Initializing) MapController.ShowTiles = ckSatView.Checked;
@@ -1969,6 +2018,7 @@ namespace RateController.Forms
                 UpdateZoneDetails();
 
                 ckRecord.Checked = MapController.RateCollector.Enabled;
+                ShowToolDistance();
 
                 switch (MapController.ProductFilter)
                 {
