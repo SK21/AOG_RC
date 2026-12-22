@@ -132,7 +132,6 @@ const uint16_t VT_ID_FFRAME_110 = 126;		// 110 x 20
 const uint16_t VT_ID_FFRAME_156 = 127;		// 156 x 20
 const uint16_t VT_ID_FFRAME_270 = 128;		// 270 x 20
 const uint16_t VT_ID_FFRAME_120 = 129;		// 120 x 20
-const uint16_t VT_ID_FFRAME_256 = 130;		// 256 x 20
 const uint16_t VT_ID_FFRAME_276 = 131;		// 276 x 20
 const uint16_t VT_ID_BFRAME_PM = 132;		// product page + / - buttons 60 x 44: teal face, edge (§ 21.18)
 const uint16_t VT_ID_BFRAME_WIDE = 133;		// product page Tank / Area buttons 170 x 34: teal face, edge (§ 23)
@@ -1956,7 +1955,6 @@ FLASHMEM void VT_BuildPool()
 	w.Rectangle(VT_ID_FFRAME_156, 156 + 2 * VT_FRAME, 20 + 2 * VT_FRAME, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
 	w.Rectangle(VT_ID_FFRAME_270, 270 + 2 * VT_FRAME, 20 + 2 * VT_FRAME, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
 	w.Rectangle(VT_ID_FFRAME_120, 120 + 2 * VT_FRAME, 20 + 2 * VT_FRAME, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
-	w.Rectangle(VT_ID_FFRAME_256, 256 + 2 * VT_FRAME, 20 + 2 * VT_FRAME, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
 	w.Rectangle(VT_ID_FFRAME_276, 276 + 2 * VT_FRAME, 20 + 2 * VT_FRAME, VT_ID_LINE_BLACK, isobus::NULL_OBJECT_ID);
 	w.FontAttributes(VT_ID_FONT_DENSITY, VT_FONT_12X16);
 	w.FontAttributes(VT_ID_FONT_DENSITY_VALUE, VT_FONT_12X16);
@@ -2312,8 +2310,8 @@ FLASHMEM void VT_BuildPool()
 	setup[n++] = { VT_ID_S_FIRMWARE, 220, 70 };
 	setup[n++] = { VT_ID_FFRAME_120, 220 - VT_FRAME, 110 - VT_FRAME };
 	setup[n++] = { VT_ID_S_MODULE, 220, 110 };
-	setup[n++] = { VT_ID_FFRAME_256, 220 - VT_FRAME, 150 - VT_FRAME };
-	setup[n++] = { VT_ID_S_DESCRIPTION, 220, 150 };
+	setup[n++] = { VT_ID_FRAME_LIST, 220 - VT_FRAME, 144 - VT_FRAME };	// an input (user 2026-12-22), as the lists under it
+	setup[n++] = { VT_ID_S_DESCRIPTION, 220, 144 };
 	// § 26 V6: Units list (input box look, as the product settings lists) and what is in use under it
 	setup[n++] = { VT_ID_FRAME_LIST, 220 - VT_FRAME, 184 - VT_FRAME };
 	setup[n++] = { VT_ID_S_UNITS, 220, 184 };
@@ -2334,7 +2332,7 @@ FLASHMEM void VT_BuildPool()
 	snprintf(firmware, sizeof(firmware), "%u", InoID);
 	w.OutputString(VT_ID_S_FIRMWARE, 120, 20, VT_ID_FONT_NORMAL, strlen(firmware), firmware);
 	w.OutputString(VT_ID_S_MODULE, 120, 20, VT_ID_FONT_NORMAL, 3, "");
-	w.OutputString(VT_ID_S_DESCRIPTION, 256, 20, VT_ID_FONT_NORMAL, 16, "");
+	w.InputString(VT_ID_S_DESCRIPTION, 200, 28, VT_ID_FONT_NORMAL, 16);	// 16 x 12 px
 	const char* Hint = "This terminal sets master, rates, Rx, auto and sections.";
 	w.OutputString(VT_ID_S_HINT, 470, 16, VT_ID_FONT_SMALL, strlen(Hint), Hint);
 	const char* UnitsItems[TC_UNITS_MODES] = { "Terminal", "Metric", "Imperial" };	// TC_UNITS_* order
@@ -4654,7 +4652,7 @@ void VT_Scan()
 	char description[17];
 	memcpy(description, MDLboard.Text, 16);
 	description[16] = 0;
-	VT_Want(VT_SLOT_S_DESCRIPTION, description[0] ? description : "-");
+	VT_Want(VT_SLOT_S_DESCRIPTION, description[0] ? description : " ");	// a space: an empty Want isn't sent
 
 	// unit texts (§ 26 V5) and what is in use (V6)
 	bool distImperial = VT_DistanceImperial();
@@ -5644,13 +5642,36 @@ void VT_OnSettingsNumber(uint16_t id, uint32_t value)
 	}
 }
 
-// the name typed on the product settings page (§ 21)
+// the Setup page's Description: the board's label, as RC's 32506 stores it (0-padded, saved at once). Blank = no label
+void VT_SetDescription(const char* Text)
+{
+	char label[sizeof(MDLboard.Text)] = { 0 };
+	uint8_t n = 0;
+	for (uint8_t i = 0; Text[i] != 0 && n < sizeof(label); i++)
+	{
+		if (Text[i] >= 0x20 && Text[i] <= 0x7E) label[n++] = Text[i];
+	}
+	while (n > 0 && label[n - 1] == ' ') label[--n] = 0;
+	if (memcmp(label, MDLboard.Text, sizeof(label)) != 0)
+	{
+		memcpy(MDLboard.Text, label, sizeof(label));
+		SaveBoardID();
+	}
+}
+
+// the name typed on the product settings page (§ 21), the description on the Setup page
 void VT_OnString(const isobus::VirtualTerminalClient::VTChangeStringValueEvent& event)
 {
 	if (event.objectID == VT_ID_SET_NAME)
 	{
 		TC_SetName(VT_Selected, event.value.c_str());
 		VT_Str[VT_SLOT_SET_NAME].SentValid = false;		// shows the name kept (trimmed)
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
+	else if (event.objectID == VT_ID_S_DESCRIPTION)
+	{
+		VT_SetDescription(event.value.c_str());
+		VT_Str[VT_SLOT_S_DESCRIPTION].SentValid = false;	// shows the text kept (trimmed)
 		VT_LastScan = millis() - VT_SCAN_MS;
 	}
 }
