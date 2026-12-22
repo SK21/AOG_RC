@@ -224,6 +224,7 @@ const uint16_t VT_ID_PR_USE0 = 3932;			// the zero reading's
 const uint8_t VT_KEYCODE_PR_USE1 = 85;
 const uint8_t VT_KEYCODE_PR_USE2 = 86;
 const uint8_t VT_KEYCODE_PR_USE0 = 87;
+const uint8_t VT_KEYCODE_W_COPY = 96;
 const uint8_t VT_PR_RAW1 = 0;					// fields, in page order
 const uint8_t VT_PR_KPA1 = 1;
 const uint8_t VT_PR_RAW2 = 2;
@@ -389,6 +390,8 @@ const uint16_t VT_ID_W_TOTAL_FRAME = 3708;		// read-only frame, 84 wide
 const uint16_t VT_ID_W_TOTAL = 3709;			// cm in hundredths of m: 2 decimals
 const uint16_t VT_ID_W_TOTAL_VAR = 3790;
 const uint16_t VT_ID_W_TOTAL_UNIT = 3791;
+const uint16_t VT_ID_W_COPY = 3792;			// P5 D5: Copy, beside section 1's width: every width = section 1's (was the Same key)
+const uint16_t VT_ID_W_COPY_LABEL = 3793;
 const uint16_t VT_ID_W_CONTAINER_BASE = 3710;	// + s
 const uint16_t VT_ID_W_NUMBER_BASE = 3730;		// + s
 const uint16_t VT_ID_W_INPUT_BASE = 3750;		// + s, input number, cm
@@ -600,11 +603,11 @@ enum VT_Key : uint8_t
 	VT_KEY_RESET_AREA,	// tank page: asks, then clears the applied area (RC: area reset button)
 	VT_KEY_YES,			// confirm page
 	VT_KEY_NO,
-	VT_KEY_SECTIONS,	// Setup page: the Sections page (§ 24 U1), labelled "Boom" ("Sections" doesn't fit a key)
-	VT_KEY_SAME,		// Sections page: every width = section 1's (§ 24 U3)
+	VT_KEY_SECTIONS,	// Setup page: the Layout page (§ 24 U1; P5 D1, was "Boom")
+	VT_KEY_OUTPUT,		// Layout page: the Output page (P5 D1; was Same, now the page's Copy button)
 	VT_KEY_PRESSURE,	// Setup page: the Pressure page (VT_Pressure_Design.md § 3.6); its Save is VT_KEY_CAL_SAVE
 	VT_KEY_RESET,		// PID, PID 2, More and Relays pages: asks, then that page's settings back to the defaults
-	VT_KEY_RELAYS,		// Setup page: the Relays page (ISOBUS_Relay_Types_Design.md); its Save is VT_KEY_CAL_SAVE
+	VT_KEY_RELAYS,		// Layout page (P5 D3; was Setup): the Relays page (ISOBUS_Relay_Types_Design.md); its Save is VT_KEY_CAL_SAVE
 	VT_KEY_RENUMBER,	// Relays page: as RC's Renumber, from the row changed last
 	VT_KEY_PRIME,		// Setup page: the Prime page (Prime_Isobus_Design.md V5); its Save is VT_KEY_CAL_SAVE
 	VT_KEY_COUNT
@@ -1457,7 +1460,7 @@ FLASHMEM void VT_BuildProductSettings()
 FLASHMEM void VT_BuildSections()
 {
 	VT_Writer w(VT_Pool);
-	VT_Child page[1 + 3 + 4 + 2 + VT_SECTIONS + 1];
+	VT_Child page[1 + 3 + 4 + 2 + VT_SECTIONS + 1 + 1];
 	uint8_t n = 0;
 	page[n++] = { VT_ID_W_TITLE, 0, 8 };
 	page[n++] = { VT_ID_W_COUNT_LABEL, 5, 60 };
@@ -1476,9 +1479,12 @@ FLASHMEM void VT_BuildSections()
 		int16_t y = 108 + 40 * (s % 8) - VT_FRAME;		// the container starts 2 px higher, for the input's frame
 		page[n++] = { static_cast<uint16_t>(VT_ID_W_CONTAINER_BASE + s), x, y };
 	}
+	page[n++] = { VT_ID_W_COPY, 160, 108 - VT_FRAME };	// P5 D5: right of section 1, left of the second column (x 250)
 	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_SECTIONS, VT_ID_SKM_SECTIONS, page, n);
-	w.OutputString(VT_ID_W_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 8, "Sections", VT_CENTRE_MIDDLE);
+	w.OutputString(VT_ID_W_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 6, "Layout", VT_CENTRE_MIDDLE);	// P5 D4
+	w.Button(VT_ID_W_COPY, 60, 32, VT_KEYCODE_W_COPY, VT_ID_W_COPY_LABEL, 12, 8, VT_ID_BFRAME_USE, VT_TEAL);	// as the Pressure page's Use
+	w.OutputString(VT_ID_W_COPY_LABEL, 36, 16, VT_ID_FONT_BUTTON, 4, "Copy");
 	w.OutputString(VT_ID_W_COUNT_LABEL, 180, 20, VT_ID_FONT_NORMAL, 8, "Sections");
 	w.InputNumber(VT_ID_W_COUNT, 110, 28, VT_ID_FONT_NORMAL, VT_ID_W_COUNT_VAR, 1, TCmaxSections, 1.0f, 0);
 	w.NumberVariable(VT_ID_W_COUNT_VAR);
@@ -1834,7 +1840,7 @@ FLASHMEM void VT_BuildPool()
 	// were cut off
 	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "Home", "Back", "Rx", "Auto\nRate", "Auto\nSec",
 		"Cal", "Start", "Lock", "Save", "Rate\nSetup", "PID", "PID 2", "Tank", "More", "Fill", "Reset\nQty", "Reset\nArea", "Yes", "No",
-		"Boom", "Same", "Press", "Reset", "Relays", "Re-\nnumber", "Prime" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
+		"Layout", "Output", "Press", "Reset", "Relays", "Re-\nnumber", "Prime" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		// 12 x 16 (K1): the VT scales the 80 px key down to ~62 px, so 8 x 12 was too small; "Master" (6 x 12 = 72)
@@ -1865,13 +1871,14 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t ProductKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_MASTER, VT_ID_KEY_BASE + VT_KEY_RX,
 		VT_ID_KEY_BASE + VT_KEY_AUTO, VT_ID_KEY_BASE + VT_KEY_TANK, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// + / - are buttons beside PWM output (§ 21.18 P1); Tank (§ 23)
 	const uint16_t SetupKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_SECTIONS,
-		VT_ID_KEY_BASE + VT_KEY_PRESSURE, VT_ID_KEY_BASE + VT_KEY_RELAYS, VT_ID_KEY_BASE + VT_KEY_PRIME };	// § 24 U1, VT_Pressure_Design.md § 3.6, ISOBUS_Relay_Types_Design.md, Prime_Isobus_Design.md V5
+		VT_ID_KEY_BASE + VT_KEY_PRESSURE, VT_ID_KEY_BASE + VT_KEY_PRIME };	// P5 D2 (Relays on Layout); § 24 U1, VT_Pressure_Design.md § 3.6, ISOBUS_Relay_Types_Design.md, Prime_Isobus_Design.md V5
 	// ISOBUS_Relay_Types_Design.md § 4.3: as the Pressure page, Save keeps the staged values, Home or Back drops them
 	const uint16_t RelaysKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_RENUMBER,
 		VT_ID_KEY_BASE + VT_KEY_RESET, VT_ID_KEY_BASE + VT_KEY_BACK };
 	// VT_Pressure_Design.md § 3.7: Save keeps the staged values; Home or Back without Save drops them
 	const uint16_t PressureKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_BACK };
-	const uint16_t SectionsKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_SAME, VT_ID_KEY_BASE + VT_KEY_BACK };	// § 24 U2
+	const uint16_t SectionsKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_OUTPUT, VT_ID_KEY_BASE + VT_KEY_RELAYS,
+		VT_ID_KEY_BASE + VT_KEY_BACK };	// the Layout page (P5 D3)
 	const uint16_t BackKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t ResetKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_RESET, VT_ID_KEY_BASE + VT_KEY_BACK };	// PID, PID 2, More
 	const uint16_t SetKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_PID,
@@ -1891,7 +1898,7 @@ FLASHMEM void VT_BuildPool()
 	w.SoftKeyMask(VT_ID_SKM_RELAYS, RelaysKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_PRESSURE, PressureKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_PRIME, PressureKeys, 3);	// Prime_Isobus_Design.md V4: Home, Save, Back, as the Pressure page
-	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 3);
+	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 4);
 	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 6);
 	w.SoftKeyMask(VT_ID_SKM_TANK, TankKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_MORE, ResetKeys, 3);
@@ -4065,8 +4072,16 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else if (VT_ActiveMask == VT_ID_MASK_SECTIONS) VT_ShowMask(VT_ID_MASK_SETUP);	// § 24 U4
 				else if (VT_ActiveMask == VT_ID_MASK_PRESSURE || VT_ActiveMask == VT_ID_MASK_RELAYS || VT_ActiveMask == VT_ID_MASK_PRIME)
 				{
-					// VT_Pressure_Design.md § 3.7: no Save = dropped, after a second Back
-					if (VT_MayLeave()) VT_ShowMask(VT_ID_MASK_SETUP);
+					// VT_Pressure_Design.md § 3.7: no Save = dropped, after a second Back. Relays: back to Layout (P5 D6)
+					if (VT_MayLeave())
+					{
+						if (VT_ActiveMask == VT_ID_MASK_RELAYS)
+						{
+							VT_ForgetSectionsSent();
+							VT_ShowMask(VT_ID_MASK_SECTIONS);
+						}
+						else VT_ShowMask(VT_ID_MASK_SETUP);
+					}
 				}
 				else if (VT_ActiveMask == VT_ID_MASK_PSET) VT_ShowMask(VT_ID_MASK_PRODUCT);
 				else
@@ -4322,20 +4337,9 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_ForgetSectionsSent();
 				VT_ShowMask(VT_ID_MASK_SECTIONS);
 				break;
-			case VT_KEY_SAME:
-			{
-				uint16_t mm = TCset.SectionWidthMm[0];
-				const char* error = TC_SetAllWidths(mm);
-				if (error != nullptr) VT_Refused(error);
-				else
-				{
-					char text[VT_MESSAGE_LENGTH + 1];
-					snprintf(text, sizeof(text), "All sections %lu %s", (unsigned long)VT_WidthOut(mm), VT_DistanceImperial() ? "in" : "cm");	// § 26
-					VT_Message(text);
-				}
-				VT_ForgetSectionsSent();
+			case VT_KEY_OUTPUT:
+				VT_Message("Output page: next part");	// P5 part E opens it
 				break;
-			}
 			}
 			VT_LastScan = millis() - VT_SCAN_MS;	// show the result at once
 		}
@@ -4353,6 +4357,21 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_ALARM_BUTTON)
 	{
 		TC_SilenceAlarms();			// § 28 Q6: every product now in alarm, until back in band
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_W_COPY)
+	{
+		// P5 D5: every width = section 1's (§ 24 U3, was the Same key)
+		uint16_t mm = TCset.SectionWidthMm[0];
+		const char* error = TC_SetAllWidths(mm);
+		if (error != nullptr) VT_Refused(error);
+		else
+		{
+			char text[VT_MESSAGE_LENGTH + 1];
+			snprintf(text, sizeof(text), "All sections %lu %s", (unsigned long)VT_WidthOut(mm), VT_DistanceImperial() ? "in" : "cm");	// § 26
+			VT_Message(text);
+		}
+		VT_ForgetSectionsSent();
 		VT_LastScan = millis() - VT_SCAN_MS;
 	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && (event.objectID == VT_ID_PR_USE1 || event.objectID == VT_ID_PR_USE2
