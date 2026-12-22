@@ -1898,7 +1898,9 @@ namespace RateController.Classes
                 double NewApplied = Core.SectionControl.BypassPrimeOn ? 0 : Diff;
 
                 double BoomWidth = Core.Outputs.ProductTotalWidth(cProductID);
-                if (AppMode == ApplicationMode.ConstantUPM && BoomWidth > 0 && !Props.RateCalibrationOn)
+                // not in a bypass prime: every section is shut, so the share would be all of Diff and Applied would go
+                // negative (2026-12-21)
+                if (AppMode == ApplicationMode.ConstantUPM && BoomWidth > 0 && !Props.RateCalibrationOn && !Core.SectionControl.BypassPrimeOn)
                 {
                     // constant upm, subtract amount for the product's boom sections that are off
                     double Offset = (1.0 - (Core.Outputs.ProductWorkingWidth(cProductID) / BoomWidth)) * Diff;
