@@ -2882,13 +2882,13 @@ bool TC_SetKey(uint8_t i, bool On)
 	bool Result = false;
 	if (i >= TC_KeyCount())
 	{
-		Serial.println(F("TC: no such key"));
+		Serial.println(F("TC: no such switch"));	// P5 R11
 	}
 	else
 	{
 		if (On) bitClear(TC_KeyOff, i); else bitSet(TC_KeyOff, i);
 		TC_LinkChanged = true;
-		Serial.print(F("TC: key "));
+		Serial.print(F("TC: switch "));
 		Serial.print(i + 1);
 		Serial.println(On ? F(" switched on") : F(" switched off"));
 		Result = true;
@@ -4148,7 +4148,7 @@ void TC_PrintStatus()
 	Serial.print(F(", switches 1-"));
 	Serial.print(TCset.SectionCount);
 	Serial.print(F(": "));
-	Serial.print(F(" keys "));
+	Serial.print(F(" switches "));
 	for (uint8_t i = 0; i < TC_KeyCount(); i++) Serial.print(TC_KeySwitchOn(i) ? F("1") : F("0"));
 	Serial.print(F(", TC asks 0x"));
 	Serial.print(TC_SectionHi, HEX);

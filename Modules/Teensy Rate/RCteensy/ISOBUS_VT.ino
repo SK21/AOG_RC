@@ -255,39 +255,53 @@ const uint16_t VT_ID_FRAME_SEC = 4154;			// the section inputs' frame, 44 x 28
 const uint8_t VT_RL_TYPES = 8;
 const uint8_t VT_RL_NOTE_LENGTH = 56;			// 8 px a character in 470
 
-// P5 part E (Board_Product_Rows_Design.md 3.7, 5.1): the Output page (Layout's Output key). Per product: the product
-// list, its Switch (product key) and Output (product output) lists, the Sections hold button; a row per section with
-// its output and key. Staged in TC_RowsEdit until Save.
+// P5 part E-R (Board_Product_Rows_Design.md 5.1R): the Output page (Layout's Output key), the app's Outputs page
+// on the VT. The sections across the top (number, width); a block per product that follows sections (name line:
+// Switch, Output, Sections hold; an Output line and a Switch line of number fields, 0 = none). 4 blocks; More shows
+// products 5-6. Staged in TC_RowsEdit until Save.
 const uint16_t VT_ID_MASK_OUTPUT = 1018;
-const uint16_t VT_ID_SKM_OUTPUT = 1118;
+const uint16_t VT_ID_SKM_OUTPUT = 1118;			// Home, Save, Reset, Back
+const uint16_t VT_ID_SKM_OUTPUT_MORE = 1119;	// ... and More, with more than 4 products (R9)
 const uint16_t VT_ID_OT_TITLE = 4300;
-const uint16_t VT_ID_OT_P_LABEL = 4301;			// "Product"
-const uint16_t VT_ID_OT_P_LIST = 4302;			// input list of the product names
-const uint16_t VT_ID_OT_P_VAR = 4303;
-const uint16_t VT_ID_OT_NAME_BASE = 4304;		// 4304-4309 the names (list items, from the slots)
-const uint16_t VT_ID_OT_SW_LABEL = 4310;		// "Switch"
-const uint16_t VT_ID_OT_PKEY = 4311;			// input list "-", 1-16: the product key
-const uint16_t VT_ID_OT_PKEY_VAR = 4312;
-const uint16_t VT_ID_OT_OUT_LABEL = 4313;		// "Output"
-const uint16_t VT_ID_OT_POUT = 4314;			// input list "-", 1-16: the product output
-const uint16_t VT_ID_OT_POUT_VAR = 4315;
-const uint16_t VT_ID_OT_HOLD = 4317;			// on / off button: Sections hold
-const uint16_t VT_ID_OT_HOLD_TEXT = 4318;
-const uint16_t VT_ID_OT_HOLD_FILL = 4319;
-const uint16_t VT_ID_OT_HOLD_FACE = 4320;
-const uint16_t VT_ID_OT_HEAD_OUT = 4321;		// "Output" over a column's output lists
-const uint16_t VT_ID_OT_HEAD_KEY = 4322;		// "Key" over its key lists
-const uint16_t VT_ID_OT_HEAD2_CONTAINER = 4323;	// the second column's heads: hidden with 8 sections or fewer
-const uint16_t VT_ID_OT_NOTE = 4324;			// the first reminder that applies (small font)
-const uint16_t VT_ID_OT_FRAME = 4325;			// the lists' frame, 60 x 28
-const uint16_t VT_ID_OT_ITEM_BASE = 4330;		// 4330-4346: "-", "1"-"16", shared by every list
-const uint16_t VT_ID_OT_CONTAINER_BASE = 4350;	// + s
-const uint16_t VT_ID_OT_NUMBER_BASE = 4370;		// + s, "1"-"16"
-const uint16_t VT_ID_OT_OUT_BASE = 4390;		// + s, input list 1-16
-const uint16_t VT_ID_OT_OUT_VAR_BASE = 4410;	// + s
-const uint16_t VT_ID_OT_KEY_BASE = 4430;		// + s, input list "-", 1-16
-const uint16_t VT_ID_OT_KEY_VAR_BASE = 4450;	// + s
-const uint8_t VT_OT_ITEMS = 17;					// "-", "1"-"16"
+const uint16_t VT_ID_OT_HEAD_SEC = 4301;		// "Sec" left of the header
+const uint16_t VT_ID_OT_HEAD_UNIT = 4302;		// "cm" / "in" under it (slot)
+const uint16_t VT_ID_OT_LBL_OUTPUT = 4303;		// "Output", small: gutter and name line (shared)
+const uint16_t VT_ID_OT_LBL_SWITCH = 4304;		// "Switch"
+const uint16_t VT_ID_OT_HOLD_LABEL_BASE = 4305;	// + b, "Sections hold" in its own font (greyed per block)
+const uint16_t VT_ID_OT_HOLD_FONT_BASE = 4309;	// + b, 8 x 12
+const uint16_t VT_ID_OT_NOTE = 4313;
+const uint16_t VT_ID_OT_HEAD_FILL = 4314;		// the header cells' fill
+const uint16_t VT_ID_OT_GUT_OUTPUT = 4315;		// "Output" / "Switch" left of a block's cells (an object once per parent)
+const uint16_t VT_ID_OT_GUT_SWITCH = 4316;
+const uint16_t VT_ID_OT_BLOCK_BASE = 4320;		// + b: name line and gutter labels, hidden when unused
+const uint16_t VT_ID_OT_NAME_BASE = 4324;		// + b, the product's name (slot)
+const uint16_t VT_ID_OT_PKEY_BASE = 4328;		// + b, product switch 0-16
+const uint16_t VT_ID_OT_PKEY_VAR_BASE = 4332;
+const uint16_t VT_ID_OT_POUT_BASE = 4336;		// + b, product output 0-16
+const uint16_t VT_ID_OT_POUT_VAR_BASE = 4340;
+const uint16_t VT_ID_OT_HOLD_BASE = 4344;		// + b, on / off button
+const uint16_t VT_ID_OT_HOLD_TEXT_BASE = 4348;
+const uint16_t VT_ID_OT_HOLD_FILL_BASE = 4352;
+const uint16_t VT_ID_OT_HOLD_FACE_BASE = 4356;
+const uint16_t VT_ID_OT_HCOL_BASE = 4360;		// + s, header cell container (moved with the count)
+const uint16_t VT_ID_OT_HRECT_BASE = 4376;		// + s, its frame (resized)
+const uint16_t VT_ID_OT_HNUM_BASE = 4392;		// + s, "1"-"16"
+const uint16_t VT_ID_OT_HWIDTH_BASE = 4408;		// + s, width cm / in
+const uint16_t VT_ID_OT_HWIDTH_VAR_BASE = 4424;
+const uint16_t VT_ID_OT_CELL_BASE = 4440;		// + 16 b + s: a column's Output and Switch cells (moved, hidden)
+const uint16_t VT_ID_OT_COUT_BASE = 4504;		// + 16 b + s, output 1-16 (resized, coloured)
+const uint16_t VT_ID_OT_COUT_VAR_BASE = 4568;
+const uint16_t VT_ID_OT_CSW_BASE = 4632;		// + 16 b + s, switch 0-16
+const uint16_t VT_ID_OT_CSW_VAR_BASE = 4696;	// to 4759
+const uint8_t VT_OT_BLOCKS = 4;
+const int16_t VT_OT_GUTTER = 64;				// left of the columns
+const int16_t VT_OT_AREA = 412;					// the columns' width
+const int16_t VT_OT_MAX_COL = 103;
+const int16_t VT_OT_CELL_H = 22;
+const uint8_t VT_OT_AMBER = 223;				// R3: groups alternate light amber / light blue (#FFCC99, #99CCFF)
+const uint8_t VT_OT_BLUE = 153;
+const uint8_t VT_OT_SIZED = 9;					// objects resized per column: header frame, 4 Output and 4 Switch cells
+const uint32_t VT_OT_FAST_MS = 100;			// the next scan while a layout is still being sent
 // the list's order -> the stored type (RC's RelayTypes values, TC_RLY_*)
 const uint8_t VT_RlTypeOfIndex[VT_RL_TYPES] = { TC_RLY_SECTION, TC_RLY_MASTER, TC_RLY_BYPASS, TC_RLY_SLAVE,
 	TC_RLY_INV_SECTION, TC_RLY_INV_MASTER, TC_RLY_POWER, TC_RLY_NONE };
@@ -723,20 +737,27 @@ uint8_t VT_RlType[TC_RELAYS];
 uint8_t VT_RlSection[TC_RELAYS];
 bool VT_RlEdited = false;
 uint8_t VT_RlLastRow = 0;		// the row changed last: Renumber starts there (RC's current row)
-uint8_t VT_OtProduct = 0;		// P5 E3: the Output page's shown product; its rows staged in TC_RowsEdit
+uint8_t VT_OtPage = 0;			// P5 R9: 0 = products 1-4 that follow sections, 1 = 5-6
 bool VT_OtEdited = false;
-uint32_t VT_SentOtProduct;
-uint32_t VT_SentOtPKey;
-uint32_t VT_SentOtPOut;
-uint32_t VT_SentOtPKeyEnabled;
-uint32_t VT_SentOtPOutEnabled;
-uint32_t VT_SentOtHold;
-uint32_t VT_SentOtHead2Shown;
-uint32_t VT_SentOtShown[VT_SECTIONS];
-uint32_t VT_SentOtOut[VT_SECTIONS];
-uint32_t VT_SentOtKey[VT_SECTIONS];
-uint32_t VT_SentOtOutEnabled[VT_SECTIONS];
-uint32_t VT_SentOtKeyEnabled[VT_SECTIONS];
+uint32_t VT_SentOtSkm;
+uint32_t VT_SentOtBlockShown[VT_OT_BLOCKS];
+uint32_t VT_SentOtPKey[VT_OT_BLOCKS];
+uint32_t VT_SentOtPOut[VT_OT_BLOCKS];
+uint32_t VT_SentOtHold[VT_OT_BLOCKS];
+uint32_t VT_SentOtHoldFont[VT_OT_BLOCKS];
+uint32_t VT_SentOtHShown[VT_SECTIONS];
+uint32_t VT_SentOtHXY[VT_SECTIONS];
+uint32_t VT_SentOtHWidth[VT_SECTIONS];
+uint32_t VT_SentOtCShown[VT_OT_BLOCKS * VT_SECTIONS];
+uint32_t VT_SentOtCXY[VT_OT_BLOCKS * VT_SECTIONS];
+uint32_t VT_SentOtCOut[VT_OT_BLOCKS * VT_SECTIONS];
+uint32_t VT_SentOtCSw[VT_OT_BLOCKS * VT_SECTIONS];
+uint32_t VT_SentOtCOutColour[VT_OT_BLOCKS * VT_SECTIONS];
+uint32_t VT_SentOtCSwColour[VT_OT_BLOCKS * VT_SECTIONS];
+uint32_t VT_OtSizedW[VT_SECTIONS];		// the width a column's objects have on the VT (VT_UNSENT after a pool load)
+uint32_t VT_OtSizingW[VT_SECTIONS];		// the width being sent ...
+uint8_t VT_OtSizeStep[VT_SECTIONS];		// ... and how many of its VT_OT_SIZED objects have it
+
 uint32_t VT_SentRlType[TC_RELAYS];
 uint32_t VT_SentRlSec[TC_RELAYS];
 uint32_t VT_SentRlSecShown[TC_RELAYS];
@@ -936,9 +957,10 @@ enum VT_Slot : uint8_t
 	VT_SLOT_PM_BYPASS,			// Prime page: Sections / Bypass (§ 12)
 	VT_SLOT_PM_SPEED_UNIT,		// Prime page: km/h / mph
 	VT_SLOT_PM_END_UNIT,
-	VT_SLOT_OT_NAME_BASE,		// Output page (P5 E2): + p, the product list's names
-	VT_SLOT_OT_HOLD = VT_SLOT_OT_NAME_BASE + TCmaxRates,	// "Hold on" / "Hold off"
-	VT_SLOT_OT_NOTE,			// the note line
+	VT_SLOT_OT_NAME_BASE,		// Output page (P5 R6): + b, block b's product name
+	VT_SLOT_OT_HOLD_BASE = VT_SLOT_OT_NAME_BASE + VT_OT_BLOCKS,	// + b, "On" / "Off"
+	VT_SLOT_OT_NOTE = VT_SLOT_OT_HOLD_BASE + VT_OT_BLOCKS,
+	VT_SLOT_OT_UNIT,			// "cm" / "in" left of the header
 	VT_SLOT_COUNT
 };
 
@@ -1536,8 +1558,8 @@ FLASHMEM void VT_BuildSections()
 	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_SECTIONS, VT_ID_SKM_SECTIONS, page, n);
 	w.OutputString(VT_ID_W_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 6, "Layout", VT_CENTRE_MIDDLE);	// P5 D4
-	w.Button(VT_ID_W_COPY, 60, 32, VT_KEYCODE_W_COPY, VT_ID_W_COPY_LABEL, 12, 8, VT_ID_BFRAME_USE, VT_TEAL);	// as the Pressure page's Use
-	w.OutputString(VT_ID_W_COPY_LABEL, 36, 16, VT_ID_FONT_BUTTON, 4, "Copy");
+	w.Button(VT_ID_W_COPY, 60, 32, VT_KEYCODE_W_COPY, VT_ID_W_COPY_LABEL, 6, 8, VT_ID_BFRAME_USE, VT_TEAL);	// as the Pressure page's Use
+	w.OutputString(VT_ID_W_COPY_LABEL, 48, 16, VT_ID_FONT_BUTTON, 4, "Copy");	// 4 x 12 px (36 cut it to "Cop", bench 2026-12-21)
 	w.OutputString(VT_ID_W_COUNT_LABEL, 180, 20, VT_ID_FONT_NORMAL, 8, "Sections");
 	w.InputNumber(VT_ID_W_COUNT, 110, 28, VT_ID_FONT_NORMAL, VT_ID_W_COUNT_VAR, 1, TCmaxSections, 1.0f, 0);
 	w.NumberVariable(VT_ID_W_COUNT_VAR);
@@ -1723,83 +1745,94 @@ FLASHMEM void VT_BuildRelays()
 	}
 }
 
-// P5 E2: the Output page (Layout's Output key). Title; the product list at y 48; Switch, Output and the Sections hold
-// button at y 88; column heads at y 124; a row per section at x 5 (1-8) or 250 (9-16), every 36 from y 142: number,
-// output list, key list, in a container hidden past the count. The note under the rows.
+// P5 E-R (design 5.1R): the Output page. Title y 4; header (section number, width) y 34; block b at y 72 + 88 b: name
+// line (name, Switch, Output, Sections hold) and the gutter labels in the block's container, the Output and Switch
+// cells of each column in their own container (moved and resized by the scan for the section count). Note y 428.
 FLASHMEM void VT_BuildOutput()
 {
 	VT_Writer w(VT_Pool);
-	VT_Child page[1 + 3 + 6 + 1 + 3 + VT_SECTIONS + 2];
+	VT_Child page[1 + 2 + VT_SECTIONS + VT_OT_BLOCKS + VT_OT_BLOCKS * VT_SECTIONS + 2];
 	uint8_t n = 0;
-	page[n++] = { VT_ID_OT_TITLE, 0, 8 };
-	page[n++] = { VT_ID_OT_P_LABEL, 5, 54 };
-	page[n++] = { VT_ID_FRAME_LIST, 100 - VT_FRAME, 48 - VT_FRAME };
-	page[n++] = { VT_ID_OT_P_LIST, 100, 48 };
-	page[n++] = { VT_ID_OT_SW_LABEL, 5, 94 };
-	page[n++] = { VT_ID_OT_FRAME, 85 - VT_FRAME, 88 - VT_FRAME };
-	page[n++] = { VT_ID_OT_PKEY, 85, 88 };
-	page[n++] = { VT_ID_OT_OUT_LABEL, 160, 94 };
-	page[n++] = { VT_ID_OT_FRAME, 238 - VT_FRAME, 88 - VT_FRAME };
-	page[n++] = { VT_ID_OT_POUT, 238, 88 };
-	page[n++] = { VT_ID_OT_HOLD, 355, 86 };
-	page[n++] = { VT_ID_OT_HEAD_OUT, 5 + 37, 124 };
-	page[n++] = { VT_ID_OT_HEAD_KEY, 5 + 122, 124 };
-	page[n++] = { VT_ID_OT_HEAD2_CONTAINER, 250 + 37, 124 };
-	for (uint8_t s = 0; s < VT_SECTIONS; s++)
+	page[n++] = { VT_ID_OT_TITLE, 0, 4 };
+	page[n++] = { VT_ID_OT_HEAD_SEC, 5, 37 };
+	page[n++] = { VT_ID_OT_HEAD_UNIT, 5, 52 };
+	for (uint8_t s = 0; s < VT_SECTIONS; s++) page[n++] = { static_cast<uint16_t>(VT_ID_OT_HCOL_BASE + s), static_cast<int16_t>(VT_OT_GUTTER + 25 * s), 34 };
+	for (uint8_t b = 0; b < VT_OT_BLOCKS; b++) page[n++] = { static_cast<uint16_t>(VT_ID_OT_BLOCK_BASE + b), 0, static_cast<int16_t>(72 + 88 * b) };
+	// the cells after the blocks: drawn over the blocks' containers
+	for (uint8_t b = 0; b < VT_OT_BLOCKS; b++)
 	{
-		int16_t x = (s < 8) ? 5 : 250;
-		int16_t y = 142 + 36 * (s % 8) - VT_FRAME;		// the container starts 2 px higher, for the lists' frames
-		page[n++] = { static_cast<uint16_t>(VT_ID_OT_CONTAINER_BASE + s), x, y };
+		for (uint8_t s = 0; s < VT_SECTIONS; s++)
+		{
+			page[n++] = { static_cast<uint16_t>(VT_ID_OT_CELL_BASE + VT_SECTIONS * b + s), static_cast<int16_t>(VT_OT_GUTTER + 25 * s), static_cast<int16_t>(72 + 88 * b + 30) };
+		}
 	}
-	page[n++] = { VT_ID_OT_NOTE, 5, 430 };
+	page[n++] = { VT_ID_OT_NOTE, 5, 428 };
 	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_OUTPUT, VT_ID_SKM_OUTPUT, page, n);
-	w.OutputString(VT_ID_OT_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 6, "Output", VT_CENTRE_MIDDLE);
-	w.OutputString(VT_ID_OT_P_LABEL, 90, 20, VT_ID_FONT_NORMAL, 7, "Product");
-	w.InputList(VT_ID_OT_P_LIST, 200, 28, VT_ID_OT_P_VAR, VT_ID_OT_NAME_BASE, TCmaxRates);
-	w.NumberVariable(VT_ID_OT_P_VAR);
-	for (uint8_t p = 0; p < TCmaxRates; p++) w.OutputString(VT_ID_OT_NAME_BASE + p, 200, 24, VT_ID_FONT_NORMAL, TC_NameLength, "", VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
-	w.OutputString(VT_ID_OT_SW_LABEL, 76, 20, VT_ID_FONT_NORMAL, 6, "Switch");
-	w.OutputString(VT_ID_OT_OUT_LABEL, 76, 20, VT_ID_FONT_NORMAL, 6, "Output");
-	w.Rectangle(VT_ID_OT_FRAME, 60 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, VT_ID_LINE_INPUT, VT_ID_FILL_INPUT);
-	for (uint8_t k = 0; k < VT_OT_ITEMS; k++)
-	{
-		char item[3];
-		if (k == 0) snprintf(item, sizeof(item), "-");
-		else snprintf(item, sizeof(item), "%u", k);
-		w.OutputString(VT_ID_OT_ITEM_BASE + k, 60, 24, VT_ID_FONT_NORMAL, strlen(item), item, VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
-	}
-	w.InputList(VT_ID_OT_PKEY, 60, 28, VT_ID_OT_PKEY_VAR, VT_ID_OT_ITEM_BASE, VT_OT_ITEMS);
-	w.NumberVariable(VT_ID_OT_PKEY_VAR);
-	w.InputList(VT_ID_OT_POUT, 60, 28, VT_ID_OT_POUT_VAR, VT_ID_OT_ITEM_BASE, VT_OT_ITEMS);
-	w.NumberVariable(VT_ID_OT_POUT_VAR);
-	// Sections hold: "Hold on" / "Hold off" (no room for a label), as the Prime page's buttons
-	w.FillAttributes(VT_ID_OT_HOLD_FILL, VT_TEAL);
-	w.Rectangle(VT_ID_OT_HOLD_FACE, VT_TOGGLE_WIDTH, VT_TOGGLE_HEIGHT, VT_ID_LINE_EDGE, VT_ID_OT_HOLD_FILL, VT_SUPPRESS_TOP_LEFT);
-	w.Button(VT_ID_OT_HOLD, VT_TOGGLE_WIDTH, VT_TOGGLE_HEIGHT, VT_KEYCODE_OT_HOLD, VT_ID_OT_HOLD_TEXT, 12, 6, VT_ID_OT_HOLD_FACE, VT_TEAL);
-	w.OutputString(VT_ID_OT_HOLD_TEXT, 96, 20, VT_ID_FONT_BUTTON, 8, "");
-	w.OutputString(VT_ID_OT_HEAD_OUT, 60, 16, VT_ID_FONT_SMALL, 6, "Output");
-	w.OutputString(VT_ID_OT_HEAD_KEY, 40, 16, VT_ID_FONT_SMALL, 3, "Key");
-	const VT_Child head2[] = { { VT_ID_OT_HEAD_OUT, 0, 0 }, { VT_ID_OT_HEAD_KEY, 85, 0 } };
-	w.Container(VT_ID_OT_HEAD2_CONTAINER, 125, 16, head2, 2, true);	// shown by the scan with more than 8 sections
+	w.OutputString(VT_ID_OT_TITLE, VT_MASK_SIZE, 26, VT_ID_FONT_LARGE, 6, "Output", VT_CENTRE_MIDDLE);
+	w.OutputString(VT_ID_OT_HEAD_SEC, 56, 14, VT_ID_FONT_SMALL, 7, "Section");
+	w.OutputString(VT_ID_OT_HEAD_UNIT, 56, 14, VT_ID_FONT_SMALL, 2, "cm");	// "cm" / "in" (slot)
+	w.OutputString(VT_ID_OT_LBL_OUTPUT, 48, 16, VT_ID_FONT_SMALL, 6, "Output");
+	w.OutputString(VT_ID_OT_LBL_SWITCH, 48, 16, VT_ID_FONT_SMALL, 6, "Switch");
+	w.OutputString(VT_ID_OT_GUT_OUTPUT, 56, 16, VT_ID_FONT_SMALL, 6, "Output");
+	w.OutputString(VT_ID_OT_GUT_SWITCH, 56, 16, VT_ID_FONT_SMALL, 6, "Switch");
 	w.OutputString(VT_ID_OT_NOTE, 470, 16, VT_ID_FONT_SMALL, VT_RL_NOTE_LENGTH, "");
+	w.FillAttributes(VT_ID_OT_HEAD_FILL, VT_WHITE);
+
+	// header: a container per section, its frame resized with the column
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
-		const VT_Child row[] = {
-			{ static_cast<uint16_t>(VT_ID_OT_NUMBER_BASE + s), 0, 6 + VT_FRAME },
-			{ VT_ID_OT_FRAME, 35, 0 },
-			{ static_cast<uint16_t>(VT_ID_OT_OUT_BASE + s), 35 + VT_FRAME, VT_FRAME },
-			{ VT_ID_OT_FRAME, 120, 0 },
-			{ static_cast<uint16_t>(VT_ID_OT_KEY_BASE + s), 120 + VT_FRAME, VT_FRAME } };
-		// hidden in the pool: the scan shows those in use
-		w.Container(VT_ID_OT_CONTAINER_BASE + s, 120 + 60 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, row, 5, true);
+		const VT_Child col[] = {
+			{ static_cast<uint16_t>(VT_ID_OT_HRECT_BASE + s), 0, 0 },
+			{ static_cast<uint16_t>(VT_ID_OT_HNUM_BASE + s), 1, 3 },
+			{ static_cast<uint16_t>(VT_ID_OT_HWIDTH_BASE + s), 0, 18 } };
+		w.Container(VT_ID_OT_HCOL_BASE + s, VT_OT_MAX_COL, 34, col, 3, true);
+		w.Rectangle(VT_ID_OT_HRECT_BASE + s, 23, 34, VT_ID_LINE_INPUT, VT_ID_OT_HEAD_FILL);
 		char number[3];
 		snprintf(number, sizeof(number), "%u", s + 1);
-		w.OutputString(VT_ID_OT_NUMBER_BASE + s, 30, 20, VT_ID_FONT_NORMAL, 2, number, VT_RIGHT_MIDDLE);
-		w.InputList(VT_ID_OT_OUT_BASE + s, 60, 28, VT_ID_OT_OUT_VAR_BASE + s, VT_ID_OT_ITEM_BASE + 1, TC_MaxOutput);	// 1-16, no "-"
-		w.NumberVariable(VT_ID_OT_OUT_VAR_BASE + s);
-		w.InputList(VT_ID_OT_KEY_BASE + s, 60, 28, VT_ID_OT_KEY_VAR_BASE + s, VT_ID_OT_ITEM_BASE, VT_OT_ITEMS);
-		w.NumberVariable(VT_ID_OT_KEY_VAR_BASE + s);
+		w.OutputString(VT_ID_OT_HNUM_BASE + s, 22, 14, VT_ID_FONT_SMALL, 2, number);
+		w.OutputNumber(VT_ID_OT_HWIDTH_BASE + s, 24, 14, VT_ID_FONT_SMALL, VT_ID_OT_HWIDTH_VAR_BASE + s, 0, 1.0f, 0);
+		w.NumberVariable(VT_ID_OT_HWIDTH_VAR_BASE + s);
+	}
+
+	// blocks: name line and gutter labels
+	for (uint8_t b = 0; b < VT_OT_BLOCKS; b++)
+	{
+		const VT_Child line[] = {
+			{ static_cast<uint16_t>(VT_ID_OT_NAME_BASE + b), 5, 5 },
+			{ VT_ID_OT_LBL_SWITCH, 156, 8 },
+			{ static_cast<uint16_t>(VT_ID_OT_PKEY_BASE + b), 206, 3 },
+			{ VT_ID_OT_LBL_OUTPUT, 244, 8 },
+			{ static_cast<uint16_t>(VT_ID_OT_POUT_BASE + b), 294, 3 },
+			{ static_cast<uint16_t>(VT_ID_OT_HOLD_LABEL_BASE + b), 334, 8 },
+			{ static_cast<uint16_t>(VT_ID_OT_HOLD_BASE + b), 438, 3 },
+			{ VT_ID_OT_GUT_OUTPUT, 5, 33 },
+			{ VT_ID_OT_GUT_SWITCH, 5, 59 } };
+		w.Container(VT_ID_OT_BLOCK_BASE + b, VT_MASK_SIZE, 84, line, 9, true);
+		w.OutputString(VT_ID_OT_NAME_BASE + b, 144, 20, VT_ID_FONT_NORMAL, TC_NameLength, "");
+		w.InputNumber(VT_ID_OT_PKEY_BASE + b, 30, VT_OT_CELL_H, VT_ID_FONT_NORMAL, VT_ID_OT_PKEY_VAR_BASE + b, 0, TC_MaxKey, 1.0f, 0);
+		w.NumberVariable(VT_ID_OT_PKEY_VAR_BASE + b);
+		w.InputNumber(VT_ID_OT_POUT_BASE + b, 30, VT_OT_CELL_H, VT_ID_FONT_NORMAL, VT_ID_OT_POUT_VAR_BASE + b, 0, TC_MaxOutput, 1.0f, 0);
+		w.NumberVariable(VT_ID_OT_POUT_VAR_BASE + b);
+		w.FontAttributes(VT_ID_OT_HOLD_FONT_BASE + b, VT_FONT_8X12);
+		w.OutputString(VT_ID_OT_HOLD_LABEL_BASE + b, 104, 16, VT_ID_OT_HOLD_FONT_BASE + b, 13, "Sections hold");
+		w.FillAttributes(VT_ID_OT_HOLD_FILL_BASE + b, VT_TEAL);
+		w.Rectangle(VT_ID_OT_HOLD_FACE_BASE + b, 40, VT_OT_CELL_H, VT_ID_LINE_EDGE, VT_ID_OT_HOLD_FILL_BASE + b, VT_SUPPRESS_TOP_LEFT);
+		w.Button(VT_ID_OT_HOLD_BASE + b, 40, VT_OT_CELL_H, VT_KEYCODE_OT_HOLD, VT_ID_OT_HOLD_TEXT_BASE + b, 2, 3, VT_ID_OT_HOLD_FACE_BASE + b, VT_TEAL);
+		w.OutputString(VT_ID_OT_HOLD_TEXT_BASE + b, 36, 16, VT_ID_FONT_BUTTON, 3, "");
+	}
+
+	// cells: a column's Output and Switch number fields, resized and coloured by the scan (R3, R4: 0 = none)
+	for (uint8_t i = 0; i < VT_OT_BLOCKS * VT_SECTIONS; i++)
+	{
+		const VT_Child cell[] = {
+			{ static_cast<uint16_t>(VT_ID_OT_COUT_BASE + i), 0, 0 },
+			{ static_cast<uint16_t>(VT_ID_OT_CSW_BASE + i), 0, 26 } };
+		w.Container(VT_ID_OT_CELL_BASE + i, VT_OT_MAX_COL, 26 + VT_OT_CELL_H, cell, 2, true);
+		w.InputNumber(VT_ID_OT_COUT_BASE + i, 23, VT_OT_CELL_H, VT_ID_FONT_SMALL, VT_ID_OT_COUT_VAR_BASE + i, 1, TC_MaxOutput, 1.0f, 0);
+		w.NumberVariable(VT_ID_OT_COUT_VAR_BASE + i);
+		w.InputNumber(VT_ID_OT_CSW_BASE + i, 23, VT_OT_CELL_H, VT_ID_FONT_SMALL, VT_ID_OT_CSW_VAR_BASE + i, 0, TC_MaxKey, 1.0f, 0);
+		w.NumberVariable(VT_ID_OT_CSW_VAR_BASE + i);
 	}
 }
 
@@ -2027,12 +2060,15 @@ FLASHMEM void VT_BuildPool()
 	const uint16_t FanKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_PSETUP };	// Fan_Monitor_Design.md
 	w.SoftKeyMask(VT_ID_SKM_PRODUCT_FAN, FanKeys, 2);
 	w.SoftKeyMask(VT_ID_SKM_PSET_FAN, BackKeys, 2);		// a fan's settings: no Cal, PID, PID 2 or More
-	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 6);
+	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, sizeof(SetupKeys) / sizeof(SetupKeys[0]));	// 5 since P5 D2 (6 read past the list: "RC 0")
 	w.SoftKeyMask(VT_ID_SKM_RELAYS, RelaysKeys, 5);
-	// P5 E1: Save keeps the staged rows, Home or Back drops them (as the Relays page)
+	// P5 R8 / R9: Save keeps the staged rows, Home or Back drops them (as the Relays page); More with 5-6 products
 	const uint16_t OutputKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_RESET,
 		VT_ID_KEY_BASE + VT_KEY_BACK };
 	w.SoftKeyMask(VT_ID_SKM_OUTPUT, OutputKeys, 4);
+	const uint16_t OutputMoreKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_RESET,
+		VT_ID_KEY_BASE + VT_KEY_MORE, VT_ID_KEY_BASE + VT_KEY_BACK };
+	w.SoftKeyMask(VT_ID_SKM_OUTPUT_MORE, OutputMoreKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_PRESSURE, PressureKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_PRIME, PressureKeys, 3);	// Prime_Isobus_Design.md V4: Home, Save, Back, as the Pressure page
 	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 4);
@@ -2469,10 +2505,14 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_PR_UNIT, VT_ID_PR_UNIT, 3);
 	VT_SetSlot(VT_SLOT_PR_NOW, VT_ID_PR_NOW, 10);
 	VT_SetSlot(VT_SLOT_RL_NOTE, VT_ID_RL_NOTE, VT_RL_NOTE_LENGTH);
-	for (uint8_t p = 0; p < TCmaxRates; p++) VT_SetSlot(VT_SLOT_OT_NAME_BASE + p, VT_ID_OT_NAME_BASE + p, TC_NameLength);	// P5 E2
-	VT_SetSlot(VT_SLOT_OT_HOLD, VT_ID_OT_HOLD_TEXT, 8);
-	VT_Str[VT_SLOT_OT_HOLD].Centred = true;
+	for (uint8_t b = 0; b < VT_OT_BLOCKS; b++)
+	{
+		VT_SetSlot(VT_SLOT_OT_NAME_BASE + b, VT_ID_OT_NAME_BASE + b, TC_NameLength);	// P5 R6
+		VT_SetSlot(VT_SLOT_OT_HOLD_BASE + b, VT_ID_OT_HOLD_TEXT_BASE + b, 3);
+		VT_Str[VT_SLOT_OT_HOLD_BASE + b].Centred = true;
+	}
 	VT_SetSlot(VT_SLOT_OT_NOTE, VT_ID_OT_NOTE, VT_RL_NOTE_LENGTH);
+	VT_SetSlot(VT_SLOT_OT_UNIT, VT_ID_OT_HEAD_UNIT, 2);
 	// the on / off buttons' text, centred in 8 characters (user 2026-12-12)
 	const uint16_t ToggleText[4] = { VT_ID_SET_DENSITYON_TEXT, VT_ID_SET_ALARM_TEXT, VT_ID_SET_ENABLED_TEXT, VT_ID_SET_TONE_TEXT };
 	for (uint8_t i = 0; i < 4; i++)
@@ -2545,25 +2585,33 @@ void VT_ForgetRelaysSent()
 	}
 }
 
-// the Output page's values are sent again (opened, another product, an edit, Reset or Save)
-void VT_ForgetOutputSent()
+// the Output page's values are sent again (opened, another view, an edit, Reset or Save); the layout stays
+void VT_ForgetOutputValues()
 {
-	VT_SentOtProduct = VT_UNSENT;
-	VT_SentOtPKey = VT_UNSENT;
-	VT_SentOtPOut = VT_UNSENT;
-	VT_SentOtPKeyEnabled = VT_UNSENT;
-	VT_SentOtPOutEnabled = VT_UNSENT;
-	VT_SentOtHold = VT_UNSENT;
-	VT_SentOtHead2Shown = VT_UNSENT;
+	VT_SentOtSkm = VT_UNSENT;
+	for (uint8_t b = 0; b < VT_OT_BLOCKS; b++)
+	{
+		VT_SentOtBlockShown[b] = VT_UNSENT;
+		VT_SentOtPKey[b] = VT_UNSENT;
+		VT_SentOtPOut[b] = VT_UNSENT;
+		VT_SentOtHold[b] = VT_UNSENT;
+		VT_SentOtHoldFont[b] = VT_UNSENT;
+	}
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
-		VT_SentOtShown[s] = VT_UNSENT;
-		VT_SentOtOut[s] = VT_UNSENT;
-		VT_SentOtKey[s] = VT_UNSENT;
-		VT_SentOtOutEnabled[s] = VT_UNSENT;
-		VT_SentOtKeyEnabled[s] = VT_UNSENT;
+		VT_SentOtHShown[s] = VT_UNSENT;
+		VT_SentOtHWidth[s] = VT_UNSENT;
+	}
+	for (uint8_t i = 0; i < VT_OT_BLOCKS * VT_SECTIONS; i++)
+	{
+		VT_SentOtCShown[i] = VT_UNSENT;
+		VT_SentOtCOut[i] = VT_UNSENT;
+		VT_SentOtCSw[i] = VT_UNSENT;
+		VT_SentOtCOutColour[i] = VT_UNSENT;
+		VT_SentOtCSwColour[i] = VT_UNSENT;
 	}
 }
+
 // the Sections page's values are sent again (opened, or a refused change shows the value kept)
 void VT_ForgetSectionsSent()
 {
@@ -2575,6 +2623,20 @@ void VT_ForgetSectionsSent()
 		VT_SentWShown[s] = VT_UNSENT;
 		VT_SentWWidth[s] = VT_UNSENT;
 	}
+}
+
+// ... and the layout too (a pool load: positions and sizes back to the pool's)
+void VT_ForgetOutputSent()
+{
+	VT_ForgetOutputValues();
+	for (uint8_t s = 0; s < VT_SECTIONS; s++)
+	{
+		VT_SentOtHXY[s] = VT_UNSENT;
+		VT_OtSizedW[s] = VT_UNSENT;
+		VT_OtSizingW[s] = VT_UNSENT;
+		VT_OtSizeStep[s] = 0;
+	}
+	for (uint8_t i = 0; i < VT_OT_BLOCKS * VT_SECTIONS; i++) VT_SentOtCXY[i] = VT_UNSENT;
 }
 
 // after a (re)connect: everything is sent again
@@ -3364,27 +3426,29 @@ void VT_ScanRelays(uint8_t& budget)
 	VT_Want(VT_SLOT_RL_NOTE, (len == 0) ? " " : note);	// " ": an empty text is never sent (VT_SendOneString), so the old note would stay
 }
 
-// P5 E5: the Output page's product can't be edited: not in use, a fan (doesn't follow sections), or master on / a
-// calibration running (as the Relays page)
-const char* VT_OtEditRefused()
+// P5 R1: the products whose blocks the Output page shows, in order: enabled, in use, not a fan (as the app)
+uint8_t VT_OtShownCount()
 {
-	const char* Result = TC_SectionEditRefused();
-	if (Result == nullptr)
+	uint8_t Result = 0;
+	for (uint8_t p = 0; p < TCmaxRates; p++)
 	{
-		if (VT_OtProduct >= TC_RateCount()) Result = "Product not in use";
-		else if (TC_IsFan(VT_OtProduct)) Result = "Fan: doesn't follow sections";
+		if (TC_RowUsed(p)) Result++;
 	}
 	return Result;
 }
 
-// the outputs product q's staged row uses, as bits (bit n = output n): its cells within the count, its product output
-uint32_t VT_OtOutputsUsed(uint8_t q)
+// the product shown in slot k (0-based over both views), 0xFF = none
+uint8_t VT_OtProductAt(uint8_t k)
 {
-	uint32_t Result = 0;
-	if (q < TCmaxRates)
+	uint8_t Result = 0xFF;
+	uint8_t seen = 0;
+	for (uint8_t p = 0; p < TCmaxRates && Result == 0xFF; p++)
 	{
-		for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++) Result |= (1UL << TC_RowsEdit[q].Output[s]);
-		if (TC_RowsEdit[q].ProductOutput > 0) Result |= (1UL << TC_RowsEdit[q].ProductOutput);
+		if (TC_RowUsed(p))
+		{
+			if (seen == k) Result = p;
+			seen++;
+		}
 	}
 	return Result;
 }
@@ -3404,85 +3468,284 @@ void VT_AppendNumbers(char* note, size_t size, size_t& len, uint32_t mask)
 	}
 }
 
-// P5 E6: the note line, the first reminder that applies (Save is not refused)
+// P5 R7: the note line, the first reminder that applies (Save is not refused), as the app's Save message:
+// an output shared (the products using it cover different sections with it: clsOutputs.SharedOutputs), a switch
+// used as a product switch and a section switch (SwitchesBoth), an output with no relay
 void VT_OutputNote(char* note, size_t size)
 {
-	uint8_t p = VT_OtProduct;
+	uint8_t count = (TCset.SectionCount < TCmaxSections) ? TCset.SectionCount : TCmaxSections;
+	uint32_t used = 0;
+	uint32_t shared = 0;
+	for (uint8_t k = 1; k <= TC_MaxOutput; k++)
+	{
+		bool have = false;
+		uint16_t firstCells = 0;
+		for (uint8_t p = 0; p < TCmaxRates; p++)
+		{
+			if (TC_RowUsed(p))
+			{
+				uint16_t cells = 0;
+				bool uses = (TC_RowsEdit[p].ProductOutput == k);
+				for (uint8_t s = 0; s < count; s++)
+				{
+					if (TC_RowsEdit[p].Output[s] == k)
+					{
+						cells |= static_cast<uint16_t>(1U << s);
+						uses = true;
+					}
+				}
+				if (uses)
+				{
+					used |= (1UL << k);
+					if (!have)
+					{
+						firstCells = cells;
+						have = true;
+					}
+					else if (cells != firstCells) shared |= (1UL << k);
+				}
+			}
+		}
+	}
+	uint32_t both = 0;
+	for (uint8_t k = 1; k <= TC_MaxKey; k++)
+	{
+		bool asProduct = false;
+		bool asSection = false;
+		for (uint8_t p = 0; p < TCmaxRates; p++)
+		{
+			if (TC_RowUsed(p))
+			{
+				if (TC_RowsEdit[p].ProductKey == k) asProduct = true;
+				for (uint8_t s = 0; s < count; s++)
+				{
+					if (TC_RowsEdit[p].Key[s] == k) asSection = true;
+				}
+			}
+		}
+		if (asProduct && asSection) both |= (1UL << k);
+	}
+	uint32_t covered = 0;
+	for (uint8_t i = 0; i < TC_RELAYS; i++)
+	{
+		if (TCset.RelayType[i] == TC_RLY_SECTION || TCset.RelayType[i] == TC_RLY_INV_SECTION) covered |= (1UL << (TCset.RelaySection[i] + 1));
+	}
+	uint32_t missing = used & ~covered;
 	size_t len = 0;
 	note[0] = 0;
-	if (p >= TC_RateCount()) snprintf(note, size, "Product not in use");
-	else if (TC_IsFan(p)) snprintf(note, size, "Fan: doesn't follow sections");
-	else if (!TC_ProductOn(p)) snprintf(note, size, "Disabled: not used until enabled");
-	else
+	if (shared != 0)
 	{
-		uint32_t used = VT_OtOutputsUsed(p);
-		uint32_t shared = 0;
-		for (uint8_t q = 0; q < TC_RateCount(); q++)
+		len = snprintf(note, size, "Shared outputs: ");
+		VT_AppendNumbers(note, size, len, shared);
+	}
+	else if (both != 0)
+	{
+		len = snprintf(note, size, "Product and section switch: ");
+		VT_AppendNumbers(note, size, len, both);
+	}
+	else if (missing != 0)
+	{
+		len = snprintf(note, size, "No relay on output: ");
+		VT_AppendNumbers(note, size, len, missing);
+	}
+}
+
+// a child's position in its parent, sent when it changes
+void VT_SendChildXY(uint16_t parent, uint16_t id, int16_t x, int16_t y, uint32_t& sent, uint8_t& budget)
+{
+	uint32_t value = static_cast<uint32_t>(static_cast<uint16_t>(x)) | (static_cast<uint32_t>(static_cast<uint16_t>(y)) << 16);
+	if (value != sent && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_child_position(id, parent, static_cast<uint16_t>(x), static_cast<uint16_t>(y))) sent = value;
+	}
+}
+
+// an input's background colour, sent when it changes (R3)
+void VT_SendBackground(uint16_t id, uint8_t colour, uint32_t& sent, uint8_t& budget)
+{
+	if (colour != sent && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_background_colour(id, colour)) sent = colour;
+	}
+}
+
+// an 8 x 12 font object's colour (the Sections hold label greyed), sent when it changes
+void VT_SendSmallFontColour(uint16_t font, uint8_t colour, uint32_t& sent, uint8_t& budget)
+{
+	if (colour != sent && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_font_attributes(font, colour, static_cast<isobus::VirtualTerminalClient::FontSize>(VT_FONT_8X12), 0, 0)) sent = colour;
+	}
+}
+
+// R2: the columns' objects resized to the column width (header frame, 4 Output and 4 Switch cells per column), a
+// few per scan; the VT keeps the sizes until the pool is loaded again
+void VT_SizeOutputColumns(uint8_t count, int16_t colW, uint8_t& budget)
+{
+	uint32_t width = static_cast<uint32_t>(colW - 2);
+	for (uint8_t s = 0; s < count && budget > 0; s++)
+	{
+		if (VT_OtSizingW[s] != width)
 		{
-			if (q != p && !TC_IsFan(q) && TC_ProductOn(q)) shared |= used & VT_OtOutputsUsed(q);
+			VT_OtSizingW[s] = width;
+			VT_OtSizeStep[s] = 0;
 		}
-		bool keyClash = false;
-		uint8_t pk = TC_RowsEdit[p].ProductKey;
-		for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
+		bool sending = true;
+		while (VT_OtSizedW[s] != width && budget > 0 && sending)
 		{
-			if (pk > 0 && TC_RowsEdit[p].Key[s] == pk) keyClash = true;
-		}
-		uint32_t covered = 0;
-		for (uint8_t i = 0; i < TC_RELAYS; i++)
-		{
-			if (TCset.RelayType[i] == TC_RLY_SECTION || TCset.RelayType[i] == TC_RLY_INV_SECTION) covered |= (1UL << (TCset.RelaySection[i] + 1));
-		}
-		uint32_t missing = used & ~covered;
-		if (shared != 0)
-		{
-			len = snprintf(note, size, "Shared outputs: ");
-			VT_AppendNumbers(note, size, len, shared);
-		}
-		else if (keyClash) snprintf(note, size, "Product and section key: %u", pk);
-		else if (missing != 0)
-		{
-			len = snprintf(note, size, "No relay on output: ");
-			VT_AppendNumbers(note, size, len, missing);
+			uint8_t k = VT_OtSizeStep[s];
+			uint16_t id = VT_ID_OT_HRECT_BASE + s;
+			uint16_t height = 34;
+			if (k >= 1 && k <= VT_OT_BLOCKS)
+			{
+				id = VT_ID_OT_COUT_BASE + VT_SECTIONS * (k - 1) + s;
+				height = VT_OT_CELL_H;
+			}
+			else if (k > VT_OT_BLOCKS)
+			{
+				id = VT_ID_OT_CSW_BASE + VT_SECTIONS * (k - 1 - VT_OT_BLOCKS) + s;
+				height = VT_OT_CELL_H;
+			}
+			budget--;
+			sending = ISOBUSvt->send_change_size_command(id, static_cast<uint16_t>(width), height);
+			if (sending)
+			{
+				VT_OtSizeStep[s] = k + 1;
+				if (VT_OtSizeStep[s] >= VT_OT_SIZED) VT_OtSizedW[s] = width;
+			}
 		}
 	}
 }
 
-// P5 E7: the staged row of the shown product: lists, the hold button, rows past the count hidden; a product that
-// can't be edited greyed (E5). 70 sends at most: a few scans
+// P5 E-R ER3: the page: soft keys (More with more than 4 products), the header for the section count, each shown
+// product's block (staged values), groups coloured, hold greyed where it can't act; work left over scans again soon
 void VT_ScanOutput(uint8_t& budget)
 {
-	uint8_t p = (VT_OtProduct < TCmaxRates) ? VT_OtProduct : 0;
-	TCrow& Row = TC_RowsEdit[p];
-	bool editable = p < TC_RateCount() && !TC_IsFan(p);
+	uint8_t shown = VT_OtShownCount();
+	if (VT_OtPage * VT_OT_BLOCKS >= shown) VT_OtPage = 0;
+	uint32_t skm = (shown > VT_OT_BLOCKS) ? VT_ID_SKM_OUTPUT_MORE : VT_ID_SKM_OUTPUT;
+	if (skm != VT_SentOtSkm && budget > 0)
+	{
+		budget--;
+		if (ISOBUSvt->send_change_softkey_mask(isobus::VirtualTerminalClient::MaskType::DataMask, VT_ID_MASK_OUTPUT, static_cast<uint16_t>(skm))) VT_SentOtSkm = skm;
+	}
 	uint8_t count = (TCset.SectionCount < VT_SECTIONS) ? TCset.SectionCount : VT_SECTIONS;
-	VT_SendNumber(VT_ID_OT_P_VAR, p, VT_SentOtProduct, budget);
-	VT_SendNumber(VT_ID_OT_PKEY_VAR, Row.ProductKey, VT_SentOtPKey, budget);
-	VT_SendNumber(VT_ID_OT_POUT_VAR, Row.ProductOutput, VT_SentOtPOut, budget);
-	VT_SendEnabled(VT_ID_OT_PKEY, editable, VT_SentOtPKeyEnabled, budget);
-	VT_SendEnabled(VT_ID_OT_POUT, editable, VT_SentOtPOutEnabled, budget);
-	VT_SendToggle(VT_ID_OT_HOLD_FILL, VT_SLOT_OT_HOLD, Row.Hold == 1, editable && TC_HoldAllowed(p, Row.ProductOutput), "Hold on", "Hold off", VT_SentOtHold, budget);
-	VT_SendShown(VT_ID_OT_HEAD2_CONTAINER, count > 8, VT_SentOtHead2Shown, budget);
+	int16_t colW = (count > 0) ? VT_OT_AREA / count : VT_OT_MAX_COL;
+	if (colW > VT_OT_MAX_COL) colW = VT_OT_MAX_COL;
+
+	// header: placed before it shows (as the run screen's sections)
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
-		bool shown = s < count;
-		VT_SendShown(VT_ID_OT_CONTAINER_BASE + s, shown, VT_SentOtShown[s], budget);
-		if (shown)
+		bool on = s < count;
+		if (on) VT_SendChildXY(VT_ID_MASK_OUTPUT, VT_ID_OT_HCOL_BASE + s, VT_OT_GUTTER + colW * s, 34, VT_SentOtHXY[s], budget);
+		VT_SendShown(VT_ID_OT_HCOL_BASE + s, on, VT_SentOtHShown[s], budget);
+		if (on) VT_SendNumber(VT_ID_OT_HWIDTH_VAR_BASE + s, VT_WidthOut(TCset.SectionWidthMm[s]), VT_SentOtHWidth[s], budget);
+	}
+
+	char text[TC_NameLength + 12];
+	for (uint8_t b = 0; b < VT_OT_BLOCKS; b++)
+	{
+		uint8_t p = VT_OtProductAt(VT_OtPage * VT_OT_BLOCKS + b);
+		bool used = (p != 0xFF);
+		VT_SendShown(VT_ID_OT_BLOCK_BASE + b, used, VT_SentOtBlockShown[b], budget);
+		if (used)
 		{
-			VT_SendNumber(VT_ID_OT_OUT_VAR_BASE + s, Row.Output[s] - 1u, VT_SentOtOut[s], budget);
-			VT_SendNumber(VT_ID_OT_KEY_VAR_BASE + s, Row.Key[s], VT_SentOtKey[s], budget);
-			VT_SendEnabled(VT_ID_OT_OUT_BASE + s, editable, VT_SentOtOutEnabled[s], budget);
-			VT_SendEnabled(VT_ID_OT_KEY_BASE + s, editable, VT_SentOtKeyEnabled[s], budget);
+			TCrow& Row = TC_RowsEdit[p];
+			VT_NameText(p, text, sizeof(text));
+			VT_Want(VT_SLOT_OT_NAME_BASE + b, text);
+			VT_SendNumber(VT_ID_OT_PKEY_VAR_BASE + b, Row.ProductKey, VT_SentOtPKey[b], budget);
+			VT_SendNumber(VT_ID_OT_POUT_VAR_BASE + b, Row.ProductOutput, VT_SentOtPOut[b], budget);
+			bool holdOk = TC_HoldAllowed(p, Row.ProductOutput);
+			VT_SendToggle(VT_ID_OT_HOLD_FILL_BASE + b, VT_SLOT_OT_HOLD_BASE + b, Row.Hold == 1, holdOk, "On", "Off", VT_SentOtHold[b], budget);
+			VT_SendSmallFontColour(VT_ID_OT_HOLD_FONT_BASE + b, holdOk ? VT_BLACK : VT_GREY, VT_SentOtHoldFont[b], budget);
+		}
+		uint8_t parity = 0;
+		for (uint8_t s = 0; s < VT_SECTIONS; s++)
+		{
+			uint8_t i = VT_SECTIONS * b + s;
+			bool on = used && s < count;
+			if (on) VT_SendChildXY(VT_ID_MASK_OUTPUT, VT_ID_OT_CELL_BASE + i, VT_OT_GUTTER + colW * s, 72 + 88 * b + 30, VT_SentOtCXY[i], budget);
+			VT_SendShown(VT_ID_OT_CELL_BASE + i, on, VT_SentOtCShown[i], budget);
+			if (on)
+			{
+				TCrow& Row = TC_RowsEdit[p];
+				if (s > 0 && Row.Output[s] != Row.Output[s - 1]) parity ^= 1;	// R3: a new group, the other colour
+				uint8_t colour = (parity == 0) ? VT_OT_AMBER : VT_OT_BLUE;
+				VT_SendNumber(VT_ID_OT_COUT_VAR_BASE + i, Row.Output[s], VT_SentOtCOut[i], budget);
+				VT_SendNumber(VT_ID_OT_CSW_VAR_BASE + i, Row.Key[s], VT_SentOtCSw[i], budget);
+				VT_SendBackground(VT_ID_OT_COUT_BASE + i, colour, VT_SentOtCOutColour[i], budget);
+				VT_SendBackground(VT_ID_OT_CSW_BASE + i, colour, VT_SentOtCSwColour[i], budget);
+			}
 		}
 	}
-	char text[TC_NameLength + 12];
-	for (uint8_t q = 0; q < TCmaxRates; q++)
-	{
-		VT_NameText(q, text, sizeof(text));
-		VT_Want(VT_SLOT_OT_NAME_BASE + q, text);
-	}
+	VT_SizeOutputColumns(count, colW, budget);
+	VT_Want(VT_SLOT_OT_UNIT, VT_DistanceImperial() ? "in" : "cm");
 	char note[VT_RL_NOTE_LENGTH + 1];
 	VT_OutputNote(note, sizeof(note));
 	VT_Want(VT_SLOT_OT_NOTE, (note[0] == 0) ? " " : note);	// " ": an empty text is never sent
+	if (budget == 0) VT_LastScan = millis() - VT_SCAN_MS + VT_OT_FAST_MS;	// more to send (a new layout): soon
+}
+
+// P5 ER4 / R5 / R5a: a typed number on the Output page, staged. Product switch / output 0-16 (0 = none); a cell's
+// output 1-16 changes that cell only, and a cell that joins another group's output takes its switch; a cell's switch
+// is set on every cell with its output (one switch per group, app decision 27)
+void VT_OnOutputNumber(uint16_t id, uint32_t value)
+{
+	uint8_t kind = 0;		// 1 product switch, 2 product output, 3 cell output, 4 cell switch
+	uint8_t idx = 0;
+	if (id >= VT_ID_OT_PKEY_BASE && id < VT_ID_OT_PKEY_BASE + VT_OT_BLOCKS) { kind = 1; idx = id - VT_ID_OT_PKEY_BASE; }
+	else if (id >= VT_ID_OT_PKEY_VAR_BASE && id < VT_ID_OT_PKEY_VAR_BASE + VT_OT_BLOCKS) { kind = 1; idx = id - VT_ID_OT_PKEY_VAR_BASE; }
+	else if (id >= VT_ID_OT_POUT_BASE && id < VT_ID_OT_POUT_BASE + VT_OT_BLOCKS) { kind = 2; idx = id - VT_ID_OT_POUT_BASE; }
+	else if (id >= VT_ID_OT_POUT_VAR_BASE && id < VT_ID_OT_POUT_VAR_BASE + VT_OT_BLOCKS) { kind = 2; idx = id - VT_ID_OT_POUT_VAR_BASE; }
+	else if (id >= VT_ID_OT_COUT_BASE && id < VT_ID_OT_COUT_BASE + VT_OT_BLOCKS * VT_SECTIONS) { kind = 3; idx = id - VT_ID_OT_COUT_BASE; }
+	else if (id >= VT_ID_OT_COUT_VAR_BASE && id < VT_ID_OT_COUT_VAR_BASE + VT_OT_BLOCKS * VT_SECTIONS) { kind = 3; idx = id - VT_ID_OT_COUT_VAR_BASE; }
+	else if (id >= VT_ID_OT_CSW_BASE && id < VT_ID_OT_CSW_BASE + VT_OT_BLOCKS * VT_SECTIONS) { kind = 4; idx = id - VT_ID_OT_CSW_BASE; }
+	else if (id >= VT_ID_OT_CSW_VAR_BASE && id < VT_ID_OT_CSW_VAR_BASE + VT_OT_BLOCKS * VT_SECTIONS) { kind = 4; idx = id - VT_ID_OT_CSW_VAR_BASE; }
+	if (kind != 0)
+	{
+		uint8_t b = (kind <= 2) ? idx : idx / VT_SECTIONS;
+		uint8_t s = (kind <= 2) ? 0 : idx % VT_SECTIONS;
+		uint8_t p = VT_OtProductAt(VT_OtPage * VT_OT_BLOCKS + b);
+		uint8_t count = (TCset.SectionCount < TCmaxSections) ? TCset.SectionCount : TCmaxSections;
+		const char* error = TC_SectionEditRefused();
+		if (error == nullptr && p == 0xFF) error = "No product";
+		if (error == nullptr && value > TC_MaxOutput) error = "0 to 16";
+		if (error == nullptr && kind == 3 && value < 1) error = "Output 1 to 16";
+		if (error != nullptr) VT_Refused(error);
+		else
+		{
+			TCrow& Row = TC_RowsEdit[p];
+			uint8_t v = static_cast<uint8_t>(value);
+			if (kind == 1) Row.ProductKey = v;
+			else if (kind == 2) Row.ProductOutput = v;
+			else if (kind == 3)
+			{
+				Row.Output[s] = v;
+				bool joined = false;
+				for (uint8_t t = 0; t < count && !joined; t++)
+				{
+					if (t != s && Row.Output[t] == v)
+					{
+						Row.Key[s] = Row.Key[t];
+						joined = true;
+					}
+				}
+			}
+			else
+			{
+				for (uint8_t t = 0; t < count; t++)
+				{
+					if (Row.Output[t] == Row.Output[s]) Row.Key[t] = v;
+				}
+			}
+			VT_OtEdited = true;
+			VT_Message("Press Save to keep");
+		}
+		VT_ForgetOutputValues();
+	}
 }
 
 // § 24 U2: the Sections page: the count, sections past it hidden, the widths (33 sends at most: two scans)
@@ -4076,12 +4339,7 @@ void VT_Scan()
 	VT_Want(VT_SLOT_M_TITLE, tankTitle);
 	snprintf(tankTitle, sizeof(tankTitle), "for %s?", text);
 	if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_RELAYS) snprintf(tankTitle, sizeof(tankTitle), "all to Section?");	// no product
-	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_OUTPUT)
-	{
-		char otName[TC_NameLength + 12];
-		VT_NameText(VT_OtProduct, otName, sizeof(otName));		// the Output page's product, not the selected one
-		snprintf(tankTitle, sizeof(tankTitle), "for %s?", otName);
-	}
+	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_OUTPUT) snprintf(tankTitle, sizeof(tankTitle), "for all products?");	// P5 R8
 	VT_Want(VT_SLOT_Q_LINE2, tankTitle);
 	const char* question = "Reset applied quantity";
 	if (VT_ConfirmAction == VT_CONFIRM_RESET_AREA) question = "Reset applied area";
@@ -4089,7 +4347,7 @@ void VT_Scan()
 	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_PID2) question = "Reset PID 2 to defaults";
 	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_MORE) question = "Reset More to defaults";
 	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_RELAYS) question = "Reset relays";
-	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_OUTPUT) question = "Reset output";
+	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_OUTPUT) question = "Reset outputs";
 	VT_Want(VT_SLOT_Q_LINE1, question);
 
 	// setup page
@@ -4447,7 +4705,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					{
 						TC_LoadRowsEdit();		// shows what is stored now
 						VT_OtEdited = false;
-						VT_ForgetOutputSent();
+						VT_ForgetOutputValues();
 						VT_Message("Output saved");
 					}
 				}
@@ -4554,7 +4812,13 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				}
 				break;
 			case VT_KEY_MORE:
-				if (TC_IsFan(r)) VT_Refused("A fan is monitor only");	// Fan_Monitor_Design.md
+				if (VT_ActiveMask == VT_ID_MASK_OUTPUT)
+				{
+					// P5 R9: the Output page's other view, products 5-6 (shown only with more than 4)
+					VT_OtPage = (VT_OtPage == 0) ? 1 : 0;
+					VT_ForgetOutputValues();
+				}
+				else if (TC_IsFan(r)) VT_Refused("A fan is monitor only");	// Fan_Monitor_Design.md
 				else
 				{
 					VT_ForgetSettingsSent();
@@ -4580,7 +4844,7 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			{
 				// PID, PID 2, More or Relays: the page it's on says which settings; no relay edits with master on
 				const char* error = (VT_ActiveMask == VT_ID_MASK_RELAYS) ? TC_SectionEditRefused() : nullptr;
-				if (VT_ActiveMask == VT_ID_MASK_OUTPUT) error = VT_OtEditRefused();	// P5 E4
+				if (VT_ActiveMask == VT_ID_MASK_OUTPUT) error = TC_SectionEditRefused();	// P5 R8
 				if (error != nullptr) VT_Refused(error);
 				else
 				{
@@ -4634,10 +4898,11 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				}
 				else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_OUTPUT)
 				{
-					// P5 E4: the shown product's row back to the default (cell s = output s + 1, key s + 1); staged
-					TC_DefaultEditRow(VT_OtProduct);
+					// P5 R8: every product's row back to the default (cell s = output s + 1, switch s + 1), as the
+					// Relays page's Reset; staged
+					for (uint8_t p = 0; p < TCmaxRates; p++) TC_DefaultEditRow(p);
 					VT_OtEdited = true;
-					VT_ForgetOutputSent();
+					VT_ForgetOutputValues();
 					VT_Message("Defaults: press Save to keep");
 				}
 				VT_ConfirmAction = VT_CONFIRM_NONE;
@@ -4655,11 +4920,11 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_ShowMask(VT_ID_MASK_SECTIONS);
 				break;
 			case VT_KEY_OUTPUT:
-				// P5 E3: the stored rows staged; the selected product shown (the first when it isn't in use)
+				// P5 E-R: the stored rows staged; products 1-4 shown
 				TC_LoadRowsEdit();
-				VT_OtProduct = (VT_Selected < TC_RateCount()) ? VT_Selected : 0;
+				VT_OtPage = 0;
 				VT_OtEdited = false;
-				VT_ForgetOutputSent();
+				VT_ForgetOutputValues();
 				VT_ShowMask(VT_ID_MASK_OUTPUT);
 				break;
 			}
@@ -4681,19 +4946,22 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 		TC_SilenceAlarms();			// § 28 Q6: every product now in alarm, until back in band
 		VT_LastScan = millis() - VT_SCAN_MS;
 	}
-	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_OT_HOLD)
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_OT_HOLD_BASE && event.objectID < VT_ID_OT_HOLD_BASE + VT_OT_BLOCKS)
 	{
-		// P5 E5: Sections hold, staged until Save; only where it can act (RC's HoldAllowed)
-		const char* error = VT_OtEditRefused();
-		if (error == nullptr && !TC_HoldAllowed(VT_OtProduct, TC_RowsEdit[VT_OtProduct].ProductOutput)) error = "Hold: needs a product output";
+		// P5 R6: block b's Sections hold, staged until Save; only where it can act (RC's HoldAllowed)
+		uint8_t b = static_cast<uint8_t>(event.objectID - VT_ID_OT_HOLD_BASE);
+		uint8_t p = VT_OtProductAt(VT_OtPage * VT_OT_BLOCKS + b);
+		const char* error = TC_SectionEditRefused();
+		if (error == nullptr && p == 0xFF) error = "No product";
+		if (error == nullptr && !TC_HoldAllowed(p, TC_RowsEdit[p].ProductOutput)) error = "Hold: needs a product output";
 		if (error != nullptr) VT_Refused(error);
 		else
 		{
-			TC_RowsEdit[VT_OtProduct].Hold = (TC_RowsEdit[VT_OtProduct].Hold == 1) ? 0 : 1;
+			TC_RowsEdit[p].Hold = (TC_RowsEdit[p].Hold == 1) ? 0 : 1;
 			VT_OtEdited = true;
 			VT_Message("Press Save to keep");
 		}
-		VT_SentOtHold = VT_UNSENT;
+		VT_SentOtHold[b] = VT_UNSENT;
 		VT_LastScan = millis() - VT_SCAN_MS;
 	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_W_COPY)
@@ -4807,7 +5075,7 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_SECTION_BUTTON_BASE && event.objectID < VT_ID_SECTION_BUTTON_BASE + VT_SECTIONS)
 	{
 		uint8_t s = static_cast<uint8_t>(event.objectID - VT_ID_SECTION_BUTTON_BASE);
-		if (!TC_SetKey(s, !TC_KeySwitchOn(s))) VT_Refused("No such key");	// P5 C7: key s + 1
+		if (!TC_SetKey(s, !TC_KeySwitchOn(s))) VT_Refused("No such switch");	// P5 C7: switch s + 1 (R11: the word is switch)
 		VT_LastScan = millis() - VT_SCAN_MS;	// the new colour at once
 	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_O_ROW_BASE && event.objectID < VT_ID_O_ROW_BASE + 20 * VT_ROWS)
@@ -4975,39 +5243,9 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 		else VT_Refused("Section 1 to 16");
 		VT_SentRlSec[i] = VT_UNSENT;
 	}
-	else if (event.objectID == VT_ID_OT_P_LIST || event.objectID == VT_ID_OT_P_VAR)
+	else if (event.objectID >= VT_ID_OT_PKEY_BASE && event.objectID < VT_ID_OT_CSW_VAR_BASE + VT_OT_BLOCKS * VT_SECTIONS)
 	{
-		// P5 E3: another product's staged row (nothing is lost: every product's row stays staged until Save)
-		if (event.value < TCmaxRates) VT_OtProduct = static_cast<uint8_t>(event.value);
-		VT_ForgetOutputSent();
-	}
-	else if (event.objectID == VT_ID_OT_PKEY || event.objectID == VT_ID_OT_PKEY_VAR || event.objectID == VT_ID_OT_POUT || event.objectID == VT_ID_OT_POUT_VAR
-		|| (event.objectID >= VT_ID_OT_OUT_BASE && event.objectID < VT_ID_OT_OUT_BASE + VT_SECTIONS)
-		|| (event.objectID >= VT_ID_OT_OUT_VAR_BASE && event.objectID < VT_ID_OT_OUT_VAR_BASE + VT_SECTIONS)
-		|| (event.objectID >= VT_ID_OT_KEY_BASE && event.objectID < VT_ID_OT_KEY_BASE + VT_SECTIONS)
-		|| (event.objectID >= VT_ID_OT_KEY_VAR_BASE && event.objectID < VT_ID_OT_KEY_VAR_BASE + VT_SECTIONS))
-	{
-		// P5 E3: the product key, product output, or a cell's output or key, staged until Save. Refused (E5): the list
-		// goes back to the staged value
-		const char* error = VT_OtEditRefused();
-		if (error != nullptr) VT_Refused(error);
-		else if (event.value < VT_OT_ITEMS)
-		{
-			uint16_t id = event.objectID;
-			uint8_t v = static_cast<uint8_t>(event.value);
-			bool changed = true;
-			if (id == VT_ID_OT_PKEY || id == VT_ID_OT_PKEY_VAR) TC_RowsEdit[VT_OtProduct].ProductKey = v;
-			else if (id == VT_ID_OT_POUT || id == VT_ID_OT_POUT_VAR) TC_RowsEdit[VT_OtProduct].ProductOutput = v;
-			else if (id >= VT_ID_OT_KEY_BASE) TC_RowsEdit[VT_OtProduct].Key[(id >= VT_ID_OT_KEY_VAR_BASE) ? id - VT_ID_OT_KEY_VAR_BASE : id - VT_ID_OT_KEY_BASE] = v;
-			else if (v < TC_MaxOutput) TC_RowsEdit[VT_OtProduct].Output[(id >= VT_ID_OT_OUT_VAR_BASE) ? id - VT_ID_OT_OUT_VAR_BASE : id - VT_ID_OT_OUT_BASE] = v + 1;	// list index 0 = output 1
-			else changed = false;
-			if (changed)
-			{
-				VT_OtEdited = true;
-				VT_Message("Press Save to keep");
-			}
-		}
-		VT_ForgetOutputSent();
+		VT_OnOutputNumber(event.objectID, event.value);		// P5 ER4
 	}
 	else
 	{
