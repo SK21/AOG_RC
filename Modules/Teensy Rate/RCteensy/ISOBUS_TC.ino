@@ -965,11 +965,13 @@ void TC_TankUpdate(bool force)
 		for (uint8_t r = 0; r < TC_RateCount(); r++)
 		{
 			uint32_t pulses = Sensor[r].TotalPulses;
-			if (!TC_TankSeeded[r] || pulses < TC_TankLastPulses[r])
+			bool reset = TC_TankSeeded[r] && pulses < TC_TankLastPulses[r];
+			if (!TC_TankSeeded[r] || reset)
 			{
 				TC_TankSeeded[r] = true;		// first pass, or the count was reset: count from here
 				TC_TankLastPulses[r] = pulses;
-				if (pulses < TC_NotAppliedPulses[r]) TC_NotAppliedPulses[r] = 0;	// the count was reset
+				// the count was reset: always clear, also when flow since the reset has passed the old left-out count (8m)
+				if (reset || pulses < TC_NotAppliedPulses[r]) TC_NotAppliedPulses[r] = 0;
 			}
 			else if (pulses != TC_TankLastPulses[r])
 			{
