@@ -102,14 +102,17 @@ const uint16_t TC_PrimeMaxTimeS = 300;
 const float TC_PrimeMinEndKmh = 0.3f;
 const float TC_PrimeMaxEndKmh = 5.0f;
 // relay types (ISOBUS_Relay_Types_Design.md § 3): RC's RelayTypes values (Props.cs), the ones the board offers
-const uint8_t TC_RLY_SECTION = 0;		// its section on
-const uint8_t TC_RLY_SLAVE = 1;			// any section on
+// P5 F1 (relay plan R4): the app's form, RC's RelayTypes codes. "Section" is now Output n (RelaySection = n - 1)
+const uint8_t TC_RLY_SECTION = 0;		// Output: its output on
+const uint8_t TC_RLY_SLAVE = 1;			// Slave: any output on
 const uint8_t TC_RLY_MASTER = 2;		// master on
 const uint8_t TC_RLY_POWER = 3;			// always
-const uint8_t TC_RLY_INV_SECTION = 4;	// its section off
+const uint8_t TC_RLY_INV_SECTION = 4;	// Output + Invert: its output off
 const uint8_t TC_RLY_NONE = 11;			// never
-const uint8_t TC_RLY_INV_MASTER = 12;	// master off
-const uint8_t TC_RLY_BYPASS = 13;		// no section on
+const uint8_t TC_RLY_INV_MASTER = 12;	// Master + Invert: master off
+const uint8_t TC_RLY_BYPASS = 13;		// Slave + Invert: no output on
+const uint8_t TC_RLY_MAIN = 14;			// Main Valve (RC's FlowMaster): master on, and in auto moving or priming
+const uint8_t TC_RLY_INV_MAIN = 15;		// Main Valve + Invert
 const uint8_t TC_RELAYS = 16;
 // pressure (VT_Pressure_Design.md § 3.1): the unit setting, the internal unit is kPa
 const uint8_t TC_PRESS_AUTO = 0;
@@ -263,40 +266,14 @@ uint8_t TC_DrivenHi = 0;
 bool TC_RelayTypeValid(uint8_t Type)
 {
 	bool Result = (Type == TC_RLY_SECTION || Type == TC_RLY_SLAVE || Type == TC_RLY_MASTER || Type == TC_RLY_POWER
-		|| Type == TC_RLY_INV_SECTION || Type == TC_RLY_NONE || Type == TC_RLY_INV_MASTER || Type == TC_RLY_BYPASS);
+		|| Type == TC_RLY_INV_SECTION || Type == TC_RLY_NONE || Type == TC_RLY_INV_MASTER || Type == TC_RLY_BYPASS
+		|| Type == TC_RLY_MAIN || Type == TC_RLY_INV_MAIN);
 	return Result;
 }
 
-// § 3: each relay from its type, master and the section bits (bit s = section s on; 0 with master off). Sections
-// past the count are never on: a Section relay there stays off, an Invert_Section relay on.
-void TC_RelayOutputs(bool Master, uint16_t Sections, uint8_t& Lo, uint8_t& Hi)
-{
-	uint16_t Out = 0;
-	bool AnyOn = (Sections != 0);
-	for (uint8_t i = 0; i < TC_RELAYS; i++)
-	{
-		bool SectionOn = (TCset.RelaySection[i] < TCmaxSections) && bitRead(Sections, TCset.RelaySection[i]);
-		bool On = false;
-		switch (TCset.RelayType[i])
-		{
-		case TC_RLY_SECTION: On = SectionOn; break;
-		case TC_RLY_SLAVE: On = AnyOn; break;
-		case TC_RLY_MASTER: On = Master; break;
-		case TC_RLY_POWER: On = true; break;
-		case TC_RLY_INV_SECTION: On = !SectionOn; break;
-		case TC_RLY_INV_MASTER: On = !Master; break;
-		case TC_RLY_BYPASS: On = !AnyOn; break;
-		default: On = false; break;		// None
-		}
-		if (On) Out |= static_cast<uint16_t>(1U << i);
-	}
-	Lo = Out & 0xFF;
-	Hi = (Out >> 8) & 0xFF;
-}
-
-// as RC's Renumber (clsRelays.Renumber): from relay Start, every Section and Invert_Section relay gets the next
-// section in relay order, starting at relay Start's own; one past section 16 becomes None. Works on the page's
-// staged copies.
+// as RC's Renumber (clsRelays.Renumber): from relay Start, every Output relay (with or without Invert) gets the next
+// output in relay order, starting at relay Start's own; one past output 16 becomes None. Works on the page's staged
+// copies.
 void TC_RenumberRelays(uint8_t* Types, uint8_t* Sections, uint8_t Start)
 {
 	if (Start < TC_RELAYS)
@@ -1203,6 +1180,65 @@ bool TC_OutputOn(uint8_t Out)
 		Result = ProductPart || CellPart;
 	}
 	return Result;
+}
+
+// output Out (1-16) during a calibration run: used by a calibrating product (a cell within the count, or its product
+// output), whatever the switches say (as every section was on)
+bool TC_CalOutputOn(uint8_t Out)
+{
+	bool Result = false;
+	for (uint8_t p = 0; p < TCmaxRates && !Result; p++)
+	{
+		if (TC_CalRunP[p] && TC_RowUsed(p))
+		{
+			const TCrow& Row = TCrw.Row[p];
+			Result = (Row.ProductOutput == Out);
+			for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections && !Result; s++) Result = (Row.Output[s] == Out);
+		}
+	}
+	return Result;
+}
+
+// P5 F2 (relay plan R4, design 3.5): each relay from its type and the outputs (TC_OutputOn: the Output page's rows, the
+// app's rules). Live false = comm loss: master off, no output on (the inverted relays on, as RC's set). Called from
+// CheckRelays (Relays.ino).
+void TC_RelayOutputs(bool Live, uint8_t& Lo, uint8_t& Hi)
+{
+	uint32_t Outs = 0;			// bit n = output n on
+	bool Master = Live && MasterOn;
+	if (Live)
+	{
+		for (uint8_t n = 1; n <= TC_MaxOutput; n++)
+		{
+			bool On = TC_CalRunning ? TC_CalOutputOn(n) : TC_OutputOn(n);
+			if (On) Outs |= (1UL << n);
+		}
+	}
+	bool AnyOn = (Outs != 0);
+	// the app's FlowMaster: master on, and in auto moving or priming (a calibration run counts as priming)
+	bool Main = Master && (!TC_AutoSections || SPEED_GetKmh() > 0.1f || TC_PrimeOn || TC_CalRunning);
+	uint16_t Out = 0;
+	for (uint8_t i = 0; i < TC_RELAYS; i++)
+	{
+		bool OutputOn = (TCset.RelaySection[i] < TC_MaxOutput) && (Outs & (1UL << (TCset.RelaySection[i] + 1))) != 0;
+		bool On = false;
+		switch (TCset.RelayType[i])
+		{
+		case TC_RLY_SECTION: On = OutputOn; break;
+		case TC_RLY_INV_SECTION: On = !OutputOn; break;
+		case TC_RLY_SLAVE: On = AnyOn; break;
+		case TC_RLY_BYPASS: On = !AnyOn; break;
+		case TC_RLY_MASTER: On = Master; break;
+		case TC_RLY_INV_MASTER: On = !Master; break;
+		case TC_RLY_MAIN: On = Main; break;
+		case TC_RLY_INV_MAIN: On = !Main; break;
+		case TC_RLY_POWER: On = true; break;
+		default: On = false; break;		// None
+		}
+		if (On) Out |= static_cast<uint16_t>(1U << i);
+	}
+	Lo = Out & 0xFF;
+	Hi = (Out >> 8) & 0xFF;
 }
 
 // the Output page's Save (design 3.6): every product's staged row, refused with master on or a calibration run
@@ -2988,7 +3024,7 @@ const char* TC_SetRelays(const uint8_t* Types, const uint8_t* Sections)
 		for (uint8_t i = 0; i < TC_RELAYS && Result == nullptr; i++)
 		{
 			if (!TC_RelayTypeValid(Types[i])) Result = "Unknown relay type";
-			else if (Sections[i] >= TCmaxSections) Result = "Section 1 to 16";
+			else if (Sections[i] >= TC_MaxOutput) Result = "Output 1 to 16";
 		}
 		if (Result == nullptr)
 		{

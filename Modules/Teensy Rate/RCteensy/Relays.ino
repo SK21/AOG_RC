@@ -21,17 +21,17 @@ void CheckRelays()
 	}
 
 #if ISOBUS_ENABLED
-	// the board's own relay types (ISOBUS_Relay_Types_Design.md): RC's 32501 isn't sent in ISOBUS mode.
-	// Comm loss = master off, no section on: Bypass, Invert_Section, Invert_Master and Power on (RC's set).
+	// the board's own relay types (ISOBUS_Relay_Types_Design.md, P5 F2: from the outputs): RC's 32501 isn't sent in
+	// ISOBUS mode. Comm loss = master off, no output on: the inverted relays and Power on (RC's set).
 	if (Connected)
 	{
-		TC_RelayOutputs(MasterOn, static_cast<uint16_t>(RelayLo | (RelayHi << 8)), NewLo, NewHi);
+		TC_RelayOutputs(true, NewLo, NewHi);
 		TC_DrivenLo = RelayLo;
 		TC_DrivenHi = RelayHi;
 	}
 	else
 	{
-		TC_RelayOutputs(false, 0, NewLo, NewHi);
+		TC_RelayOutputs(false, NewLo, NewHi);
 		TC_DrivenLo = 0;
 		TC_DrivenHi = 0;
 	}
