@@ -261,6 +261,8 @@ const uint16_t VT_ID_RL_INV_TEXT_BASE = 4780;
 const uint16_t VT_ID_RL_INV_FILL_BASE = 4800;
 const uint16_t VT_ID_RL_INV_FACE_BASE = 4820;	// to 4835
 const uint8_t VT_KEYCODE_RL_INV = 98;
+const uint16_t VT_ID_RL_NUMBTN_BASE = 4840;	// + i, the relay number as a flat button: a tap shows its hint (P5 F7), to 4855
+const uint8_t VT_KEYCODE_RL_NUM = 99;
 const int16_t VT_RL_TYPE_W = 100;				// "Main Valve" in the 8 x 12 font
 const int16_t VT_RL_INV_W = 48;
 const uint8_t VT_RL_TYPES = 6;
@@ -749,7 +751,7 @@ bool VT_PrEdited = false;		// a staged value differs from the stored one
 uint8_t VT_RlType[TC_RELAYS];
 uint8_t VT_RlSection[TC_RELAYS];
 bool VT_RlEdited = false;
-uint8_t VT_RlLastRow = 0;		// the row changed last: Renumber starts there (RC's current row)
+uint8_t VT_RlLastRow = 0;		// the row changed or tapped last: Renumber starts there (RC's current row), its hint shows
 uint8_t VT_OtPage = 0;			// P5 R9: 0 = products 1-4 that follow sections, 1 = 5-6
 bool VT_OtEdited = false;
 uint32_t VT_SentOtSkm;
@@ -773,6 +775,7 @@ uint32_t VT_SentRlType[TC_RELAYS];
 uint32_t VT_SentRlSec[TC_RELAYS];
 uint32_t VT_SentRlSecShown[TC_RELAYS];
 uint32_t VT_SentRlInv[TC_RELAYS];
+uint32_t VT_SentRlNum[TC_RELAYS];
 // Prime page (Prime_Isobus_Design.md V4): the staged settings, Save keeps them; numbers as the page shows them
 float VT_PmEdit[VT_PM_FIELDS];	// %, km/h, s, km/h (stored units)
 uint8_t VT_PmEndOnMove = 0;
@@ -1744,7 +1747,7 @@ FLASHMEM void VT_BuildRelays()
 	for (uint8_t i = 0; i < TC_RELAYS; i++)
 	{
 		const VT_Child row[] = {
-			{ static_cast<uint16_t>(VT_ID_RL_NUMBER_BASE + i), 0, 6 + VT_FRAME },
+			{ static_cast<uint16_t>(VT_ID_RL_NUMBTN_BASE + i), 0, VT_FRAME },
 			{ VT_ID_FRAME_RL_TYPE, 26, 0 },
 			{ static_cast<uint16_t>(VT_ID_RL_TYPE_BASE + i), 26 + VT_FRAME, VT_FRAME },
 			{ static_cast<uint16_t>(VT_ID_RL_INV_BASE + i), 134, VT_FRAME },
@@ -1752,6 +1755,8 @@ FLASHMEM void VT_BuildRelays()
 		w.Container(VT_ID_RL_CONTAINER_BASE + i, 186 + 44 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, row, 5);
 		char number[3];
 		snprintf(number, sizeof(number), "%u", i + 1);
+		// the number is a flat button on the page's colour (no border): a tap shows its hint; white = the hint's row
+		w.Button(VT_ID_RL_NUMBTN_BASE + i, 24, 28, VT_KEYCODE_RL_NUM, VT_ID_RL_NUMBER_BASE + i, 0, 4);
 		w.OutputString(VT_ID_RL_NUMBER_BASE + i, 24, 20, VT_ID_FONT_NORMAL, 2, number, VT_RIGHT_MIDDLE);
 		w.InputList(VT_ID_RL_TYPE_BASE + i, VT_RL_TYPE_W, 28, VT_ID_RL_TYPE_VAR_BASE + i, VT_ID_RL_ITEM_BASE, VT_RL_TYPES);
 		w.NumberVariable(VT_ID_RL_TYPE_VAR_BASE + i);
@@ -2608,6 +2613,7 @@ void VT_ForgetRelaysSent()
 		VT_SentRlSec[i] = VT_UNSENT;
 		VT_SentRlSecShown[i] = VT_UNSENT;
 		VT_SentRlInv[i] = VT_UNSENT;
+		VT_SentRlNum[i] = VT_UNSENT;
 	}
 }
 
@@ -3557,6 +3563,7 @@ void VT_ScanRelays(uint8_t& budget)
 	{
 		bool uses = VT_RlUsesSection(VT_RlType[i]);
 		VT_SendNumber(VT_ID_RL_TYPE_VAR_BASE + i, VT_RlIndexOfType(VT_RlType[i]), VT_SentRlType[i], budget);
+		VT_SendBackground(VT_ID_RL_NUMBTN_BASE + i, (i == VT_RlLastRow) ? VT_WHITE : VT_SILVER, VT_SentRlNum[i], budget);
 		VT_SendToggle(VT_ID_RL_INV_FILL_BASE + i, VT_SLOT_RL_INV_BASE + i, VT_RlInvertOn(VT_RlType[i]), VT_RlCanInvert(VT_RlType[i]), "On", "Off", VT_SentRlInv[i], budget);
 		VT_SendShown(VT_ID_RL_SEC_CONTAINER_BASE + i, uses, VT_SentRlSecShown[i], budget);
 		if (uses) VT_SendNumber(VT_ID_RL_SEC_VAR_BASE + i, VT_RlSection[i] + 1u, VT_SentRlSec[i], budget);
@@ -5102,6 +5109,12 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_ALARM_BUTTON)
 	{
 		TC_SilenceAlarms();			// § 28 Q6: every product now in alarm, until back in band
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_RL_NUMBTN_BASE && event.objectID < VT_ID_RL_NUMBTN_BASE + TC_RELAYS)
+	{
+		// P5 F7: a relay number tapped: its hint shows, and Renumber starts there (RC's current row); nothing changes
+		VT_RlLastRow = static_cast<uint8_t>(event.objectID - VT_ID_RL_NUMBTN_BASE);
 		VT_LastScan = millis() - VT_SCAN_MS;
 	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_RL_INV_BASE && event.objectID < VT_ID_RL_INV_BASE + TC_RELAYS)
