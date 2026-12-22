@@ -2970,24 +2970,25 @@ void VT_SendSectionX(uint16_t mask, uint8_t s, uint32_t x, uint32_t& sent, uint8
 // sections and the speed / width line: on the run page and the product page (user 2026-12-06)
 void VT_ScanFooter(uint8_t& budget)
 {
-	// sections: red = switched off on the VT, green = output driven, grey = switched on, not driven (Q3 of § 17)
-	uint16_t driven = TC_DrivenLo | (static_cast<uint16_t>(TC_DrivenHi) << 8);	// sections, not relays (ISOBUS_Relay_Types_Design.md)
-	uint8_t sectionCount = (TCset.SectionCount < VT_SECTIONS) ? TCset.SectionCount : VT_SECTIONS;
+	// keys (P5 C7, Board_Product_Rows_Design.md 5.2-5.3): 1 to the highest key used; red = switched off, green = on and
+	// something it switches is on, grey = on, nothing it switches on (as Q3 of § 17 with one key per section)
+	uint8_t keyCount = TC_KeyCount();
+	if (keyCount > VT_SECTIONS) keyCount = VT_SECTIONS;
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
-		bool shown = s < sectionCount;
+		bool shown = s < keyCount;
 		if (shown)
 		{
 			// centred row (user 2026-12-06): moved before it shows, so it doesn't jump. Not sent = shown where it was;
 			// the next scan sends it (the budget is per scan). Both pages, so a page opened later is already right.
-			uint32_t x = static_cast<uint32_t>(VT_SectionX(sectionCount, s));
+			uint32_t x = static_cast<uint32_t>(VT_SectionX(keyCount, s));
 			VT_SendSectionX(VT_ID_MASK, s, x, VT_SentSectionX[s], budget);
 			VT_SendSectionX(VT_ID_MASK_PRODUCT, s, x, VT_SentSectionPX[s], budget);
 		}
 		VT_SendShown(VT_ID_SECTION_CONTAINER_BASE + s, shown, VT_SentSectionShown[s], budget);
 		if (shown)
 		{
-			uint8_t colour = !TC_SectionSwitchOn(s) ? VT_RED : (bitRead(driven, s) ? VT_GREEN : VT_GREY);
+			uint8_t colour = !TC_KeySwitchOn(s) ? VT_RED : (TC_KeyAnyOn(s + 1) ? VT_GREEN : VT_GREY);
 			VT_SendColour(VT_ID_SECTION_FILL_BASE + s, colour, VT_SentSectionColour[s], budget);
 		}
 	}
@@ -4450,7 +4451,7 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_SECTION_BUTTON_BASE && event.objectID < VT_ID_SECTION_BUTTON_BASE + VT_SECTIONS)
 	{
 		uint8_t s = static_cast<uint8_t>(event.objectID - VT_ID_SECTION_BUTTON_BASE);
-		if (!TC_SetSectionSwitch(s, !TC_SectionSwitchOn(s))) VT_Refused("No such section");
+		if (!TC_SetKey(s, !TC_KeySwitchOn(s))) VT_Refused("No such key");	// P5 C7: key s + 1
 		VT_LastScan = millis() - VT_SCAN_MS;	// the new colour at once
 	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID >= VT_ID_O_ROW_BASE && event.objectID < VT_ID_O_ROW_BASE + 20 * VT_ROWS)

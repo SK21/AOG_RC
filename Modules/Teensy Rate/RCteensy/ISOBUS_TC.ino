@@ -328,7 +328,7 @@ byte TC_SectionLo = 0;					// Terminal mode: the TC's sections, driven while mas
 byte TC_SectionHi = 0;
 // Terminal mode, the operator's section switches (Group3_Step2 design § 17, batch 15b), RAM only: back to
 // all on + auto at power-up and on a mode change, kept through a TC loss or join (Q2)
-uint16_t TC_SectionSwitchOff = 0;		// a 1 = section switched off on the VT: held off on the board and in AOG
+uint16_t TC_KeyOff = 0;				// bit k - 1 = run screen key k switched off (P5 C1; was one per section). RAM only
 bool TC_AutoSections = true;			// true = auto: the TC's sections; false = manual: every section switched on
 										// (DDI 160, Board_Auto_Manual_Sections_Design.md); the last change wins, VT key or TC
 uint8_t TC_AutoSecByTC = 0;				// the TC changed it: 1 to auto, 2 to manual, until the VT shows it (V2); 0 = none
@@ -1014,7 +1014,7 @@ void TC_SaveRows()
 bool TC_KeyOn(uint8_t k)
 {
 	bool Result = true;
-	if (k >= 1 && k <= TC_MaxKey) Result = !bitRead(TC_SectionSwitchOff, k - 1);
+	if (k >= 1 && k <= TC_MaxKey) Result = !bitRead(TC_KeyOff, k - 1);
 	return Result;
 }
 
@@ -1080,6 +1080,68 @@ bool TC_SectionAllowed(uint8_t s)
 		if (TC_RowUsed(p)) Result = TC_KeyOn(TCrw.Row[p].Key[s]) && TC_KeyOn(TCrw.Row[p].ProductKey);
 	}
 	return Result;
+}
+
+// the sections that may come on, as bits (TC_SectionAllowed over the section count)
+uint16_t TC_AllowedSections()
+{
+	uint16_t Result = 0;
+	for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
+	{
+		if (TC_SectionAllowed(s)) Result |= static_cast<uint16_t>(1U << s);
+	}
+	return Result;
+}
+
+// the run screen's keys (design 5.2): 1 to the highest key a product that follows sections uses (cells or product
+// key); the default rows give the section count
+uint8_t TC_KeyCount()
+{
+	uint8_t Result = 0;
+	for (uint8_t p = 0; p < TCmaxRates; p++)
+	{
+		if (TC_RowUsed(p))
+		{
+			if (TCrw.Row[p].ProductKey > Result) Result = TCrw.Row[p].ProductKey;
+			for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
+			{
+				if (TCrw.Row[p].Key[s] > Result) Result = TCrw.Row[p].Key[s];
+			}
+		}
+	}
+	return Result;
+}
+
+// key index i (0-based) switched on
+bool TC_KeySwitchOn(uint8_t i)
+{
+	return (i < TC_MaxKey) && !bitRead(TC_KeyOff, i);
+}
+
+// something key k (1-16) switches is on (design 5.3, green): a cell with key k on, or a product with product key k
+// applying
+bool TC_KeyAnyOn(uint8_t k)
+{
+	bool Result = false;
+	for (uint8_t p = 0; p < TCmaxRates && !Result; p++)
+	{
+		if (TC_RowUsed(p))
+		{
+			if (TCrw.Row[p].ProductKey == k) Result = TC_ProductApplying(p);
+			for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections && !Result; s++)
+			{
+				if (TCrw.Row[p].Key[s] == k) Result = TC_CellOn(p, s);
+			}
+		}
+	}
+	return Result;
+}
+
+// keys past the key count are cleared (a key that comes back starts on)
+void TC_TrimKeys()
+{
+	uint8_t Count = TC_KeyCount();
+	if (Count < 16) TC_KeyOff &= static_cast<uint16_t>((1U << Count) - 1);
 }
 
 // Sections hold can act for product p with product output ProductOutput: a product output, or a control type the
@@ -1155,6 +1217,8 @@ const char* TC_SaveRowsEdit()
 			TC_StoreCheckedRow(p, TC_RowsEdit[p].Output, TC_RowsEdit[p].Key, TC_RowsEdit[p].ProductKey, TC_RowsEdit[p].ProductOutput, TC_RowsEdit[p].Hold);
 		}
 		TC_SaveRows();
+		TC_TrimKeys();
+		TC_LinkChanged = true;		// the sections allowed may have changed
 		Serial.println(F("TC: output rows saved"));
 	}
 	return Result;
@@ -2379,7 +2443,7 @@ bool TC_SendMasterToTC()
 		// bytes 4-7: section switches, 2 bits each: 0 auto, 1 off, 2 on (manual sections)
 		for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
 		{
-			uint8_t state = !TC_SectionSwitchOn(s) ? 1 : (TC_AutoSections ? 0 : 2);
+			uint8_t state = !TC_SectionAllowed(s) ? 1 : (TC_AutoSections ? 0 : 2);	// off: no product can use it (P5 C4)
 			data[4 + s / 4] |= static_cast<uint8_t>(state << (2 * (s % 4)));
 		}
 		Result = isobus::CANNetworkManager::CANNetwork.send_can_message(TC_PGN_PROPRIETARY_A, data, sizeof(data), ISOBUSicf, ISOBUStcPartner);
@@ -2473,7 +2537,7 @@ void TC_SwitchedSections(byte& Lo, byte& Hi)
 {
 	uint16_t Wanted = static_cast<uint16_t>(TC_SectionLo | (static_cast<uint16_t>(TC_SectionHi) << 8));
 	if (!TC_AutoSections) Wanted = (TCset.SectionCount >= 16) ? 0xFFFF : static_cast<uint16_t>((1U << TCset.SectionCount) - 1);
-	Wanted &= static_cast<uint16_t>(~TC_SectionSwitchOff);
+	Wanted &= TC_AllowedSections();		// a section some product's keys allow (P5 C2)
 	Lo = Wanted & 0xFF;
 	Hi = (Wanted >> 8) & 0xFF;
 }
@@ -2506,7 +2570,7 @@ uint8_t TC_PrimeEndReason = TC_PRIME_END_NONE;	// why it ended last, until the V
 uint16_t TC_PrimeSections()
 {
 	uint16_t all = (TCset.SectionCount >= 16) ? 0xFFFF : static_cast<uint16_t>((1U << TCset.SectionCount) - 1);
-	return all & static_cast<uint16_t>(~TC_SectionSwitchOff);
+	return all & TC_AllowedSections();		// P5 C2
 }
 
 // § 12 B6: the width of the sections prime turns on, m (a bypass prime's target: the flow they'll need when they open)
@@ -2732,26 +2796,22 @@ void TC_GateSections()
 	RelayHi = (on >> 8) & 0xFF;
 }
 
-bool TC_SectionSwitchOn(uint8_t s)
-{
-	return (s < TCmaxSections) && !bitRead(TC_SectionSwitchOff, s);
-}
-
-// section s (0-15) switched on / off on the VT. Off: held off on the board at once
-// and in AOG; on: back to AOG's auto, or turned on in AOG with manual sections (Q1: the board waits for AOG)
-bool TC_SetSectionSwitch(uint8_t s, bool On)
+// key i (0-based) switched on / off on the VT (P5 C1): every cell and product key with key i + 1 follows it. Off: held
+// off on the board at once, and a section no product can use then is off in AOG; on: back to AOG's auto, or turned on
+// in AOG with manual sections (Q1: the board waits for AOG)
+bool TC_SetKey(uint8_t i, bool On)
 {
 	bool Result = false;
-	if (s >= TCset.SectionCount)
+	if (i >= TC_KeyCount())
 	{
-		Serial.println(F("TC: no such section"));
+		Serial.println(F("TC: no such key"));
 	}
 	else
 	{
-		if (On) bitClear(TC_SectionSwitchOff, s); else bitSet(TC_SectionSwitchOff, s);
+		if (On) bitClear(TC_KeyOff, i); else bitSet(TC_KeyOff, i);
 		TC_LinkChanged = true;
-		Serial.print(F("TC: section "));
-		Serial.print(s + 1);
+		Serial.print(F("TC: key "));
+		Serial.print(i + 1);
 		Serial.println(On ? F(" switched on") : F(" switched off"));
 		Result = true;
 	}
@@ -2781,8 +2841,8 @@ const char* TC_SetSectionCount(uint8_t Count)
 		else if (Count != TCset.SectionCount)
 		{
 			TCset.SectionCount = Count;
-			// the operator's off switches above the new count are cleared (a later larger count starts them on)
-			if (Count < 16) TC_SectionSwitchOff &= static_cast<uint16_t>((1U << Count) - 1);
+			// keys past the new key count are cleared (a later larger count starts them on)
+			TC_TrimKeys();
 			TC_LinkChanged = true;
 			TC_GeometryChanged();
 			Serial.print(F("TC: section count "));
@@ -4010,7 +4070,8 @@ void TC_PrintStatus()
 	Serial.print(F(", switches 1-"));
 	Serial.print(TCset.SectionCount);
 	Serial.print(F(": "));
-	for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++) Serial.print(TC_SectionSwitchOn(s) ? F("1") : F("0"));
+	Serial.print(F(" keys "));
+	for (uint8_t i = 0; i < TC_KeyCount(); i++) Serial.print(TC_KeySwitchOn(i) ? F("1") : F("0"));
 	Serial.print(F(", TC asks 0x"));
 	Serial.print(TC_SectionHi, HEX);
 	Serial.print(F(" "));
@@ -4261,7 +4322,7 @@ void TC_SerialCommands()
 				else if (Cmd == 's' && Len > 1 && atoi(Line + 1) >= 1)
 				{
 					uint8_t s = static_cast<uint8_t>(atoi(Line + 1) - 1);
-					TC_SetSectionSwitch(s, !TC_SectionSwitchOn(s));
+					TC_SetKey(s, !TC_KeySwitchOn(s));	// s<n>: key n (P5 C6)
 				}
 				else if (Cmd == 'S')
 				{
