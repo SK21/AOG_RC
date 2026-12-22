@@ -264,7 +264,6 @@ const uint16_t VT_ID_SKM_OUTPUT = 1118;			// Home, Save, Reset, Back
 const uint16_t VT_ID_SKM_OUTPUT_MORE = 1119;	// ... and More, with more than 4 products (R9)
 const uint16_t VT_ID_OT_TITLE = 4300;
 const uint16_t VT_ID_OT_HEAD_SEC = 4301;		// "Sec" left of the header
-const uint16_t VT_ID_OT_HEAD_UNIT = 4302;		// "Width (cm)" / "Width (in)" under it (slot)
 const uint16_t VT_ID_OT_LBL_OUTPUT = 4303;		// "Output", small: gutter and name line (shared)
 const uint16_t VT_ID_OT_LBL_SWITCH = 4304;		// "Switch"
 const uint16_t VT_ID_OT_HOLD_FONT = 4309;		// the hold buttons' text: 8 x 12, white
@@ -285,8 +284,6 @@ const uint16_t VT_ID_OT_HOLD_FACE_BASE = 4356;
 const uint16_t VT_ID_OT_HCOL_BASE = 4360;		// + s, header cell container (moved with the count)
 const uint16_t VT_ID_OT_HRECT_BASE = 4376;		// + s, its frame (resized)
 const uint16_t VT_ID_OT_HNUM_BASE = 4392;		// + s, "1"-"16"
-const uint16_t VT_ID_OT_HWIDTH_BASE = 4408;		// + s, width cm / in
-const uint16_t VT_ID_OT_HWIDTH_VAR_BASE = 4424;
 const uint16_t VT_ID_OT_CELL_BASE = 4440;		// + 16 b + s: a column's Output and Switch cells (moved, hidden)
 const uint16_t VT_ID_OT_COUT_BASE = 4504;		// + 16 b + s, output 1-16 (resized, coloured)
 const uint16_t VT_ID_OT_COUT_VAR_BASE = 4568;
@@ -299,11 +296,12 @@ const uint16_t VT_OT_HOLD_W = 142;				// "Sections hold off": 17 x 8 px
 // violet, lime, pink, sea green, ochre, sky blue, brick, slate blue, olive
 const uint8_t VT_OtColours[TC_MaxOutput] = { 215, 75, 77, 213, 227, 87, 203, 141, 155, 218, 72, 179, 117, 174, 104, 185 };
 const uint8_t VT_OT_BLOCKS = 4;
-const int16_t VT_OT_GUTTER = 84;				// left of the columns: "Width (cm)", 10 x 8 px
-const int16_t VT_OT_AREA = 392;					// the columns' width: 16 sections = 24 px
+const int16_t VT_OT_GUTTER = 64;				// left of the columns: "Section", 7 x 8 px
+const int16_t VT_OT_AREA = 412;					// the columns' width: 16 sections = 25 px
 const int16_t VT_OT_MAX_COL = 103;
 const int16_t VT_OT_CELL_H = 22;
-const uint8_t VT_OT_SIZED = 11;					// objects resized per column: header frame, number and width, 4 Output and 4 Switch cells
+const uint8_t VT_OT_SIZED = 10;					// objects resized per column: header frame and number, 4 Output and 4 Switch cells
+const uint16_t VT_OT_HEAD_H = 20;				// the header: section numbers only (widths dropped, bench 2026-12-21: on the Layout page)
 const uint32_t VT_OT_FAST_MS = 100;			// the next scan while a layout is still being sent
 // the list's order -> the stored type (RC's RelayTypes values, TC_RLY_*)
 const uint8_t VT_RlTypeOfIndex[VT_RL_TYPES] = { TC_RLY_SECTION, TC_RLY_MASTER, TC_RLY_BYPASS, TC_RLY_SLAVE,
@@ -749,7 +747,6 @@ uint32_t VT_SentOtPOut[VT_OT_BLOCKS];
 uint32_t VT_SentOtHold[VT_OT_BLOCKS];
 uint32_t VT_SentOtHShown[VT_SECTIONS];
 uint32_t VT_SentOtHXY[VT_SECTIONS];
-uint32_t VT_SentOtHWidth[VT_SECTIONS];
 uint32_t VT_SentOtCShown[VT_OT_BLOCKS * VT_SECTIONS];
 uint32_t VT_SentOtCXY[VT_OT_BLOCKS * VT_SECTIONS];
 uint32_t VT_SentOtCOut[VT_OT_BLOCKS * VT_SECTIONS];
@@ -962,7 +959,6 @@ enum VT_Slot : uint8_t
 	VT_SLOT_OT_NAME_BASE,		// Output page (P5 R6): + b, block b's product name
 	VT_SLOT_OT_HOLD_BASE = VT_SLOT_OT_NAME_BASE + VT_OT_BLOCKS,	// + b, "On" / "Off"
 	VT_SLOT_OT_NOTE = VT_SLOT_OT_HOLD_BASE + VT_OT_BLOCKS,
-	VT_SLOT_OT_UNIT,			// "cm" / "in" left of the header
 	VT_SLOT_COUNT
 };
 
@@ -1747,25 +1743,24 @@ FLASHMEM void VT_BuildRelays()
 	}
 }
 
-// P5 E-R (design 5.1R): the Output page. Title y 4; header (section number, width) y 34; block b at y 72 + 88 b: name
+// P5 E-R (design 5.1R): the Output page. Title y 4; header (section numbers) y 34; block b at y 72 + 88 b: name
 // line (name, Switch, Output, Sections hold) and the gutter labels in the block's container, the Output and Switch
 // cells of each column in their own container (moved and resized by the scan for the section count). Note y 428.
 FLASHMEM void VT_BuildOutput()
 {
 	VT_Writer w(VT_Pool);
-	VT_Child page[1 + 2 + VT_SECTIONS + VT_OT_BLOCKS + VT_OT_BLOCKS * VT_SECTIONS + 2];
+	VT_Child page[1 + 1 + VT_SECTIONS + VT_OT_BLOCKS + VT_OT_BLOCKS * VT_SECTIONS + 2];
 	uint8_t n = 0;
 	page[n++] = { VT_ID_OT_TITLE, 0, 4 };
 	page[n++] = { VT_ID_OT_HEAD_SEC, 5, 37 };
-	page[n++] = { VT_ID_OT_HEAD_UNIT, 5, 52 };
-	for (uint8_t s = 0; s < VT_SECTIONS; s++) page[n++] = { static_cast<uint16_t>(VT_ID_OT_HCOL_BASE + s), static_cast<int16_t>(VT_OT_GUTTER + 24 * s), 34 };
+	for (uint8_t s = 0; s < VT_SECTIONS; s++) page[n++] = { static_cast<uint16_t>(VT_ID_OT_HCOL_BASE + s), static_cast<int16_t>(VT_OT_GUTTER + 25 * s), 34 };
 	for (uint8_t b = 0; b < VT_OT_BLOCKS; b++) page[n++] = { static_cast<uint16_t>(VT_ID_OT_BLOCK_BASE + b), 0, static_cast<int16_t>(72 + 88 * b) };
 	// the cells after the blocks: drawn over the blocks' containers
 	for (uint8_t b = 0; b < VT_OT_BLOCKS; b++)
 	{
 		for (uint8_t s = 0; s < VT_SECTIONS; s++)
 		{
-			page[n++] = { static_cast<uint16_t>(VT_ID_OT_CELL_BASE + VT_SECTIONS * b + s), static_cast<int16_t>(VT_OT_GUTTER + 24 * s), static_cast<int16_t>(72 + 88 * b + 30) };
+			page[n++] = { static_cast<uint16_t>(VT_ID_OT_CELL_BASE + VT_SECTIONS * b + s), static_cast<int16_t>(VT_OT_GUTTER + 25 * s), static_cast<int16_t>(72 + 88 * b + 30) };
 		}
 	}
 	page[n++] = { VT_ID_OT_NOTE, 5, 428 };
@@ -1773,7 +1768,6 @@ FLASHMEM void VT_BuildOutput()
 	w.DataMask(VT_ID_MASK_OUTPUT, VT_ID_SKM_OUTPUT, page, n);
 	w.OutputString(VT_ID_OT_TITLE, VT_MASK_SIZE, 26, VT_ID_FONT_LARGE, 6, "Output", VT_CENTRE_MIDDLE);
 	w.OutputString(VT_ID_OT_HEAD_SEC, 56, 14, VT_ID_FONT_SMALL, 7, "Section");
-	w.OutputString(VT_ID_OT_HEAD_UNIT, 80, 14, VT_ID_FONT_SMALL, 10, "Width (cm)");	// "Width (cm)" / "Width (in)" (slot)
 	w.OutputString(VT_ID_OT_LBL_OUTPUT, 48, 16, VT_ID_FONT_SMALL, 6, "Output");
 	w.OutputString(VT_ID_OT_LBL_SWITCH, 48, 16, VT_ID_FONT_SMALL, 6, "Switch");
 	w.OutputString(VT_ID_OT_GUT_OUTPUT, 56, 16, VT_ID_FONT_SMALL, 6, "Output");
@@ -1787,15 +1781,12 @@ FLASHMEM void VT_BuildOutput()
 	{
 		const VT_Child col[] = {
 			{ static_cast<uint16_t>(VT_ID_OT_HRECT_BASE + s), 0, 0 },
-			{ static_cast<uint16_t>(VT_ID_OT_HNUM_BASE + s), 0, 3 },
-			{ static_cast<uint16_t>(VT_ID_OT_HWIDTH_BASE + s), 0, 18 } };
-		w.Container(VT_ID_OT_HCOL_BASE + s, VT_OT_MAX_COL, 34, col, 3, true);
-		w.Rectangle(VT_ID_OT_HRECT_BASE + s, 23, 34, VT_ID_LINE_INPUT, VT_ID_OT_HEAD_FILL);
+			{ static_cast<uint16_t>(VT_ID_OT_HNUM_BASE + s), 0, 3 } };
+		w.Container(VT_ID_OT_HCOL_BASE + s, VT_OT_MAX_COL, VT_OT_HEAD_H, col, 2, true);
+		w.Rectangle(VT_ID_OT_HRECT_BASE + s, 23, VT_OT_HEAD_H, VT_ID_LINE_INPUT, VT_ID_OT_HEAD_FILL);
 		char number[3];
 		snprintf(number, sizeof(number), "%u", s + 1);
 		w.OutputString(VT_ID_OT_HNUM_BASE + s, 23, 14, VT_ID_FONT_SMALL, 2, number, VT_CENTRE_MIDDLE);	// resized with the column: centred
-		w.OutputNumber(VT_ID_OT_HWIDTH_BASE + s, 23, 14, VT_ID_FONT_SMALL, VT_ID_OT_HWIDTH_VAR_BASE + s, 0, 1.0f, 0, VT_CENTRE_MIDDLE);
-		w.NumberVariable(VT_ID_OT_HWIDTH_VAR_BASE + s);
 	}
 
 	// blocks: name line and gutter labels
@@ -2514,7 +2505,6 @@ FLASHMEM void VT_InitSlots()
 		VT_Str[VT_SLOT_OT_HOLD_BASE + b].Centred = true;
 	}
 	VT_SetSlot(VT_SLOT_OT_NOTE, VT_ID_OT_NOTE, VT_RL_NOTE_LENGTH);
-	VT_SetSlot(VT_SLOT_OT_UNIT, VT_ID_OT_HEAD_UNIT, 10);
 	// the on / off buttons' text, centred in 8 characters (user 2026-12-12)
 	const uint16_t ToggleText[4] = { VT_ID_SET_DENSITYON_TEXT, VT_ID_SET_ALARM_TEXT, VT_ID_SET_ENABLED_TEXT, VT_ID_SET_TONE_TEXT };
 	for (uint8_t i = 0; i < 4; i++)
@@ -2601,7 +2591,6 @@ void VT_ForgetOutputValues()
 	for (uint8_t s = 0; s < VT_SECTIONS; s++)
 	{
 		VT_SentOtHShown[s] = VT_UNSENT;
-		VT_SentOtHWidth[s] = VT_UNSENT;
 	}
 	for (uint8_t i = 0; i < VT_OT_BLOCKS * VT_SECTIONS; i++)
 	{
@@ -3573,7 +3562,7 @@ void VT_SendBackground(uint16_t id, uint8_t colour, uint32_t& sent, uint8_t& bud
 }
 
 
-// R2: the columns' objects resized to the column width (header frame, number and width, 4 Output and 4 Switch cells), a
+// R2: the columns' objects resized to the column width (header frame and number, 4 Output and 4 Switch cells), a
 // few per scan; the VT keeps the sizes until the pool is loaded again
 void VT_SizeOutputColumns(uint8_t count, int16_t colW, uint8_t& budget)
 {
@@ -3590,20 +3579,20 @@ void VT_SizeOutputColumns(uint8_t count, int16_t colW, uint8_t& budget)
 		{
 			uint8_t k = VT_OtSizeStep[s];
 			uint16_t id = VT_ID_OT_HRECT_BASE + s;
-			uint16_t height = 34;
-			if (k == 1 || k == 2)
+			uint16_t height = VT_OT_HEAD_H;
+			if (k == 1)
 			{
-				id = ((k == 1) ? VT_ID_OT_HNUM_BASE : VT_ID_OT_HWIDTH_BASE) + s;	// centred: as wide as the column
+				id = VT_ID_OT_HNUM_BASE + s;	// centred: as wide as the column
 				height = 14;
 			}
-			else if (k >= 3 && k < 3 + VT_OT_BLOCKS)
+			else if (k >= 2 && k < 2 + VT_OT_BLOCKS)
 			{
-				id = VT_ID_OT_COUT_BASE + VT_SECTIONS * (k - 3) + s;
+				id = VT_ID_OT_COUT_BASE + VT_SECTIONS * (k - 2) + s;
 				height = VT_OT_CELL_H;
 			}
-			else if (k >= 3 + VT_OT_BLOCKS)
+			else if (k >= 2 + VT_OT_BLOCKS)
 			{
-				id = VT_ID_OT_CSW_BASE + VT_SECTIONS * (k - 3 - VT_OT_BLOCKS) + s;
+				id = VT_ID_OT_CSW_BASE + VT_SECTIONS * (k - 2 - VT_OT_BLOCKS) + s;
 				height = VT_OT_CELL_H;
 			}
 			budget--;
@@ -3639,7 +3628,6 @@ void VT_ScanOutput(uint8_t& budget)
 		bool on = s < count;
 		if (on) VT_SendChildXY(VT_ID_MASK_OUTPUT, VT_ID_OT_HCOL_BASE + s, VT_OT_GUTTER + colW * s, 34, VT_SentOtHXY[s], budget);
 		VT_SendShown(VT_ID_OT_HCOL_BASE + s, on, VT_SentOtHShown[s], budget);
-		if (on) VT_SendNumber(VT_ID_OT_HWIDTH_VAR_BASE + s, VT_WidthOut(TCset.SectionWidthMm[s]), VT_SentOtHWidth[s], budget);
 	}
 
 	char text[TC_NameLength + 12];
@@ -3677,7 +3665,6 @@ void VT_ScanOutput(uint8_t& budget)
 		}
 	}
 	VT_SizeOutputColumns(count, colW, budget);
-	VT_Want(VT_SLOT_OT_UNIT, VT_DistanceImperial() ? "Width (in)" : "Width (cm)");
 	char note[VT_RL_NOTE_LENGTH + 1];
 	VT_OutputNote(note, sizeof(note));
 	VT_Want(VT_SLOT_OT_NOTE, (note[0] == 0) ? " " : note);	// " ": an empty text is never sent
