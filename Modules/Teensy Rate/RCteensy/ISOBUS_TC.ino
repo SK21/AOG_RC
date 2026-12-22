@@ -63,6 +63,7 @@ const uint16_t TC_OBJ_DPD_SETPOINT_RATE_BASE = 1010;
 const uint16_t TC_OBJ_DPD_ACTUAL_RATE_BASE = 1020;
 const uint16_t TC_OBJ_DPD_TOTAL_BASE = 1030;
 const uint16_t TC_OBJ_DPD_AREA_BASE = 1070;			// DDI 116 per bin, VT build (§ 12b)
+const uint16_t TC_OBJ_DPD_BIN_WIDTH_BASE = 1080;		// DDI 67 per bin: the product's own width on (Board_Booms_P6_Design.md part B)
 const uint16_t TC_OBJ_DVP_WIDTH = 3000;
 const uint16_t TC_OBJ_DPT_MAX_WIDTH = 3010;			// DDI 70 on the boom: every section's width
 const uint16_t TC_OBJ_DVP_RATE_BASE = 3020;			// per bin, VT build: the rate as the VT shows it (§ 12c), for RC
@@ -995,6 +996,89 @@ bool TC_KeyOn(uint8_t k)
 	return Result;
 }
 
+// ---- product offsets (IsoBus\Board_Booms_P6_Design.md part D) ----
+// How far each product is behind the front-most one, mm; 0 = follows the TC's sections directly (the default, every
+// board before). The board records the sections and switches against the distance travelled forward; a product with an
+// offset uses them as they were that far back, so every product starts and stops at the same ground (RC's clsOffsets).
+const int TC_OffsetsAddr = 2048;
+const uint16_t TC_OffsetsID = 0x4F46;
+const uint16_t TC_MaxOffsetMm = 30000;
+struct TCoffsets
+{
+	uint16_t Identifier = TC_OffsetsID;
+	uint16_t OffsetMm[TCmaxRates] = { 0 };
+};
+TCoffsets TCof;
+static_assert(TC_OffsetsAddr >= TC_RowsAddr + static_cast<int>(sizeof(TCrows)), "offsets record would overlap the rows record");
+static_assert(TC_OffsetsAddr + sizeof(TCoffsets) <= 4284, "offsets record past the Teensy 4.1 EEPROM");
+
+struct TCdelayEntry
+{
+	double At;				// distance, m, where this state began
+	uint16_t Sections;		// the sections on (master, TC or manual, switches)
+	uint16_t KeyOff;		// the switches off, as TC_KeyOff
+};
+const uint8_t TC_DelayMax = 64;					// changes kept; full = the oldest is dropped
+const double TC_DelayBeforeM = 1000.0;			// a restarted record's first state counts this far back
+TCdelayEntry TC_DelayRecord[TC_DelayMax];		// a ring: TC_DelayFirst = the oldest
+uint8_t TC_DelayFirst = 0;
+uint8_t TC_DelayCount = 0;
+double TC_DelayDistance = 0.0;					// m forward since power-up
+uint32_t TC_DelayLast = 0;
+bool TC_DelayHalted = true;						// master went off, or was off, while stopped: every product off until master on
+bool TC_DelayLive = true;						// no delay now: halted, or no speed to measure the distance with
+uint16_t TC_DelaySections[TCmaxRates];			// each product's state now, from the record
+uint16_t TC_DelayKeyOff[TCmaxRates];
+
+void TC_LoadOffsets()
+{
+	TCoffsets Stored;
+	EEPROM.get(TC_OffsetsAddr, Stored);
+	bool Valid = (Stored.Identifier == TC_OffsetsID);
+	for (uint8_t p = 0; p < TCmaxRates; p++)
+	{
+		TCof.OffsetMm[p] = (Valid && Stored.OffsetMm[p] <= TC_MaxOffsetMm) ? Stored.OffsetMm[p] : 0;
+	}
+	TCof.Identifier = TC_OffsetsID;
+}
+
+// the record starts again with this state, as if it had always been so
+void TC_RestartDelay(uint16_t Sections)
+{
+	TC_DelayFirst = 0;
+	TC_DelayCount = 1;
+	TC_DelayRecord[0].At = TC_DelayDistance - TC_DelayBeforeM;
+	TC_DelayRecord[0].Sections = Sections;
+	TC_DelayRecord[0].KeyOff = TC_KeyOff;
+	for (uint8_t p = 0; p < TCmaxRates; p++)
+	{
+		TC_DelaySections[p] = Sections;
+		TC_DelayKeyOff[p] = TC_KeyOff;
+	}
+}
+
+// product p follows the record now. At once instead (as RC): prime, a calibration run, master off while stopped, no speed
+bool TC_Delayed(uint8_t p)
+{
+	return p < TCmaxRates && TCof.OffsetMm[p] > 0 && !TC_DelayLive && !TC_PrimeOn && !TC_CalRunning;
+}
+
+// the sections on as product p sees them
+uint16_t TC_SectionsFor(uint8_t p)
+{
+	uint16_t Result = static_cast<uint16_t>(RelayLo | (static_cast<uint16_t>(RelayHi) << 8));
+	if (TC_Delayed(p)) Result = TC_DelaySections[p];
+	return Result;
+}
+
+// key k as product p sees it: 0 (none) always on
+bool TC_KeyOnFor(uint8_t p, uint8_t k)
+{
+	bool Result = TC_KeyOn(k);
+	if (TC_Delayed(p) && k >= 1 && k <= TC_MaxKey) Result = !bitRead(TC_DelayKeyOff[p], k - 1);
+	return Result;
+}
+
 // product p follows sections: a bin of the module, not a fan, enabled on the VT
 bool TC_RowUsed(uint8_t p)
 {
@@ -1008,8 +1092,8 @@ bool TC_CellOn(uint8_t p, uint8_t s)
 	bool Result = false;
 	if (TC_RowUsed(p) && s < TCset.SectionCount && s < TCmaxSections)
 	{
-		bool SectionOn = (s < 8) ? bitRead(RelayLo, s) : bitRead(RelayHi, s - 8);
-		Result = SectionOn && TC_KeyOn(TCrw.Row[p].Key[s]) && TC_KeyOn(TCrw.Row[p].ProductKey);
+		bool SectionOn = bitRead(TC_SectionsFor(p), s);		// as it was its offset ago (P6 D)
+		Result = SectionOn && TC_KeyOnFor(p, TCrw.Row[p].Key[s]) && TC_KeyOnFor(p, TCrw.Row[p].ProductKey);
 	}
 	return Result;
 }
@@ -1019,6 +1103,20 @@ bool TC_ProductCellsOn(uint8_t p)
 {
 	bool Result = false;
 	for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections && !Result; s++) Result = TC_CellOn(p, s);
+	return Result;
+}
+
+// master as product p sees it: on, or off while p still runs its offset out to where master went off
+bool TC_ProductMaster(uint8_t p)
+{
+	return MasterOn || (TC_Delayed(p) && TC_ProductCellsOn(p));
+}
+
+// master on, or a product still running its offset out
+bool TC_AnyMaster()
+{
+	bool Result = MasterOn;
+	for (uint8_t p = 0; p < TCmaxRates && !Result; p++) Result = TC_ProductMaster(p);
 	return Result;
 }
 
@@ -1134,7 +1232,7 @@ float TC_EffectiveRate(uint8_t r);
 bool TC_ProductApplying(uint8_t p)
 {
 	bool Result = false;
-	if (TC_RowUsed(p) && MasterOn)
+	if (TC_RowUsed(p) && TC_ProductMaster(p))
 	{
 		bool Moving = !TC_AutoSections || SPEED_GetKmh() > 0.1f || TC_PrimeOn;
 		bool RateOn = TC_EffectiveRate(p) > 0.0f || !AutoOn[p];
@@ -1238,7 +1336,7 @@ bool TC_BypassPriming(uint8_t p)
 void TC_RelayOutputs(bool Live, uint8_t& Lo, uint8_t& Hi)
 {
 	uint32_t Outs = 0;			// bit n = output n on
-	bool Master = Live && MasterOn;
+	bool Master = Live && TC_AnyMaster();		// a product still running its offset out needs its valves (P6 D)
 	if (Live)
 	{
 		for (uint8_t n = 1; n <= TC_MaxOutput; n++)
@@ -1453,8 +1551,9 @@ void TC_TankUpdate(bool force)
 		}
 
 		// T3: saved when master goes off, and at most once a minute while counting
-		bool masterOff = TC_TankMasterWas && !MasterOn;
-		TC_TankMasterWas = MasterOn;
+		bool master = TC_AnyMaster();
+		bool masterOff = TC_TankMasterWas && !master;
+		TC_TankMasterWas = master;
 		if (TC_TankDirty && (masterOff || now - TC_TankLastSave >= TC_TankSaveMs)) TC_SaveTank();
 	}
 }
@@ -1595,6 +1694,7 @@ const char* TC_SettingsLockError()
 	const char* Result = nullptr;
 	if (TC_CalRunning) Result = "Stop calibration first";
 	else if (MasterOn) Result = "Master off first";
+	else if (TC_AnyMaster()) Result = "Still applying: wait";	// P6 D
 	return Result;
 }
 
@@ -2500,6 +2600,7 @@ void TC_ClearTCState()
 		PWM[r] = TC_ManualPWM[r];
 	}
 	TC_ClearCommands();
+	if (TC_AutoSections) TC_RestartDelay(0);	// auto: every product off at once, not its offset later (P6 D)
 	MasterOn = Master;
 	for (uint8_t r = 0; r < TCmaxRates; r++)
 	{
@@ -2964,6 +3065,58 @@ void TC_GateSections()
 	RelayHi = (on >> 8) & 0xFF;
 }
 
+// P6 D, from TC_Update after TC_GateSections: the distance, a changed state recorded where it happened, and each
+// product's state its offset back
+void TC_UpdateDelay()
+{
+	uint32_t now = millis();
+	uint32_t elapsed = now - TC_DelayLast;
+	TC_DelayLast = now;
+	if (elapsed > 1000) elapsed = 1000;		// first pass, or a long stall
+	float kmh = SPEED_GetKmh();
+	bool stopped = (kmh < TC_PrimeStoppedKmh);
+	uint16_t Sections = static_cast<uint16_t>(RelayLo | (static_cast<uint16_t>(RelayHi) << 8));
+
+	// master off while stopped: every product off, and it stays off when the machine drives on with master off
+	if (MasterOn) TC_DelayHalted = false;
+	else if (stopped) TC_DelayHalted = true;
+	bool source = SPEED_HasSource();
+	TC_DelayLive = TC_DelayHalted || !source;
+
+	if (!source)
+	{
+		TC_RestartDelay(Sections);		// no distance to go by: the record goes on from the state now
+	}
+	else if (!TC_CalRunning)
+	{
+		if (!stopped && !SPEED_Reversing()) TC_DelayDistance += static_cast<double>(kmh) / 3.6 * elapsed / 1000.0;
+		if (TC_DelayCount == 0) TC_RestartDelay(0);
+		uint8_t newest = (TC_DelayFirst + TC_DelayCount - 1) % TC_DelayMax;
+		if (TC_DelayRecord[newest].Sections != Sections || TC_DelayRecord[newest].KeyOff != TC_KeyOff)
+		{
+			// at the same spot (stopped) the last state replaces the one before
+			if (TC_DelayRecord[newest].At < TC_DelayDistance)
+			{
+				if (TC_DelayCount < TC_DelayMax) TC_DelayCount++;
+				else TC_DelayFirst = (TC_DelayFirst + 1) % TC_DelayMax;
+				newest = (newest + 1) % TC_DelayMax;
+			}
+			TC_DelayRecord[newest].At = TC_DelayDistance;
+			TC_DelayRecord[newest].Sections = Sections;
+			TC_DelayRecord[newest].KeyOff = TC_KeyOff;
+		}
+		for (uint8_t p = 0; p < TCmaxRates; p++)
+		{
+			double at = TC_DelayDistance - TCof.OffsetMm[p] * 0.001;
+			uint8_t back = 0;		// from the newest to the entry in force there; the oldest when it is older than all
+			while (back + 1 < TC_DelayCount && TC_DelayRecord[(TC_DelayFirst + TC_DelayCount - 1 - back) % TC_DelayMax].At > at) back++;
+			uint8_t found = (TC_DelayFirst + TC_DelayCount - 1 - back) % TC_DelayMax;
+			TC_DelaySections[p] = TC_DelayRecord[found].Sections;
+			TC_DelayKeyOff[p] = TC_DelayRecord[found].KeyOff;
+		}
+	}
+}
+
 // key i (0-based) switched on / off on the VT (P5 C1): every cell and product key with key i + 1 follows it. Off: held
 // off on the board at once, and a section no product can use then is off in AOG; on: back to AOG's auto, or turned on
 // in AOG with manual sections (Q1: the board waits for AOG)
@@ -2997,6 +3150,30 @@ const char* TC_SectionEditRefused()
 	const char* Result = nullptr;
 	if (TC_CalRunning) Result = "Stop calibration first";
 	else if (MasterOn) Result = "Master off first";
+	else if (TC_AnyMaster()) Result = "Still applying: wait";	// P6 D
+	return Result;
+}
+
+// every product's distance behind the front-most one, mm, at once (P6 D). Refused as a section edit.
+const char* TC_SetOffsets(const uint16_t* OffsetMm)
+{
+	const char* Result = TC_SectionEditRefused();
+	for (uint8_t p = 0; p < TCmaxRates && Result == nullptr; p++)
+	{
+		if (OffsetMm[p] > TC_MaxOffsetMm) Result = "Offset 0 to 30 m (98.4 ft)";
+	}
+	if (Result == nullptr)
+	{
+		memcpy(TCof.OffsetMm, OffsetMm, sizeof(TCof.OffsetMm));
+		EEPROM.put(TC_OffsetsAddr, TCof);
+		Serial.print(F("TC: offsets, m behind:"));
+		for (uint8_t p = 0; p < TC_RateCount(); p++)
+		{
+			Serial.print(F(" "));
+			Serial.print(TCof.OffsetMm[p] * 0.001f, 2);
+		}
+		Serial.println();
+	}
 	return Result;
 }
 
@@ -3287,7 +3464,7 @@ float TC_TargetUPM(uint8_t r)
 	float speedKmh = TC_TargetSpeedKmh();	// the prime speed while priming and stopped (Prime_Isobus_Design.md T4)
 	float widthM = TC_TargetWidthM(r);		// a bypass prime: the sections that will open (§ 12 B6)
 	float Rate = TC_EffectiveRate(r);
-	if (MasterOn && TC_ProductOn(r) && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
+	if (TC_ProductMaster(r) && TC_ProductOn(r) && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
 	{
 		Result = (Rate * TCset.UnitsPerISO[r] * speedKmh * widthM) / 600.0f;
 		float Floor = TC_MinUPM(r, Rate, widthM);
@@ -3303,7 +3480,7 @@ bool TC_MinActive(uint8_t r)
 	float speedKmh = TC_TargetSpeedKmh();	// as TC_TargetUPM
 	float widthM = TC_TargetWidthM(r);
 	float Rate = TC_EffectiveRate(r);
-	if (r < TCmaxRates && MasterOn && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
+	if (r < TCmaxRates && TC_ProductMaster(r) && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
 	{
 		float FromRate = (Rate * TCset.UnitsPerISO[r] * speedKmh * widthM) / 600.0f;
 		Result = (TC_MinUPM(r, Rate, widthM) > FromRate);
@@ -3392,6 +3569,7 @@ const char* TC_CalOpen()
 {
 	const char* Result = nullptr;
 	if (MasterOn) Result = "Turn master off first";
+	else if (TC_AnyMaster()) Result = "Still applying: wait";	// P6 D
 	else
 	{
 		TC_CalActive = true;
@@ -3821,6 +3999,11 @@ bool TC_RequestValue(std::uint16_t elementNumber, std::uint16_t DDI, std::int32_
 				float m2 = TCtk.AreaHa[r] * 10000.0f;
 				value = (m2 < 2.0e9f) ? static_cast<std::int32_t>(m2) : 2000000000;
 			}
+			else if (DDI == TC_DDI_ACTUAL_WIDTH)
+			{
+				// mm: the product's own width on (delayed by its offset); 0 while priming, as the boom's
+				value = TC_PrimeOn ? 0 : static_cast<std::int32_t>(TC_ProductWidthM(r, false) * 1000.0f + 0.5f);
+			}
 #if TC_RX_DDIS
 			else if (DDI == DDI_RX_STATE)
 			{
@@ -4042,7 +4225,8 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	// E = DDI 67 / 70 on the boom, DDI 116 per bin (VT build), bin names from the VT (§ 12b), F = rate DVPs (§ 12c),
 	// G = the default rate as process data (on change) instead of a property (Rx_HandBack_vs_OffMap_Design.md § 7.3),
 	// H = DDI 160 section control state on the boom (Board_Auto_Manual_Sections_Design.md B1)
-	const char LayoutLetter = 'H';
+	// I = Actual Rate without the Total trigger, DDI 67 per bin (Board_Booms_P6_Design.md A, B)
+	const char LayoutLetter = 'I';
 #if TC_TASK_TOTALS
 	const char LabelLetter = 'T';	// the Total is settable: another pool than the 'R' build's
 #else
@@ -4066,6 +4250,8 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 	const uint8_t measurement = static_cast<std::uint8_t>(PropertiesBit::MemberOfDefaultSet);
 	const uint8_t onChange = static_cast<std::uint8_t>(Trigger::OnChange);
 	const uint8_t reported = static_cast<std::uint8_t>(Trigger::OnChange) | static_cast<std::uint8_t>(Trigger::TimeInterval) | static_cast<std::uint8_t>(Trigger::Total);
+	// a rate is not a total: with the Total trigger a TC stored it as one of the field's totals (Board_Booms_P6_Design.md A)
+	const uint8_t rateReported = static_cast<std::uint8_t>(Trigger::OnChange) | static_cast<std::uint8_t>(Trigger::TimeInterval);
 
 	ddop->add_device_process_data("Set Section State", static_cast<std::uint16_t>(isobus::DataDescriptionIndex::SetpointCondensedWorkState1_16), isobus::NULL_OBJECT_ID, settable, onChange, TC_OBJ_DPD_SETPOINT_WORK_STATE);
 	ddop->add_device_process_data("Actual Section State", static_cast<std::uint16_t>(isobus::DataDescriptionIndex::ActualCondensedWorkState1_16), isobus::NULL_OBJECT_ID, measurement, onChange, TC_OBJ_DPD_ACTUAL_WORK_STATE);
@@ -4106,7 +4292,7 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 			const uint16_t RateDVP = TC_OBJ_DVP_RATE_BASE + r;
 			ddop->add_device_value_presentation(VT_PerAreaUnit(r), 0, TC_DvpScale(r), 2, RateDVP);
 			ddop->add_device_process_data("Target Rate", TCset.RateDDI[r], RateDVP, settable, onChange, TC_OBJ_DPD_SETPOINT_RATE_BASE + r);
-			ddop->add_device_process_data("Actual Rate", TC_ActualRateDDI(r), RateDVP, measurement, reported, TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
+			ddop->add_device_process_data("Actual Rate", TC_ActualRateDDI(r), RateDVP, measurement, rateReported, TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
 #if TC_TASK_TOTALS
 			ddop->add_device_process_data("Total", TC_TotalDDI(r), isobus::NULL_OBJECT_ID, settable, reported, TC_OBJ_DPD_TOTAL_BASE + r);
 #else
@@ -4114,6 +4300,8 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 #endif
 			// § 12b: the area the bin applied on (the VT's area count; reset on the VT)
 			ddop->add_device_process_data("Area", TC_DDI_TOTAL_AREA, isobus::NULL_OBJECT_ID, measurement, reported, TC_OBJ_DPD_AREA_BASE + r);
+			// the product's own width on: products can cover different sections (Board_Booms_P6_Design.md B)
+			ddop->add_device_process_data("Working Width", TC_DDI_ACTUAL_WIDTH, TC_OBJ_DVP_WIDTH, measurement, onChange, TC_OBJ_DPD_BIN_WIDTH_BASE + r);
 
 #if TC_RX_DDIS
 			// prescription control and the default rate (3 / 8 / 13, the rate DDI + 2) = the operator's rate, as process data
@@ -4134,6 +4322,7 @@ std::shared_ptr<isobus::DeviceDescriptorObjectPool> TC_CreateDDOP()
 				bin->add_reference_to_child_object(TC_OBJ_DPD_ACTUAL_RATE_BASE + r);
 				bin->add_reference_to_child_object(TC_OBJ_DPD_TOTAL_BASE + r);
 				bin->add_reference_to_child_object(TC_OBJ_DPD_AREA_BASE + r);
+				bin->add_reference_to_child_object(TC_OBJ_DPD_BIN_WIDTH_BASE + r);
 #if TC_RX_DDIS
 				bin->add_reference_to_child_object(TC_OBJ_DPD_RX_STATE_BASE + r);
 				bin->add_reference_to_child_object(TC_OBJ_DPD_RX_SOURCE_BASE + r);
@@ -4173,6 +4362,7 @@ FLASHMEM void TC_Begin()
 	TC_LoadTank();		// § 23
 	TC_LoadUnits();		// § 26
 	TC_LoadRows();		// Board_Product_Rows_Design.md § 3.6
+	TC_LoadOffsets();	// Board_Booms_P6_Design.md part D
 
 	const isobus::NAMEFilter filterTC(isobus::NAME::NAMEParameters::FunctionCode, static_cast<std::uint8_t>(isobus::NAME::Function::TaskController));
 	const std::vector<isobus::NAMEFilter> tcNameFilters = { filterTC };
@@ -4244,6 +4434,22 @@ void TC_PrintStatus()
 	Serial.print(TC_SectionHi, HEX);
 	Serial.print(F(" "));
 	Serial.println(TC_SectionLo, HEX);
+	// P6 D: each product's offset and the sections it sees
+	Serial.print(F("  offsets, m:"));
+	for (uint8_t r = 0; r < TC_RateCount(); r++)
+	{
+		Serial.print(F(" "));
+		Serial.print(TCof.OffsetMm[r] * 0.001f, 2);
+		Serial.print(F(" (0x"));
+		Serial.print(TC_SectionsFor(r), HEX);
+		Serial.print(F(")"));
+	}
+	Serial.print(F(", distance "));
+	Serial.print(TC_DelayDistance, 1);
+	Serial.print(F(" m, "));
+	Serial.print(TC_DelayCount);
+	Serial.print(F(" changes"));
+	Serial.println(TC_DelayLive ? F(", no delay now") : (SPEED_Reversing() ? F(", reversing") : F("")));
 	Serial.print(F("  section widths, cm:"));	// § 24 S3
 	for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
 	{
@@ -4471,6 +4677,24 @@ void TC_SerialCommands()
 				{
 					TC_SetOperatorRate(Bin, (Len > 2) ? atof(Line + 2) : -1.0f);
 				}
+				else if (Cmd == 'f' && BinOk && Len > 2)
+				{
+					// f<bin> <m>: the product's distance behind the front-most one (P6 D)
+					uint16_t OffsetMm[TCmaxRates];
+					memcpy(OffsetMm, TCof.OffsetMm, sizeof(OffsetMm));
+					float Metres = atof(Line + 2);
+					const char* error = "0 to 30 m";
+					if (Metres >= 0.0f && Metres <= TC_MaxOffsetMm * 0.001f)
+					{
+						OffsetMm[Bin] = static_cast<uint16_t>(Metres * 1000.0f + 0.5f);
+						error = TC_IsFan(Bin) ? "A fan has no offset" : TC_SetOffsets(OffsetMm);
+					}
+					if (error != nullptr)
+					{
+						Serial.print(F("TC: refused: "));
+						Serial.println(error);
+					}
+				}
 				else if (Cmd == '?')
 				{
 					TC_PrintStatus();
@@ -4587,9 +4811,9 @@ void TC_SerialCommands()
 				else
 				{
 #if TC_RX_DDIS
-					Serial.println(F("TC: M, o<bin> <rate>, v<bin>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, L, ?; bench r<bin>, x<bin> [n], n<bin>, d"));
+					Serial.println(F("TC: M, o<bin> <rate>, f<bin> <m behind>, v<bin>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, L, ?; bench r<bin>, x<bin> [n], n<bin>, d"));
 #else
-					Serial.println(F("TC: M, o<bin> <rate>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, L, ?"));
+					Serial.println(F("TC: M, o<bin> <rate>, f<bin> <m behind>, a<bin>, A, s<n>, S, c<bin>, c, C<bin>, m<bin> <a>, L, ?"));
 #endif
 				}
 			}
@@ -4619,12 +4843,13 @@ void TC_Update()
 	// time, moving), and while it runs every section not switched off is on (Prime_Isobus_Design.md T2 / T3)
 	TC_PrimeUpdate();
 	TC_GateSections();
+	TC_UpdateDelay();		// P6 D
 
 	// manual drives only with master and a section on (Q1, D3: no application without the TC's sections)
 	for (uint8_t r = 0; r < TC_RateCount(); r++)
 	{
 		// P5 B5: the product's own cells (§ 12 B7: a bypass prime flows with the sections shut)
-		bool CanApply = MasterOn && (TC_ProductCellsOn(r) || TC_BypassPriming(r));	// P5 G2: only with its bypass
+		bool CanApply = TC_ProductMaster(r) && (TC_ProductCellsOn(r) || TC_BypassPriming(r));	// P5 G2: only with its bypass
 		Sensor[r].ManualAdjust = (!AutoOn[r] && CanApply && TC_ProductOn(r)) ? TC_ManualPWM[r] : 0;	// a disabled product applies nothing (§ 7.3)
 	}
 
@@ -4646,13 +4871,13 @@ void TC_Update()
 
 	// a product name change goes into the bin's designator, re-uploaded only while master is off (an operator rate change
 	// no longer needs one: the default rate is process data, § 7.3)
-	if (TC_NameChanged && !MasterOn)
+	if (TC_NameChanged && !TC_AnyMaster())
 	{
 		TC_NameChanged = false;
 		TC_DDOPNeedsReupload = true;
 	}
 	// and a change of the unit the VT shows (§ 12c: the rate DVP, so RC follows)
-	if (TC_UnitsChanged && !MasterOn)
+	if (TC_UnitsChanged && !TC_AnyMaster())
 	{
 		TC_UnitsChanged = false;
 		TC_DDOPNeedsReupload = true;
@@ -4693,6 +4918,7 @@ void TC_Update()
 				ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_ActualRateDDI(r));
 				ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_TotalDDI(r));
 				ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_DDI_TOTAL_AREA);
+				ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BIN_BASE + r, TC_DDI_ACTUAL_WIDTH);
 			}
 		}
 		ISOBUStc->on_value_changed_trigger(TC_ELEMENT_BOOM, TC_DDI_ACTUAL_WIDTH);

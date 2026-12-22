@@ -15,6 +15,7 @@ std::shared_ptr<isobus::SpeedMessagesInterface> ISOBUSspeed;
 float ISOBUSspeedKmh = 0.0f;
 uint8_t ISOBUSspeedSource = SPEED_SOURCE_NONE;
 uint32_t ISOBUSspeedLastMs = 0;
+bool ISOBUSspeedReverse = false;		// the speed message in use says reverse
 
 void SPEED_SetKmh(float speedKmh, uint8_t source)
 {
@@ -38,16 +39,20 @@ void SPEED_Update()
 	auto groundBased = ISOBUSspeed->get_received_ground_based_speed(0);
 	auto wheelBased = ISOBUSspeed->get_received_wheel_based_speed(0);
 
+	ISOBUSspeedReverse = false;
 	if (machineSelected != nullptr)
 	{
+		ISOBUSspeedReverse = (machineSelected->get_machine_direction_of_travel() == isobus::MachineDirection::Reverse);
 		SPEED_SetKmh(machineSelected->get_machine_speed() * 0.0036f, SPEED_SOURCE_MACHINE_SELECTED);
 	}
 	else if (groundBased != nullptr)
 	{
+		ISOBUSspeedReverse = (groundBased->get_machine_direction_of_travel() == isobus::MachineDirection::Reverse);
 		SPEED_SetKmh(groundBased->get_machine_speed() * 0.0036f, SPEED_SOURCE_GROUND);
 	}
 	else if (wheelBased != nullptr)
 	{
+		ISOBUSspeedReverse = (wheelBased->get_machine_direction_of_travel() == isobus::MachineDirection::Reverse);
 		SPEED_SetKmh(wheelBased->get_machine_speed() * 0.0036f, SPEED_SOURCE_WHEEL);
 	}
 	else
@@ -62,6 +67,18 @@ void SPEED_Update()
 bool SPEED_HasISOBUSSpeed()
 {
 	return (ISOBUSspeedSource != SPEED_SOURCE_NONE) && (millis() - ISOBUSspeedLastMs <= ISOBUS_SPEED_TIMEOUT_MS);
+}
+
+// there is a speed to go by: an ISOBUS speed now, or a wheel sensor (0 = stopped)
+bool SPEED_HasSource()
+{
+	return SPEED_HasISOBUSSpeed() || MDL.WheelSpeedPin != NC;
+}
+
+// reversing, as the ISOBUS speed message says; unknown (or the wheel sensor) = forward
+bool SPEED_Reversing()
+{
+	return SPEED_HasISOBUSSpeed() && ISOBUSspeedReverse;
 }
 
 float SPEED_GetKmh()

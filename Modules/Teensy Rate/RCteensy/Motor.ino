@@ -129,7 +129,7 @@ void CheckPressure()
 	}
 
 	// Operator reset: master off clears a hard latch and re-arms the gate.
-	if (!MasterOn)
+	if (!MasterOnAny())
 	{
 		PressureGateActive = false;
 		PressureGateLatched = false;

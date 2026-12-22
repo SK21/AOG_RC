@@ -66,7 +66,7 @@ void UpdStart(uint8_t Type, uint8_t Link)
 	{
 		UpdSendOn(Link, UpdWrongType, 0, 0);
 	}
-	else if (MasterOn || FirmwareUpdateMode)
+	else if (MasterOnAny() || FirmwareUpdateMode)
 	{
 		UpdSendOn(Link, UpdRefused, 0, 0);
 	}

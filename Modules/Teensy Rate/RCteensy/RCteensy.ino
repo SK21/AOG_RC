@@ -24,7 +24,7 @@ extern "C" {
 }
 
 # define InoDescription "RCteensy"
-const uint16_t InoID = 21126;	// change to send defaults to eeprom, ddmmy, no leading 0
+const uint16_t InoID = 22126;	// change to send defaults to eeprom, ddmmy, no leading 0
 const uint8_t InoType = 1;		// 0 - Teensy AutoSteer, 1 - Teensy Rate, 2 - Nano Rate, 3 - Nano SwitchBox, 4 - ESP Rate
 
 // Firmware identity in the program image: magic "RCFWID01", InoType, InoID lo, InoID hi, build
@@ -346,6 +346,27 @@ bool SendOnCAN()
 	return AppOnCAN() || !AppOnUDP();
 }
 
+// master for sensor ID: the ISOBUS board's product behind the front-most one runs on after master off until it reaches
+// that ground (Board_Booms_P6_Design.md part D); otherwise the module's master
+bool MasterOnFor(uint8_t ID)
+{
+#if ISOBUS_ENABLED
+	return TC_ProductMaster(ID);
+#else
+	return MasterOn;
+#endif
+}
+
+// master on, or a product still running after it
+bool MasterOnAny()
+{
+#if ISOBUS_ENABLED
+	return TC_AnyMaster();
+#else
+	return MasterOn;
+#endif
+}
+
 void RunModule()
 {
 	// CAN: always receive and keep the address claimed; send data only while the app uses CAN
@@ -364,7 +385,7 @@ void RunModule()
 			SensorConnected[i] = (millis() - Sensor[i].CommTime < 4000);
 			// a fan in auto runs independent of the master switch: the app sends it a target
 			// only while the operator has it started (target 0 stops it)
-			bool Active = MasterOn || (Sensor[i].ControlType == Fan_ct && AutoOn[i]);
+			bool Active = MasterOnFor(i) || (Sensor[i].ControlType == Fan_ct && AutoOn[i]);
 			PIDenabled[i] = SensorConnected[i] && AutoOn[i] && Active && FlowExpected[i] && (Sensor[i].TargetUPM > 0);
 			Applying[i] = Active && (Sensor[i].TargetUPM > 0 || !AutoOn[i]);
 		}

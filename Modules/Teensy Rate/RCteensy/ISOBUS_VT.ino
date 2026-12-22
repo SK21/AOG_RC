@@ -323,6 +323,17 @@ const uint8_t VT_RlInverted[VT_RL_TYPES] = { TC_RLY_INV_SECTION, TC_RLY_INV_MAIN
 
 // Prime page (Prime_Isobus_Design.md V4, Setup's Prime key): a line every 40 from y 60, as the Pressure page; staged
 // values, Save keeps them
+// Offset page (Board_Booms_P6_Design.md part D; Layout's Offset key): a row per product, not the fans (as the app):
+// its name and how far it is behind the front-most product
+const uint16_t VT_ID_MASK_OFFSET = 1019;
+const uint16_t VT_ID_SKM_OFFSET = 1120;
+const uint16_t VT_ID_OF_TITLE = 4860;
+const uint16_t VT_ID_OF_HEAD = 4861;			// "Behind, m" / "Behind, ft" over the inputs
+const uint16_t VT_ID_OF_NOTE_BASE = 4862;		// 4862-4863: what the distance is
+const uint16_t VT_ID_OF_CONTAINER_BASE = 4870;	// + k, row k (hidden past the products)
+const uint16_t VT_ID_OF_NAME_BASE = 4880;		// + k
+const uint16_t VT_ID_OF_INPUT_BASE = 4890;		// + k, input number, tenths of m or ft
+const uint16_t VT_ID_OF_VAR_BASE = 4900;		// + k
 const uint16_t VT_ID_MASK_PRIME = 1017;
 const uint16_t VT_ID_SKM_PRIME = 1117;
 const uint16_t VT_ID_PM_TITLE = 4200;
@@ -674,6 +685,7 @@ enum VT_Key : uint8_t
 	VT_KEY_RELAYS,		// Layout page (P5 D3; was Setup): the Relays page (ISOBUS_Relay_Types_Design.md); its Save is VT_KEY_CAL_SAVE
 	VT_KEY_RENUMBER,	// Relays page: as RC's Renumber, from the row changed last
 	VT_KEY_PRIME,		// Setup page: the Prime page (Prime_Isobus_Design.md V5); its Save is VT_KEY_CAL_SAVE
+	VT_KEY_OFFSET,		// Layout page, below Relays: the Offset page (P6 D); its Save is VT_KEY_CAL_SAVE
 	VT_KEY_COUNT
 };
 
@@ -777,6 +789,11 @@ uint32_t VT_SentRlSecShown[TC_RELAYS];
 uint32_t VT_SentRlInv[TC_RELAYS];
 uint32_t VT_SentRlNum[TC_RELAYS];
 // Prime page (Prime_Isobus_Design.md V4): the staged settings, Save keeps them; numbers as the page shows them
+// Offset page (P6 D): every product's staged offset, mm, by product; the rows' last sent values
+uint16_t VT_OfEdit[TCmaxRates] = { 0 };
+bool VT_OfEdited = false;
+uint32_t VT_SentOf[TCmaxRates];
+uint32_t VT_SentOfShown[TCmaxRates];
 float VT_PmEdit[VT_PM_FIELDS];	// %, km/h, s, km/h (stored units)
 uint8_t VT_PmEndOnMove = 0;
 uint8_t VT_PmShow = 1;
@@ -977,6 +994,9 @@ enum VT_Slot : uint8_t
 	VT_SLOT_OT_NAME_BASE,		// Output page (P5 R6): + b, block b's product name
 	VT_SLOT_OT_HOLD_BASE = VT_SLOT_OT_NAME_BASE + VT_OT_BLOCKS,	// + b, "On" / "Off"
 	VT_SLOT_OT_NOTE = VT_SLOT_OT_HOLD_BASE + VT_OT_BLOCKS,
+	VT_SLOT_OF_HEAD,			// Offset page (P6 D): the unit in the heading
+	VT_SLOT_OF_NAME_BASE,		// + k, row k's product name
+	VT_SLOT_OF_LAST = VT_SLOT_OF_NAME_BASE + TCmaxRates - 1,
 	VT_SLOT_COUNT
 };
 
@@ -1707,6 +1727,37 @@ FLASHMEM void VT_BuildPrime()
 	}
 }
 
+// Board_Booms_P6_Design.md part D: the Offset page. Row k at y 84 + 44 k: the product's name and its distance behind the
+// front-most product. The inputs hold staged values: Save (VT_KEY_CAL_SAVE) keeps them.
+FLASHMEM void VT_BuildOffset()
+{
+	VT_Writer w(VT_Pool);
+	VT_Child page[1 + 1 + TCmaxRates + 2 + 1];
+	uint8_t n = 0;
+	page[n++] = { VT_ID_OF_TITLE, 0, 8 };
+	page[n++] = { VT_ID_OF_HEAD, 240, 62 };
+	for (uint8_t k = 0; k < TCmaxRates; k++) page[n++] = { static_cast<uint16_t>(VT_ID_OF_CONTAINER_BASE + k), 5, static_cast<int16_t>(84 + 44 * k - VT_FRAME) };
+	page[n++] = { VT_ID_OF_NOTE_BASE + 0, 5, 360 };
+	page[n++] = { VT_ID_OF_NOTE_BASE + 1, 5, 378 };
+	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
+	w.DataMask(VT_ID_MASK_OFFSET, VT_ID_SKM_OFFSET, page, n);
+	w.OutputString(VT_ID_OF_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 6, "Offset", VT_CENTRE_MIDDLE);
+	w.OutputString(VT_ID_OF_HEAD, 110, 16, VT_ID_FONT_SMALL, 10, "Behind, m", VT_RIGHT_MIDDLE);	// over the right-aligned inputs
+	const char* Note[2] = { "Distance behind the front-most product.", "0 = at the front." };
+	for (uint8_t i = 0; i < 2; i++) w.OutputString(VT_ID_OF_NOTE_BASE + i, 470, 16, VT_ID_FONT_SMALL, strlen(Note[i]), Note[i]);
+	for (uint8_t k = 0; k < TCmaxRates; k++)
+	{
+		const VT_Child row[] = {
+			{ static_cast<uint16_t>(VT_ID_OF_NAME_BASE + k), 0, 6 + VT_FRAME },
+			{ VT_ID_FRAME_28, 235 - VT_FRAME, 0 },
+			{ static_cast<uint16_t>(VT_ID_OF_INPUT_BASE + k), 235, VT_FRAME } };
+		w.Container(VT_ID_OF_CONTAINER_BASE + k, 235 + 110 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, row, 3, true);	// shown by the scan
+		w.OutputString(VT_ID_OF_NAME_BASE + k, 228, 20, VT_ID_FONT_NORMAL, TC_NameLength, "");
+		w.InputNumber(VT_ID_OF_INPUT_BASE + k, 110, 28, VT_ID_FONT_NORMAL, VT_ID_OF_VAR_BASE + k, 0, 984, 0.1f, 1);	// 98.4 ft = 30 m: VT_OnNumber checks m
+		w.NumberVariable(VT_ID_OF_VAR_BASE + k);
+	}
+}
+
 // ISOBUS_Relay_Types_Design.md § 4.3, P5 F3 (the app's form): the Relays page. Row i at x 5 (1-8) or 244 (9-16),
 // y 68 + 40 (i % 8): number (24, right-aligned), type list (100, in its frame), Invert button (48), the output input
 // (44) in its own container, shown for Output only. Under the rows the note (y 390) and the hint (y 408, 426).
@@ -2031,7 +2082,7 @@ FLASHMEM void VT_BuildPool()
 	// were cut off
 	const char* KeyText[VT_KEY_COUNT] = { "Master", "Setup", "Rx", "Auto\nRate", "Home", "Back", "Rx", "Auto\nRate", "Auto\nSec",
 		"Cal", "Start", "Lock", "Save", "Rate\nSetup", "PID", "PID 2", "Tank", "More", "Fill", "Reset\nQty", "Reset\nArea", "Yes", "No",
-		"Layout", "Output", "Press", "Reset", "Relays", "Re-\nnumber", "Prime" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
+		"Layout", "Output", "Press", "Reset", "Relays", "Re-\nnumber", "Prime", "Offset" };	// Start / Stop: VT_SLOT_KEY_CAL_RUN (both 5 characters)
 	for (uint8_t k = 0; k < VT_KEY_COUNT; k++)
 	{
 		// 12 x 16 (K1): the VT scales the 80 px key down to ~62 px, so 8 x 12 was too small; "Master" (6 x 12 = 72)
@@ -2069,7 +2120,7 @@ FLASHMEM void VT_BuildPool()
 	// VT_Pressure_Design.md § 3.7: Save keeps the staged values; Home or Back without Save drops them
 	const uint16_t PressureKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t SectionsKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_OUTPUT, VT_ID_KEY_BASE + VT_KEY_RELAYS,
-		VT_ID_KEY_BASE + VT_KEY_BACK };	// the Layout page (P5 D3)
+		VT_ID_KEY_BASE + VT_KEY_OFFSET, VT_ID_KEY_BASE + VT_KEY_BACK };	// the Layout page (P5 D3; Offset P6 D)
 	const uint16_t BackKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_BACK };
 	const uint16_t ResetKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_RESET, VT_ID_KEY_BASE + VT_KEY_BACK };	// PID, PID 2, More
 	const uint16_t SetKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL, VT_ID_KEY_BASE + VT_KEY_PID,
@@ -2096,7 +2147,8 @@ FLASHMEM void VT_BuildPool()
 	w.SoftKeyMask(VT_ID_SKM_OUTPUT_MORE, OutputMoreKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_PRESSURE, PressureKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_PRIME, PressureKeys, 3);	// Prime_Isobus_Design.md V4: Home, Save, Back, as the Pressure page
-	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 4);
+	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 5);
+	w.SoftKeyMask(VT_ID_SKM_OFFSET, PressureKeys, 3);	// P6 D: Home, Save, Back
 	w.SoftKeyMask(VT_ID_SKM_PSET, SetKeys, 6);
 	w.SoftKeyMask(VT_ID_SKM_TANK, TankKeys, 5);
 	w.SoftKeyMask(VT_ID_SKM_MORE, ResetKeys, 3);
@@ -2435,6 +2487,7 @@ FLASHMEM void VT_BuildPool()
 	VT_BuildSections();
 	VT_BuildPressure();		// VT_Pressure_Design.md § 3.7
 	VT_BuildRelays();		// ISOBUS_Relay_Types_Design.md § 4.3
+	VT_BuildOffset();	// P6 D
 	VT_BuildPrime();		// Prime_Isobus_Design.md V4
 	VT_BuildOutput();		// P5 E2
 
@@ -2543,6 +2596,8 @@ FLASHMEM void VT_InitSlots()
 		VT_Str[VT_SLOT_OT_HOLD_BASE + b].Centred = true;
 	}
 	VT_SetSlot(VT_SLOT_OT_NOTE, VT_ID_OT_NOTE, VT_RL_NOTE_LENGTH);
+	VT_SetSlot(VT_SLOT_OF_HEAD, VT_ID_OF_HEAD, 10);
+	for (uint8_t k = 0; k < TCmaxRates; k++) VT_SetSlot(VT_SLOT_OF_NAME_BASE + k, VT_ID_OF_NAME_BASE + k, TC_NameLength);
 	// the on / off buttons' text, centred in 8 characters (user 2026-12-12)
 	const uint16_t ToggleText[4] = { VT_ID_SET_DENSITYON_TEXT, VT_ID_SET_ALARM_TEXT, VT_ID_SET_ENABLED_TEXT, VT_ID_SET_TONE_TEXT };
 	for (uint8_t i = 0; i < 4; i++)
@@ -2602,6 +2657,16 @@ void VT_ForgetPrimeSent()
 	VT_SentPmBypass = VT_UNSENT;
 	VT_SentPmEndEnabled = VT_UNSENT;
 	VT_SentPmEndColour = VT_UNSENT;
+}
+
+// the Offset page's values are sent again (opened or Save)
+void VT_ForgetOffsetSent()
+{
+	for (uint8_t k = 0; k < TCmaxRates; k++)
+	{
+		VT_SentOf[k] = VT_UNSENT;
+		VT_SentOfShown[k] = VT_UNSENT;
+	}
 }
 
 // the Relays page's values are sent again (opened, Reset, Renumber or Save)
@@ -2707,6 +2772,7 @@ void VT_ForgetSent()
 	VT_ForgetPressureSent();
 	VT_ForgetRelaysSent();
 	VT_ForgetPrimeSent();
+	VT_ForgetOffsetSent();
 	VT_ForgetOutputSent();
 	VT_SentPrimeShown = VT_UNSENT;
 	VT_SentPrimeColour = VT_UNSENT;
@@ -3392,6 +3458,71 @@ void VT_ScanPrime(uint8_t& budget)
 	VT_SendFontColour(VT_ID_FONT_PM_END, endOn ? VT_BLACK : VT_GREY, VT_SentPmEndColour, budget);
 	VT_SendToggle(VT_ID_PM_SHOW_FILL, VT_SLOT_PM_SHOW, VT_PmShow == 1, true, "Shown", "Hidden", VT_SentPmShow, budget);
 	VT_SendToggle(VT_ID_PM_BYPASS_FILL, VT_SLOT_PM_BYPASS, VT_PmBypass == 1, true, "Bypass", "Sections", VT_SentPmBypass, budget);
+}
+
+// P6 D: the Offset page opens with the stored offsets staged
+void VT_OffsetLoadEdit()
+{
+	memcpy(VT_OfEdit, TCof.OffsetMm, sizeof(VT_OfEdit));
+	VT_OfEdited = false;
+	VT_ForgetOffsetSent();
+}
+
+// the product on row k of the Offset page: the products in use, enabled or not, without the fans; 0xFF = none
+uint8_t VT_OfProductAt(uint8_t k)
+{
+	uint8_t Result = 0xFF;
+	uint8_t seen = 0;
+	for (uint8_t p = 0; p < VT_ProductCount() && p < TCmaxRates && Result == 0xFF; p++)
+	{
+		if (!TC_IsFan(p))
+		{
+			if (seen == k) Result = p;
+			seen++;
+		}
+	}
+	return Result;
+}
+
+// the staged offsets in tenths of m or ft
+void VT_ScanOffset(uint8_t& budget)
+{
+	VT_Want(VT_SLOT_OF_HEAD, VT_DistanceImperial() ? "Behind, ft" : "Behind, m");
+	for (uint8_t k = 0; k < TCmaxRates; k++)
+	{
+		uint8_t p = VT_OfProductAt(k);
+		bool used = (p != 0xFF);
+		VT_SendShown(VT_ID_OF_CONTAINER_BASE + k, used, VT_SentOfShown[k], budget);
+		if (used)
+		{
+			char text[TC_NameLength + 12];
+			VT_NameText(p, text, sizeof(text));
+			VT_Want(VT_SLOT_OF_NAME_BASE + k, text);
+			float behind = VT_OfEdit[p] * 0.001f;
+			if (VT_DistanceImperial()) behind /= VT_M_PER_FT;
+			VT_SendNumber(VT_ID_OF_VAR_BASE + k, VT_Tenths(behind), VT_SentOf[k], budget);
+		}
+	}
+}
+
+// row k's input: staged until Save; refused with master on or a calibration running, as the Relays page
+void VT_OnOffsetNumber(uint8_t k, uint32_t value)
+{
+	uint8_t p = VT_OfProductAt(k);
+	if (p != 0xFF)
+	{
+		const char* error = TC_SectionEditRefused();
+		float mm = value * 100.0f * (VT_DistanceImperial() ? VT_M_PER_FT : 1.0f);
+		if (error == nullptr && mm > TC_MaxOffsetMm + 0.5f) error = VT_DistanceImperial() ? "Offset 0 to 98.4 ft" : "Offset 0 to 30 m";
+		if (error != nullptr) VT_Refused(error);
+		else
+		{
+			VT_OfEdit[p] = static_cast<uint16_t>(mm + 0.5f);
+			VT_OfEdited = true;
+			VT_Message("Press Save to keep");
+		}
+	}
+	VT_SentOf[k] = VT_UNSENT;		// shows the value kept
 }
 
 // ISOBUS_Relay_Types_Design.md § 4.3: the page opens with the stored relays staged
@@ -4203,6 +4334,7 @@ bool VT_MayLeave()
 	bool Result = true;
 	bool edited = (VT_ActiveMask == VT_ID_MASK_PRESSURE && VT_PrEdited) || (VT_ActiveMask == VT_ID_MASK_RELAYS && VT_RlEdited)
 		|| (VT_ActiveMask == VT_ID_MASK_PRIME && VT_PmEdited)	// Prime_Isobus_Design.md V4
+		|| (VT_ActiveMask == VT_ID_MASK_OFFSET && VT_OfEdited)	// P6 D
 		|| (VT_ActiveMask == VT_ID_MASK_OUTPUT && VT_OtEdited);	// P5 E3
 	if (edited)
 	{
@@ -4213,6 +4345,7 @@ bool VT_MayLeave()
 			if (VT_ActiveMask == VT_ID_MASK_PRESSURE) dropped = "Pressure: not saved";
 			else if (VT_ActiveMask == VT_ID_MASK_PRIME) dropped = "Prime: not saved";
 			else if (VT_ActiveMask == VT_ID_MASK_OUTPUT) dropped = "Output: not saved";
+			else if (VT_ActiveMask == VT_ID_MASK_OFFSET) dropped = "Offset: not saved";
 			VT_Message(dropped);
 			VT_LeaveAskedAt = 0;
 		}
@@ -4619,6 +4752,7 @@ void VT_Scan()
 	else if (VT_ActiveMask == VT_ID_MASK_PRESSURE) VT_ScanPressure(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PRIME) VT_ScanPrime(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_RELAYS) VT_ScanRelays(budget);
+	else if (VT_ActiveMask == VT_ID_MASK_OFFSET) VT_ScanOffset(budget);	// P6 D
 	else if (VT_ActiveMask == VT_ID_MASK_OUTPUT) VT_ScanOutput(budget);	// P5 E7
 	else if (VT_ActiveMask == VT_ID_MASK_PID) VT_ScanPid(0, VT_PID_MAIN_LAST, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ScanPid(VT_PID_MAIN_LAST + 1, VT_PID_FIELDS - 1, budget);
@@ -4806,12 +4940,12 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else if (VT_ActiveMask == VT_ID_MASK_TANK) VT_ShowMask(VT_ID_MASK_PRODUCT);	// § 23 V8
 				else if (VT_ActiveMask == VT_ID_MASK_SECTIONS) VT_ShowMask(VT_ID_MASK_SETUP);	// § 24 U4
 				else if (VT_ActiveMask == VT_ID_MASK_PRESSURE || VT_ActiveMask == VT_ID_MASK_RELAYS || VT_ActiveMask == VT_ID_MASK_PRIME
-					|| VT_ActiveMask == VT_ID_MASK_OUTPUT)
+					|| VT_ActiveMask == VT_ID_MASK_OUTPUT || VT_ActiveMask == VT_ID_MASK_OFFSET)
 				{
 					// VT_Pressure_Design.md § 3.7: no Save = dropped, after a second Back. Relays: back to Layout (P5 D6)
 					if (VT_MayLeave())
 					{
-						if (VT_ActiveMask == VT_ID_MASK_RELAYS || VT_ActiveMask == VT_ID_MASK_OUTPUT)
+						if (VT_ActiveMask == VT_ID_MASK_RELAYS || VT_ActiveMask == VT_ID_MASK_OUTPUT || VT_ActiveMask == VT_ID_MASK_OFFSET)
 						{
 							VT_ForgetSectionsSent();
 							VT_ShowMask(VT_ID_MASK_SECTIONS);
@@ -4880,6 +5014,14 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					if (error != nullptr) VT_Refused(error);
 					else VT_Message("Relays saved");
 				}
+				else if (VT_ActiveMask == VT_ID_MASK_OFFSET)
+				{
+					// P6 D: every product's staged offset at once; refused with master on or a calibration running
+					const char* error = TC_SetOffsets(VT_OfEdit);
+					if (error == nullptr) VT_OffsetLoadEdit();	// shows what is stored now
+					if (error != nullptr) VT_Refused(error);
+					else VT_Message("Offset saved");
+				}
 				else if (VT_ActiveMask == VT_ID_MASK_OUTPUT)
 				{
 					// P5 E3: every product's staged row at once; refused with master on or a calibration running
@@ -4944,6 +5086,10 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			case VT_KEY_RELAYS:
 				VT_RelaysLoadEdit();
 				VT_ShowMask(VT_ID_MASK_RELAYS);
+				break;
+			case VT_KEY_OFFSET:
+				VT_OffsetLoadEdit();	// P6 D
+				VT_ShowMask(VT_ID_MASK_OFFSET);
 				break;
 			case VT_KEY_PRIME:
 				VT_PrimeLoadEdit();		// Prime_Isobus_Design.md V5
@@ -5414,6 +5560,8 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 		VT_SentPm[f] = VT_UNSENT;
 		VT_Message("Press Save to keep");
 	}
+	else if (event.objectID >= VT_ID_OF_INPUT_BASE && event.objectID < VT_ID_OF_INPUT_BASE + TCmaxRates) VT_OnOffsetNumber(event.objectID - VT_ID_OF_INPUT_BASE, event.value);	// P6 D
+	else if (event.objectID >= VT_ID_OF_VAR_BASE && event.objectID < VT_ID_OF_VAR_BASE + TCmaxRates) VT_OnOffsetNumber(event.objectID - VT_ID_OF_VAR_BASE, event.value);
 	else if ((event.objectID >= VT_ID_RL_TYPE_BASE && event.objectID < VT_ID_RL_TYPE_BASE + TC_RELAYS) ||
 		(event.objectID >= VT_ID_RL_TYPE_VAR_BASE && event.objectID < VT_ID_RL_TYPE_VAR_BASE + TC_RELAYS))
 	{
