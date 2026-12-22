@@ -264,7 +264,7 @@ const uint16_t VT_ID_SKM_OUTPUT = 1118;			// Home, Save, Reset, Back
 const uint16_t VT_ID_SKM_OUTPUT_MORE = 1119;	// ... and More, with more than 4 products (R9)
 const uint16_t VT_ID_OT_TITLE = 4300;
 const uint16_t VT_ID_OT_HEAD_SEC = 4301;		// "Sec" left of the header
-const uint16_t VT_ID_OT_HEAD_UNIT = 4302;		// "cm" / "in" under it (slot)
+const uint16_t VT_ID_OT_HEAD_UNIT = 4302;		// "Width (cm)" / "Width (in)" under it (slot)
 const uint16_t VT_ID_OT_LBL_OUTPUT = 4303;		// "Output", small: gutter and name line (shared)
 const uint16_t VT_ID_OT_LBL_SWITCH = 4304;		// "Switch"
 const uint16_t VT_ID_OT_HOLD_FONT = 4309;		// the hold buttons' text: 8 x 12, white
@@ -295,10 +295,12 @@ const uint16_t VT_ID_OT_CSW_VAR_BASE = 4696;	// to 4759
 const uint16_t VT_OT_HOLD_W = 142;				// "Sections hold off": 17 x 8 px
 // R3 (revised 2026-12-21, user): a colour per output number, the same in every block (same colour = same relay):
 // 16 light colours of the VT palette's colour cube (16 + 36 r + 6 g + b)
-const uint8_t VT_OtColours[TC_MaxOutput] = { 223, 153, 157, 219, 229, 159, 217, 189, 193, 225, 151, 187, 195, 224, 147, 183 };
+// stronger colours (bench 2026-12-21: the light tints looked alike): orange, blue, green, magenta, yellow, cyan, red,
+// violet, lime, pink, sea green, ochre, sky blue, brick, slate blue, olive
+const uint8_t VT_OtColours[TC_MaxOutput] = { 215, 75, 77, 213, 227, 87, 203, 141, 155, 218, 72, 179, 117, 174, 104, 185 };
 const uint8_t VT_OT_BLOCKS = 4;
-const int16_t VT_OT_GUTTER = 64;				// left of the columns
-const int16_t VT_OT_AREA = 412;					// the columns' width
+const int16_t VT_OT_GUTTER = 84;				// left of the columns: "Width (cm)", 10 x 8 px
+const int16_t VT_OT_AREA = 392;					// the columns' width: 16 sections = 24 px
 const int16_t VT_OT_MAX_COL = 103;
 const int16_t VT_OT_CELL_H = 22;
 const uint8_t VT_OT_SIZED = 11;					// objects resized per column: header frame, number and width, 4 Output and 4 Switch cells
@@ -1756,14 +1758,14 @@ FLASHMEM void VT_BuildOutput()
 	page[n++] = { VT_ID_OT_TITLE, 0, 4 };
 	page[n++] = { VT_ID_OT_HEAD_SEC, 5, 37 };
 	page[n++] = { VT_ID_OT_HEAD_UNIT, 5, 52 };
-	for (uint8_t s = 0; s < VT_SECTIONS; s++) page[n++] = { static_cast<uint16_t>(VT_ID_OT_HCOL_BASE + s), static_cast<int16_t>(VT_OT_GUTTER + 25 * s), 34 };
+	for (uint8_t s = 0; s < VT_SECTIONS; s++) page[n++] = { static_cast<uint16_t>(VT_ID_OT_HCOL_BASE + s), static_cast<int16_t>(VT_OT_GUTTER + 24 * s), 34 };
 	for (uint8_t b = 0; b < VT_OT_BLOCKS; b++) page[n++] = { static_cast<uint16_t>(VT_ID_OT_BLOCK_BASE + b), 0, static_cast<int16_t>(72 + 88 * b) };
 	// the cells after the blocks: drawn over the blocks' containers
 	for (uint8_t b = 0; b < VT_OT_BLOCKS; b++)
 	{
 		for (uint8_t s = 0; s < VT_SECTIONS; s++)
 		{
-			page[n++] = { static_cast<uint16_t>(VT_ID_OT_CELL_BASE + VT_SECTIONS * b + s), static_cast<int16_t>(VT_OT_GUTTER + 25 * s), static_cast<int16_t>(72 + 88 * b + 30) };
+			page[n++] = { static_cast<uint16_t>(VT_ID_OT_CELL_BASE + VT_SECTIONS * b + s), static_cast<int16_t>(VT_OT_GUTTER + 24 * s), static_cast<int16_t>(72 + 88 * b + 30) };
 		}
 	}
 	page[n++] = { VT_ID_OT_NOTE, 5, 428 };
@@ -1771,7 +1773,7 @@ FLASHMEM void VT_BuildOutput()
 	w.DataMask(VT_ID_MASK_OUTPUT, VT_ID_SKM_OUTPUT, page, n);
 	w.OutputString(VT_ID_OT_TITLE, VT_MASK_SIZE, 26, VT_ID_FONT_LARGE, 6, "Output", VT_CENTRE_MIDDLE);
 	w.OutputString(VT_ID_OT_HEAD_SEC, 56, 14, VT_ID_FONT_SMALL, 7, "Section");
-	w.OutputString(VT_ID_OT_HEAD_UNIT, 56, 14, VT_ID_FONT_SMALL, 2, "cm");	// "cm" / "in" (slot)
+	w.OutputString(VT_ID_OT_HEAD_UNIT, 80, 14, VT_ID_FONT_SMALL, 10, "Width (cm)");	// "Width (cm)" / "Width (in)" (slot)
 	w.OutputString(VT_ID_OT_LBL_OUTPUT, 48, 16, VT_ID_FONT_SMALL, 6, "Output");
 	w.OutputString(VT_ID_OT_LBL_SWITCH, 48, 16, VT_ID_FONT_SMALL, 6, "Switch");
 	w.OutputString(VT_ID_OT_GUT_OUTPUT, 56, 16, VT_ID_FONT_SMALL, 6, "Output");
@@ -2512,7 +2514,7 @@ FLASHMEM void VT_InitSlots()
 		VT_Str[VT_SLOT_OT_HOLD_BASE + b].Centred = true;
 	}
 	VT_SetSlot(VT_SLOT_OT_NOTE, VT_ID_OT_NOTE, VT_RL_NOTE_LENGTH);
-	VT_SetSlot(VT_SLOT_OT_UNIT, VT_ID_OT_HEAD_UNIT, 2);
+	VT_SetSlot(VT_SLOT_OT_UNIT, VT_ID_OT_HEAD_UNIT, 10);
 	// the on / off buttons' text, centred in 8 characters (user 2026-12-12)
 	const uint16_t ToggleText[4] = { VT_ID_SET_DENSITYON_TEXT, VT_ID_SET_ALARM_TEXT, VT_ID_SET_ENABLED_TEXT, VT_ID_SET_TONE_TEXT };
 	for (uint8_t i = 0; i < 4; i++)
@@ -3675,7 +3677,7 @@ void VT_ScanOutput(uint8_t& budget)
 		}
 	}
 	VT_SizeOutputColumns(count, colW, budget);
-	VT_Want(VT_SLOT_OT_UNIT, VT_DistanceImperial() ? "in" : "cm");
+	VT_Want(VT_SLOT_OT_UNIT, VT_DistanceImperial() ? "Width (in)" : "Width (cm)");
 	char note[VT_RL_NOTE_LENGTH + 1];
 	VT_OutputNote(note, sizeof(note));
 	VT_Want(VT_SLOT_OT_NOTE, (note[0] == 0) ? " " : note);	// " ": an empty text is never sent
