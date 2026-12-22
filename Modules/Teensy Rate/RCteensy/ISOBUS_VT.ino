@@ -1808,7 +1808,7 @@ FLASHMEM void VT_BuildOutput()
 FLASHMEM void VT_BuildPool()
 {
 	VT_Pool.clear();
-	VT_Pool.reserve(4096);
+	VT_Pool.reserve(28672);		// the pool is 25926 B with the Output page (P5 E8, bench 2026-12-21): room to grow, no re-allocation
 	VT_Writer w(VT_Pool);
 
 	// the designator fills the working set's soft-key-sized area (80 x 80 at the scaling height), text centred
