@@ -236,7 +236,7 @@ const uint8_t VT_PR_FIELDS = 6;
 const uint8_t VT_PR_LINES = 8;					// Reading, the 6 fields, Now
 
 // Relays page (ISOBUS_Relay_Types_Design.md § 4.3, P5 F3: the app's form; Layout's Relays key): relays 1-8 at x 5,
-// 9-16 at x 244, a row every 40 from y 108. Row i: its number, the type list (Output, Main Valve, Master, Slave, Power,
+// 9-16 at x 244, a row every 40 from y 68. Row i: its number, the type list (Output, Main Valve, Master, Slave, Power,
 // None), the Invert button and (Output only) the output number, in container 4010 + i. Staged values: Save keeps them.
 const uint16_t VT_ID_MASK_RELAYS = 1016;
 const uint16_t VT_ID_SKM_RELAYS = 1116;
@@ -254,6 +254,8 @@ const uint16_t VT_ID_RL_NOTE = 4153;			// "No relay on output: 7, 8" (small font
 const uint16_t VT_ID_FRAME_SEC = 4154;			// the output inputs' frame, 44 x 28
 const uint16_t VT_ID_RL_HEAD_INV = 4155;
 const uint16_t VT_ID_FRAME_RL_TYPE = 4156;		// the type lists' frame, 100 x 28
+const uint16_t VT_ID_RL_HINT_BASE = 4157;		// 4157-4158: the hint's two lines (the app's type hint, P5 F7)
+const uint8_t VT_RL_HINT_LENGTH = 58;			// 8 px a character in 470
 const uint16_t VT_ID_RL_INV_BASE = 4760;		// + i, the Invert button: "On" / "Off"
 const uint16_t VT_ID_RL_INV_TEXT_BASE = 4780;
 const uint16_t VT_ID_RL_INV_FILL_BASE = 4800;
@@ -959,7 +961,8 @@ enum VT_Slot : uint8_t
 	VT_SLOT_PR_NOW,				// Pressure page: the live pressure
 	VT_SLOT_RL_NOTE,			// Relays page: outputs used with no Output relay
 	VT_SLOT_RL_INV_BASE,		// Relays page (P5 F3): + i, the Invert button's "On" / "Off"
-	VT_SLOT_SET_DENSITYON = VT_SLOT_RL_INV_BASE + TC_RELAYS,		// the on / off buttons' text (user 2026-12-12)
+	VT_SLOT_RL_HINT_BASE = VT_SLOT_RL_INV_BASE + TC_RELAYS,	// + 0-1: the hint's lines (P5 F7)
+	VT_SLOT_SET_DENSITYON = VT_SLOT_RL_HINT_BASE + 2,		// the on / off buttons' text (user 2026-12-12)
 	VT_SLOT_SET_ALARM,
 	VT_SLOT_SET_ENABLED,
 	VT_SLOT_SET_TONE,
@@ -1702,34 +1705,37 @@ FLASHMEM void VT_BuildPrime()
 }
 
 // ISOBUS_Relay_Types_Design.md § 4.3, P5 F3 (the app's form): the Relays page. Row i at x 5 (1-8) or 244 (9-16),
-// y 108 + 40 (i % 8): number (24, right-aligned), type list (100, in its frame), Invert button (48), the output input
-// (44) in its own container, shown for Output only. The note under the rows.
+// y 68 + 40 (i % 8): number (24, right-aligned), type list (100, in its frame), Invert button (48), the output input
+// (44) in its own container, shown for Output only. Under the rows the note (y 390) and the hint (y 408, 426).
 FLASHMEM void VT_BuildRelays()
 {
 	VT_Writer w(VT_Pool);
-	VT_Child page[1 + 6 + TC_RELAYS + 2];
+	VT_Child page[1 + 6 + TC_RELAYS + 4];
 	uint8_t n = 0;
 	page[n++] = { VT_ID_RL_TITLE, 0, 8 };
 	for (uint8_t c = 0; c < 2; c++)
 	{
 		int16_t x = (c == 0) ? 5 : 244;
-		page[n++] = { VT_ID_RL_HEAD_BASE + 0, static_cast<int16_t>(x + 28), 88 };	// "Type"
-		page[n++] = { VT_ID_RL_HEAD_INV, static_cast<int16_t>(x + 134 + 12), 88 };	// "Inv"
-		page[n++] = { VT_ID_RL_HEAD_BASE + 1, static_cast<int16_t>(x + 186), 88 };	// "Output"
+		page[n++] = { VT_ID_RL_HEAD_BASE + 0, static_cast<int16_t>(x + 28), 48 };	// "Type"
+		page[n++] = { VT_ID_RL_HEAD_INV, static_cast<int16_t>(x + 134 + 12), 48 };	// "Inv"
+		page[n++] = { VT_ID_RL_HEAD_BASE + 1, static_cast<int16_t>(x + 186), 48 };	// "Output"
 	}
 	for (uint8_t i = 0; i < TC_RELAYS; i++)
 	{
 		int16_t x = (i < 8) ? 5 : 244;
-		int16_t y = 108 + 40 * (i % 8) - VT_FRAME;		// the container starts 2 px higher, for the inputs' frames
+		int16_t y = 68 + 40 * (i % 8) - VT_FRAME;		// the container starts 2 px higher, for the inputs' frames
 		page[n++] = { static_cast<uint16_t>(VT_ID_RL_CONTAINER_BASE + i), x, y };
 	}
-	page[n++] = { VT_ID_RL_NOTE, 5, 428 };
+	page[n++] = { VT_ID_RL_NOTE, 5, 390 };
+	page[n++] = { VT_ID_RL_HINT_BASE + 0, 5, 408 };
+	page[n++] = { VT_ID_RL_HINT_BASE + 1, 5, 426 };
 	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
 	w.DataMask(VT_ID_MASK_RELAYS, VT_ID_SKM_RELAYS, page, n);
 	w.OutputString(VT_ID_RL_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 6, "Relays", VT_CENTRE_MIDDLE);
 	w.OutputString(VT_ID_RL_HEAD_BASE + 0, 110, 16, VT_ID_FONT_SMALL, 4, "Type");
 	w.OutputString(VT_ID_RL_HEAD_BASE + 1, 48, 16, VT_ID_FONT_SMALL, 6, "Output");
 	w.OutputString(VT_ID_RL_HEAD_INV, 24, 16, VT_ID_FONT_SMALL, 3, "Inv");
+	for (uint8_t k = 0; k < 2; k++) w.OutputString(VT_ID_RL_HINT_BASE + k, 470, 16, VT_ID_FONT_SMALL, VT_RL_HINT_LENGTH, "");
 	w.OutputString(VT_ID_RL_NOTE, 470, 16, VT_ID_FONT_SMALL, VT_RL_NOTE_LENGTH, "");
 	w.Rectangle(VT_ID_FRAME_SEC, 44 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, VT_ID_LINE_INPUT, VT_ID_FILL_INPUT);
 	w.Rectangle(VT_ID_FRAME_RL_TYPE, VT_RL_TYPE_W + 2 * VT_FRAME, 28 + 2 * VT_FRAME, VT_ID_LINE_INPUT, VT_ID_FILL_INPUT);
@@ -1855,7 +1861,7 @@ FLASHMEM void VT_BuildOutput()
 FLASHMEM void VT_BuildPool()
 {
 	VT_Pool.clear();
-	VT_Pool.reserve(28672);		// the pool is 25926 B with the Output page (P5 E8, bench 2026-12-21): room to grow, no re-allocation
+	VT_Pool.reserve(36864);		// the pool is 33068 B with the Output and Relays pages (P5 F, bench 2026-12-21): room to grow, no re-allocation
 	VT_Writer w(VT_Pool);
 
 	// the designator fills the working set's soft-key-sized area (80 x 80 at the scaling height), text centred
@@ -2524,6 +2530,7 @@ FLASHMEM void VT_InitSlots()
 		VT_SetSlot(VT_SLOT_RL_INV_BASE + i, VT_ID_RL_INV_TEXT_BASE + i, 3);
 		VT_Str[VT_SLOT_RL_INV_BASE + i].Centred = true;
 	}
+	for (uint8_t k = 0; k < 2; k++) VT_SetSlot(VT_SLOT_RL_HINT_BASE + k, VT_ID_RL_HINT_BASE + k, VT_RL_HINT_LENGTH);
 	for (uint8_t b = 0; b < VT_OT_BLOCKS; b++)
 	{
 		VT_SetSlot(VT_SLOT_OT_NAME_BASE + b, VT_ID_OT_NAME_BASE + b, TC_NameLength);	// P5 R6
@@ -3432,6 +3439,115 @@ bool VT_RlUsesSection(uint8_t Type)
 	return Result;
 }
 
+// "1-4, 7": the numbers whose bits are set (bit n = n) as runs, appended
+void VT_AppendRuns(char* text, size_t size, size_t& len, uint32_t mask)
+{
+	uint8_t k = 1;
+	bool first = true;
+	while (k <= TC_MaxOutput)
+	{
+		if (!bitRead(mask, k)) k++;
+		else
+		{
+			uint8_t start = k;
+			while (k <= TC_MaxOutput && bitRead(mask, k)) k++;
+			if (len < size - 1)
+			{
+				const char* lead = first ? "" : ", ";
+				if (k - start == 1) len += snprintf(text + len, size - len, "%s%u", lead, start);
+				else len += snprintf(text + len, size - len, "%s%u-%u", lead, start, k - 1);
+				if (len >= size) len = size - 1;
+			}
+			first = false;
+		}
+	}
+}
+
+// text split at a space into two lines of VT_RL_HINT_LENGTH at most (each line sized VT_RL_HINT_LENGTH + 1)
+void VT_SplitHint(const char* text, char* line1, char* line2)
+{
+	size_t n = strlen(text);
+	size_t cut = n;
+	if (n > VT_RL_HINT_LENGTH)
+	{
+		cut = VT_RL_HINT_LENGTH;
+		while (cut > 0 && text[cut] != ' ') cut--;
+		if (cut == 0) cut = VT_RL_HINT_LENGTH;
+	}
+	snprintf(line1, VT_RL_HINT_LENGTH + 1, "%.*s", static_cast<int>(cut), text);
+	const char* rest = text + cut;
+	while (*rest == ' ') rest++;
+	snprintf(line2, VT_RL_HINT_LENGTH + 1, "%s", rest);
+}
+
+// P5 F7: the Relays page's hint (the app's type hint), for the row changed last: what its type does; an Output relay
+// first says what its output drives on the Output page (stored rows)
+void VT_RelayHint(char* line1, char* line2)
+{
+	uint8_t i = (VT_RlLastRow < TC_RELAYS) ? VT_RlLastRow : 0;
+	uint8_t type = VT_RlType[i];
+	bool inv = VT_RlInvertOn(type);
+	const char* rule = "Not used.";
+	switch (VT_RlIndexOfType(type))
+	{
+	case 0: rule = inv ? "On while its output is off. Example: a valve's close side." : "On while its output is on."; break;
+	case 1: rule = inv ? "On while the main valve is closed. Example: the close relay of a two-relay main valve." : "On while master is on and, in auto, moving or priming. Example: a shut-off for the boom."; break;
+	case 2: rule = inv ? "On while master is off." : "Follows the Master switch."; break;
+	case 3: rule = inv ? "On while no output is on, e.g. a bypass valve. For one product: Output + Invert on its product output." : "On while any output is on. Example: pump, clutch or seeder drive."; break;
+	case 4: rule = "Always on."; break;
+	default: break;
+	}
+	if (VT_RlUsesSection(type))
+	{
+		// "Relay 3, output 3: NH3 1-4, Tank 1 (product)", then the rule
+		uint8_t out = VT_RlSection[i] + 1;
+		char text[VT_RL_HINT_LENGTH + 1];
+		size_t len = snprintf(text, sizeof(text), "Relay %u, output %u:", i + 1, out);
+		bool any = false;
+		uint8_t count = (TCset.SectionCount <= TCmaxSections) ? TCset.SectionCount : TCmaxSections;
+		for (uint8_t p = 0; p < TCmaxRates && len < sizeof(text) - 1; p++)
+		{
+			if (TC_RowUsed(p))
+			{
+				uint32_t secs = 0;
+				for (uint8_t s = 0; s < count; s++)
+				{
+					if (TCrw.Row[p].Output[s] == out) secs |= (1UL << (s + 1));
+				}
+				bool product = (TCrw.Row[p].ProductOutput == out);
+				if (secs != 0 || product)
+				{
+					char name[TC_NameLength + 1];
+					VT_NameText(p, name, sizeof(name));
+					len += snprintf(text + len, sizeof(text) - len, "%s %s", any ? "," : "", name);
+					if (len >= sizeof(text)) len = sizeof(text) - 1;
+					if (secs != 0 && len < sizeof(text) - 1)
+					{
+						text[len++] = ' ';
+						text[len] = 0;
+						VT_AppendRuns(text, sizeof(text), len, secs);
+					}
+					if (product && len < sizeof(text) - 1)
+					{
+						len += snprintf(text + len, sizeof(text) - len, " (product)");
+						if (len >= sizeof(text)) len = sizeof(text) - 1;
+					}
+					any = true;
+				}
+			}
+		}
+		if (!any) snprintf(text, sizeof(text), "Relay %u: output %u not used, the relay stays off.", i + 1, out);
+		snprintf(line1, VT_RL_HINT_LENGTH + 1, "%s", text);
+		snprintf(line2, VT_RL_HINT_LENGTH + 1, "%s", rule);
+	}
+	else
+	{
+		char text[2 * VT_RL_HINT_LENGTH + 2];
+		snprintf(text, sizeof(text), "Relay %u: %s", i + 1, rule);
+		VT_SplitHint(text, line1, line2);
+	}
+}
+
 // the staged relays: each row's type, its Invert, its output input shown for Output, and the note of outputs used on
 // the Output page (stored rows) with no Output relay (64 sends at most: three scans)
 void VT_ScanRelays(uint8_t& budget)
@@ -3469,6 +3585,11 @@ void VT_ScanRelays(uint8_t& budget)
 		VT_AppendNumbers(note, sizeof(note), len, missing);
 	}
 	VT_Want(VT_SLOT_RL_NOTE, (len == 0) ? " " : note);	// " ": an empty text is never sent (VT_SendOneString), so the old note would stay
+	char line1[VT_RL_HINT_LENGTH + 1];
+	char line2[VT_RL_HINT_LENGTH + 1];
+	VT_RelayHint(line1, line2);
+	VT_Want(VT_SLOT_RL_HINT_BASE + 0, (line1[0] == 0) ? " " : line1);
+	VT_Want(VT_SLOT_RL_HINT_BASE + 1, (line2[0] == 0) ? " " : line2);
 }
 
 // P5 R1: the products whose blocks the Output page shows, in order: enabled, in use, not a fan (as the app)
