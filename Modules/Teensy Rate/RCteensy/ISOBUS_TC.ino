@@ -1224,6 +1224,84 @@ const char* TC_SaveRowsEdit()
 	return Result;
 }
 
+// serial (bench): product p's staged row, "*" when it differs from the stored one
+void TC_PrintRow(uint8_t p)
+{
+	if (p < TCmaxRates)
+	{
+		Serial.print(F("TC: row "));
+		Serial.print(p);
+		if (memcmp(&TC_RowsEdit[p], &TCrw.Row[p], sizeof(TC_RowsEdit[p])) != 0) Serial.print(F(" *"));
+		Serial.print(F(", switch "));
+		Serial.print(TC_RowsEdit[p].ProductKey);
+		Serial.print(F(", output "));
+		Serial.print(TC_RowsEdit[p].ProductOutput);
+		Serial.print(F(", hold "));
+		Serial.print(TC_RowsEdit[p].Hold);
+		Serial.print(F(", width "));
+		Serial.print(TC_ProductWidthM(p, true), 2);
+		Serial.print(F(" m; section output/key:"));
+		for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
+		{
+			Serial.print(F(" "));
+			Serial.print(TC_RowsEdit[p].Output[s]);
+			Serial.print(F("/"));
+			Serial.print(TC_RowsEdit[p].Key[s]);
+		}
+		Serial.println();
+	}
+}
+
+// serial (bench, P5 E9), staged as the Output page: w<p> prints product p's row; w<p> <s> <out> <key> sets a cell
+// (s 1-16, out 1-16, key 0-16); wk<p> <key>, wo<p> <out>, wh<p> the product key, product output, hold; ws saves
+void TC_RowsCommand(const char* Line)
+{
+	char Sub = Line[1];
+	if (Sub == 's')
+	{
+		const char* error = TC_SaveRowsEdit();
+		if (error != nullptr)
+		{
+			Serial.print(F("TC: refused: "));
+			Serial.println(error);
+		}
+	}
+	else if (Sub == 'k' || Sub == 'o' || Sub == 'h')
+	{
+		int p = (Line[2] >= '0' && Line[2] <= '9') ? Line[2] - '0' : -1;
+		int v = atoi(Line + 3);
+		if (p < 0 || p >= TCmaxRates) Serial.println(F("TC: no such product"));
+		else
+		{
+			if (Sub == 'k' && v >= 0 && v <= TC_MaxKey) TC_RowsEdit[p].ProductKey = v;
+			else if (Sub == 'o' && v >= 0 && v <= TC_MaxOutput) TC_RowsEdit[p].ProductOutput = v;
+			else if (Sub == 'h') TC_RowsEdit[p].Hold = (TC_RowsEdit[p].Hold == 1) ? 0 : 1;
+			else Serial.println(F("TC: out of range"));
+			TC_PrintRow(p);
+		}
+	}
+	else
+	{
+		int p = (Sub >= '0' && Sub <= '9') ? Sub - '0' : -1;
+		if (p < 0 || p >= TCmaxRates) Serial.println(F("TC: no such product"));
+		else
+		{
+			int s = 0, out = 0, key = 0;
+			int got = sscanf(Line + 2, "%d %d %d", &s, &out, &key);
+			if (got == 3)
+			{
+				if (s >= 1 && s <= TCmaxSections && out >= 1 && out <= TC_MaxOutput && key >= 0 && key <= TC_MaxKey)
+				{
+					TC_RowsEdit[p].Output[s - 1] = out;
+					TC_RowsEdit[p].Key[s - 1] = key;
+				}
+				else Serial.println(F("TC: out of range"));
+			}
+			TC_PrintRow(p);
+		}
+	}
+}
+
 // Setup's Units. Locked while master is on or a calibration runs: the shown rate unit (the DVP) reaches the TC only
 // in a DDOP re-upload, held until master is off, so RC would show the old unit meanwhile (Outstanding_Items A4,
 // 2026-12-12). A terminal-driven change (Terminal mode) can't be refused and still waits for master off.
@@ -4323,6 +4401,10 @@ void TC_SerialCommands()
 				{
 					uint8_t s = static_cast<uint8_t>(atoi(Line + 1) - 1);
 					TC_SetKey(s, !TC_KeySwitchOn(s));	// s<n>: key n (P5 C6)
+				}
+				else if (Cmd == 'w' && Len > 1)
+				{
+					TC_RowsCommand(Line);	// the Output page's rows (P5 E9)
 				}
 				else if (Cmd == 'S')
 				{

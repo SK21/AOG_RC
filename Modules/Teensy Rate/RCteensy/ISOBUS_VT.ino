@@ -225,6 +225,7 @@ const uint8_t VT_KEYCODE_PR_USE1 = 85;
 const uint8_t VT_KEYCODE_PR_USE2 = 86;
 const uint8_t VT_KEYCODE_PR_USE0 = 87;
 const uint8_t VT_KEYCODE_W_COPY = 96;
+const uint8_t VT_KEYCODE_OT_HOLD = 97;
 const uint8_t VT_PR_RAW1 = 0;					// fields, in page order
 const uint8_t VT_PR_KPA1 = 1;
 const uint8_t VT_PR_RAW2 = 2;
@@ -253,6 +254,40 @@ const uint16_t VT_ID_RL_NOTE = 4153;			// "No Section relay: 7-8" (small font), 
 const uint16_t VT_ID_FRAME_SEC = 4154;			// the section inputs' frame, 44 x 28
 const uint8_t VT_RL_TYPES = 8;
 const uint8_t VT_RL_NOTE_LENGTH = 56;			// 8 px a character in 470
+
+// P5 part E (Board_Product_Rows_Design.md 3.7, 5.1): the Output page (Layout's Output key). Per product: the product
+// list, its Switch (product key) and Output (product output) lists, the Sections hold button; a row per section with
+// its output and key. Staged in TC_RowsEdit until Save.
+const uint16_t VT_ID_MASK_OUTPUT = 1018;
+const uint16_t VT_ID_SKM_OUTPUT = 1118;
+const uint16_t VT_ID_OT_TITLE = 4300;
+const uint16_t VT_ID_OT_P_LABEL = 4301;			// "Product"
+const uint16_t VT_ID_OT_P_LIST = 4302;			// input list of the product names
+const uint16_t VT_ID_OT_P_VAR = 4303;
+const uint16_t VT_ID_OT_NAME_BASE = 4304;		// 4304-4309 the names (list items, from the slots)
+const uint16_t VT_ID_OT_SW_LABEL = 4310;		// "Switch"
+const uint16_t VT_ID_OT_PKEY = 4311;			// input list "-", 1-16: the product key
+const uint16_t VT_ID_OT_PKEY_VAR = 4312;
+const uint16_t VT_ID_OT_OUT_LABEL = 4313;		// "Output"
+const uint16_t VT_ID_OT_POUT = 4314;			// input list "-", 1-16: the product output
+const uint16_t VT_ID_OT_POUT_VAR = 4315;
+const uint16_t VT_ID_OT_HOLD = 4317;			// on / off button: Sections hold
+const uint16_t VT_ID_OT_HOLD_TEXT = 4318;
+const uint16_t VT_ID_OT_HOLD_FILL = 4319;
+const uint16_t VT_ID_OT_HOLD_FACE = 4320;
+const uint16_t VT_ID_OT_HEAD_OUT = 4321;		// "Output" over a column's output lists
+const uint16_t VT_ID_OT_HEAD_KEY = 4322;		// "Key" over its key lists
+const uint16_t VT_ID_OT_HEAD2_CONTAINER = 4323;	// the second column's heads: hidden with 8 sections or fewer
+const uint16_t VT_ID_OT_NOTE = 4324;			// the first reminder that applies (small font)
+const uint16_t VT_ID_OT_FRAME = 4325;			// the lists' frame, 60 x 28
+const uint16_t VT_ID_OT_ITEM_BASE = 4330;		// 4330-4346: "-", "1"-"16", shared by every list
+const uint16_t VT_ID_OT_CONTAINER_BASE = 4350;	// + s
+const uint16_t VT_ID_OT_NUMBER_BASE = 4370;		// + s, "1"-"16"
+const uint16_t VT_ID_OT_OUT_BASE = 4390;		// + s, input list 1-16
+const uint16_t VT_ID_OT_OUT_VAR_BASE = 4410;	// + s
+const uint16_t VT_ID_OT_KEY_BASE = 4430;		// + s, input list "-", 1-16
+const uint16_t VT_ID_OT_KEY_VAR_BASE = 4450;	// + s
+const uint8_t VT_OT_ITEMS = 17;					// "-", "1"-"16"
 // the list's order -> the stored type (RC's RelayTypes values, TC_RLY_*)
 const uint8_t VT_RlTypeOfIndex[VT_RL_TYPES] = { TC_RLY_SECTION, TC_RLY_MASTER, TC_RLY_BYPASS, TC_RLY_SLAVE,
 	TC_RLY_INV_SECTION, TC_RLY_INV_MASTER, TC_RLY_POWER, TC_RLY_NONE };
@@ -688,6 +723,20 @@ uint8_t VT_RlType[TC_RELAYS];
 uint8_t VT_RlSection[TC_RELAYS];
 bool VT_RlEdited = false;
 uint8_t VT_RlLastRow = 0;		// the row changed last: Renumber starts there (RC's current row)
+uint8_t VT_OtProduct = 0;		// P5 E3: the Output page's shown product; its rows staged in TC_RowsEdit
+bool VT_OtEdited = false;
+uint32_t VT_SentOtProduct;
+uint32_t VT_SentOtPKey;
+uint32_t VT_SentOtPOut;
+uint32_t VT_SentOtPKeyEnabled;
+uint32_t VT_SentOtPOutEnabled;
+uint32_t VT_SentOtHold;
+uint32_t VT_SentOtHead2Shown;
+uint32_t VT_SentOtShown[VT_SECTIONS];
+uint32_t VT_SentOtOut[VT_SECTIONS];
+uint32_t VT_SentOtKey[VT_SECTIONS];
+uint32_t VT_SentOtOutEnabled[VT_SECTIONS];
+uint32_t VT_SentOtKeyEnabled[VT_SECTIONS];
 uint32_t VT_SentRlType[TC_RELAYS];
 uint32_t VT_SentRlSec[TC_RELAYS];
 uint32_t VT_SentRlSecShown[TC_RELAYS];
@@ -772,6 +821,7 @@ const uint8_t VT_CONFIRM_DEFAULT_PID = 3;	// the Reset key: PID page (fields 0-8
 const uint8_t VT_CONFIRM_DEFAULT_PID2 = 4;	// PID 2 page (9-15)
 const uint8_t VT_CONFIRM_DEFAULT_MORE = 5;	// More page (minimum, rate alarm)
 const uint8_t VT_CONFIRM_DEFAULT_RELAYS = 6;	// Relays page: staged as RC's Reset (all Section, relay n = section n)
+const uint8_t VT_CONFIRM_DEFAULT_OUTPUT = 7;	// Output page (P5 E4): the shown product's row back to the default, staged
 uint8_t VT_ConfirmAction = VT_CONFIRM_NONE;
 uint16_t VT_ConfirmReturnMask = VT_ID_MASK_TANK;
 uint8_t VT_Selected = 0;				// selected product (row)
@@ -886,6 +936,9 @@ enum VT_Slot : uint8_t
 	VT_SLOT_PM_BYPASS,			// Prime page: Sections / Bypass (§ 12)
 	VT_SLOT_PM_SPEED_UNIT,		// Prime page: km/h / mph
 	VT_SLOT_PM_END_UNIT,
+	VT_SLOT_OT_NAME_BASE,		// Output page (P5 E2): + p, the product list's names
+	VT_SLOT_OT_HOLD = VT_SLOT_OT_NAME_BASE + TCmaxRates,	// "Hold on" / "Hold off"
+	VT_SLOT_OT_NOTE,			// the note line
 	VT_SLOT_COUNT
 };
 
@@ -1670,6 +1723,86 @@ FLASHMEM void VT_BuildRelays()
 	}
 }
 
+// P5 E2: the Output page (Layout's Output key). Title; the product list at y 48; Switch, Output and the Sections hold
+// button at y 88; column heads at y 124; a row per section at x 5 (1-8) or 250 (9-16), every 36 from y 142: number,
+// output list, key list, in a container hidden past the count. The note under the rows.
+FLASHMEM void VT_BuildOutput()
+{
+	VT_Writer w(VT_Pool);
+	VT_Child page[1 + 3 + 6 + 1 + 3 + VT_SECTIONS + 2];
+	uint8_t n = 0;
+	page[n++] = { VT_ID_OT_TITLE, 0, 8 };
+	page[n++] = { VT_ID_OT_P_LABEL, 5, 54 };
+	page[n++] = { VT_ID_FRAME_LIST, 100 - VT_FRAME, 48 - VT_FRAME };
+	page[n++] = { VT_ID_OT_P_LIST, 100, 48 };
+	page[n++] = { VT_ID_OT_SW_LABEL, 5, 94 };
+	page[n++] = { VT_ID_OT_FRAME, 85 - VT_FRAME, 88 - VT_FRAME };
+	page[n++] = { VT_ID_OT_PKEY, 85, 88 };
+	page[n++] = { VT_ID_OT_OUT_LABEL, 160, 94 };
+	page[n++] = { VT_ID_OT_FRAME, 238 - VT_FRAME, 88 - VT_FRAME };
+	page[n++] = { VT_ID_OT_POUT, 238, 88 };
+	page[n++] = { VT_ID_OT_HOLD, 355, 86 };
+	page[n++] = { VT_ID_OT_HEAD_OUT, 5 + 37, 124 };
+	page[n++] = { VT_ID_OT_HEAD_KEY, 5 + 122, 124 };
+	page[n++] = { VT_ID_OT_HEAD2_CONTAINER, 250 + 37, 124 };
+	for (uint8_t s = 0; s < VT_SECTIONS; s++)
+	{
+		int16_t x = (s < 8) ? 5 : 250;
+		int16_t y = 142 + 36 * (s % 8) - VT_FRAME;		// the container starts 2 px higher, for the lists' frames
+		page[n++] = { static_cast<uint16_t>(VT_ID_OT_CONTAINER_BASE + s), x, y };
+	}
+	page[n++] = { VT_ID_OT_NOTE, 5, 430 };
+	page[n++] = { VT_ID_MESSAGE_BAR, 0, VT_MESSAGE_BAR_Y };
+	w.DataMask(VT_ID_MASK_OUTPUT, VT_ID_SKM_OUTPUT, page, n);
+	w.OutputString(VT_ID_OT_TITLE, VT_MASK_SIZE, 30, VT_ID_FONT_LARGE, 6, "Output", VT_CENTRE_MIDDLE);
+	w.OutputString(VT_ID_OT_P_LABEL, 90, 20, VT_ID_FONT_NORMAL, 7, "Product");
+	w.InputList(VT_ID_OT_P_LIST, 200, 28, VT_ID_OT_P_VAR, VT_ID_OT_NAME_BASE, TCmaxRates);
+	w.NumberVariable(VT_ID_OT_P_VAR);
+	for (uint8_t p = 0; p < TCmaxRates; p++) w.OutputString(VT_ID_OT_NAME_BASE + p, 200, 24, VT_ID_FONT_NORMAL, TC_NameLength, "", VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	w.OutputString(VT_ID_OT_SW_LABEL, 76, 20, VT_ID_FONT_NORMAL, 6, "Switch");
+	w.OutputString(VT_ID_OT_OUT_LABEL, 76, 20, VT_ID_FONT_NORMAL, 6, "Output");
+	w.Rectangle(VT_ID_OT_FRAME, 60 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, VT_ID_LINE_INPUT, VT_ID_FILL_INPUT);
+	for (uint8_t k = 0; k < VT_OT_ITEMS; k++)
+	{
+		char item[3];
+		if (k == 0) snprintf(item, sizeof(item), "-");
+		else snprintf(item, sizeof(item), "%u", k);
+		w.OutputString(VT_ID_OT_ITEM_BASE + k, 60, 24, VT_ID_FONT_NORMAL, strlen(item), item, VT_LEFT_MIDDLE, true, VT_INPUT_FILL);
+	}
+	w.InputList(VT_ID_OT_PKEY, 60, 28, VT_ID_OT_PKEY_VAR, VT_ID_OT_ITEM_BASE, VT_OT_ITEMS);
+	w.NumberVariable(VT_ID_OT_PKEY_VAR);
+	w.InputList(VT_ID_OT_POUT, 60, 28, VT_ID_OT_POUT_VAR, VT_ID_OT_ITEM_BASE, VT_OT_ITEMS);
+	w.NumberVariable(VT_ID_OT_POUT_VAR);
+	// Sections hold: "Hold on" / "Hold off" (no room for a label), as the Prime page's buttons
+	w.FillAttributes(VT_ID_OT_HOLD_FILL, VT_TEAL);
+	w.Rectangle(VT_ID_OT_HOLD_FACE, VT_TOGGLE_WIDTH, VT_TOGGLE_HEIGHT, VT_ID_LINE_EDGE, VT_ID_OT_HOLD_FILL, VT_SUPPRESS_TOP_LEFT);
+	w.Button(VT_ID_OT_HOLD, VT_TOGGLE_WIDTH, VT_TOGGLE_HEIGHT, VT_KEYCODE_OT_HOLD, VT_ID_OT_HOLD_TEXT, 12, 6, VT_ID_OT_HOLD_FACE, VT_TEAL);
+	w.OutputString(VT_ID_OT_HOLD_TEXT, 96, 20, VT_ID_FONT_BUTTON, 8, "");
+	w.OutputString(VT_ID_OT_HEAD_OUT, 60, 16, VT_ID_FONT_SMALL, 6, "Output");
+	w.OutputString(VT_ID_OT_HEAD_KEY, 40, 16, VT_ID_FONT_SMALL, 3, "Key");
+	const VT_Child head2[] = { { VT_ID_OT_HEAD_OUT, 0, 0 }, { VT_ID_OT_HEAD_KEY, 85, 0 } };
+	w.Container(VT_ID_OT_HEAD2_CONTAINER, 125, 16, head2, 2, true);	// shown by the scan with more than 8 sections
+	w.OutputString(VT_ID_OT_NOTE, 470, 16, VT_ID_FONT_SMALL, VT_RL_NOTE_LENGTH, "");
+	for (uint8_t s = 0; s < VT_SECTIONS; s++)
+	{
+		const VT_Child row[] = {
+			{ static_cast<uint16_t>(VT_ID_OT_NUMBER_BASE + s), 0, 6 + VT_FRAME },
+			{ VT_ID_OT_FRAME, 35, 0 },
+			{ static_cast<uint16_t>(VT_ID_OT_OUT_BASE + s), 35 + VT_FRAME, VT_FRAME },
+			{ VT_ID_OT_FRAME, 120, 0 },
+			{ static_cast<uint16_t>(VT_ID_OT_KEY_BASE + s), 120 + VT_FRAME, VT_FRAME } };
+		// hidden in the pool: the scan shows those in use
+		w.Container(VT_ID_OT_CONTAINER_BASE + s, 120 + 60 + 2 * VT_FRAME, 28 + 2 * VT_FRAME, row, 5, true);
+		char number[3];
+		snprintf(number, sizeof(number), "%u", s + 1);
+		w.OutputString(VT_ID_OT_NUMBER_BASE + s, 30, 20, VT_ID_FONT_NORMAL, 2, number, VT_RIGHT_MIDDLE);
+		w.InputList(VT_ID_OT_OUT_BASE + s, 60, 28, VT_ID_OT_OUT_VAR_BASE + s, VT_ID_OT_ITEM_BASE + 1, TC_MaxOutput);	// 1-16, no "-"
+		w.NumberVariable(VT_ID_OT_OUT_VAR_BASE + s);
+		w.InputList(VT_ID_OT_KEY_BASE + s, 60, 28, VT_ID_OT_KEY_VAR_BASE + s, VT_ID_OT_ITEM_BASE, VT_OT_ITEMS);
+		w.NumberVariable(VT_ID_OT_KEY_VAR_BASE + s);
+	}
+}
+
 // Layout (design § 3): header y 0-50, column heads y 55, rows y 78 + 45 r, sections y 350,
 // speed and width y 410, message bar y 450-480 (§ 21.15). Text widths: 12 px a character in the normal font, 8 in the small one.
 FLASHMEM void VT_BuildPool()
@@ -1896,6 +2029,10 @@ FLASHMEM void VT_BuildPool()
 	w.SoftKeyMask(VT_ID_SKM_PSET_FAN, BackKeys, 2);		// a fan's settings: no Cal, PID, PID 2 or More
 	w.SoftKeyMask(VT_ID_SKM_SETUP, SetupKeys, 6);
 	w.SoftKeyMask(VT_ID_SKM_RELAYS, RelaysKeys, 5);
+	// P5 E1: Save keeps the staged rows, Home or Back drops them (as the Relays page)
+	const uint16_t OutputKeys[] = { VT_ID_KEY_BASE + VT_KEY_HOME, VT_ID_KEY_BASE + VT_KEY_CAL_SAVE, VT_ID_KEY_BASE + VT_KEY_RESET,
+		VT_ID_KEY_BASE + VT_KEY_BACK };
+	w.SoftKeyMask(VT_ID_SKM_OUTPUT, OutputKeys, 4);
 	w.SoftKeyMask(VT_ID_SKM_PRESSURE, PressureKeys, 3);
 	w.SoftKeyMask(VT_ID_SKM_PRIME, PressureKeys, 3);	// Prime_Isobus_Design.md V4: Home, Save, Back, as the Pressure page
 	w.SoftKeyMask(VT_ID_SKM_SECTIONS, SectionsKeys, 4);
@@ -2238,6 +2375,7 @@ FLASHMEM void VT_BuildPool()
 	VT_BuildPressure();		// VT_Pressure_Design.md § 3.7
 	VT_BuildRelays();		// ISOBUS_Relay_Types_Design.md § 4.3
 	VT_BuildPrime();		// Prime_Isobus_Design.md V4
+	VT_BuildOutput();		// P5 E2
 
 	snprintf(VT_Label, sizeof(VT_Label), "RC%05lX", (unsigned long)(VT_CRC32(VT_Pool) & 0xFFFFF));
 }
@@ -2331,6 +2469,10 @@ FLASHMEM void VT_InitSlots()
 	VT_SetSlot(VT_SLOT_PR_UNIT, VT_ID_PR_UNIT, 3);
 	VT_SetSlot(VT_SLOT_PR_NOW, VT_ID_PR_NOW, 10);
 	VT_SetSlot(VT_SLOT_RL_NOTE, VT_ID_RL_NOTE, VT_RL_NOTE_LENGTH);
+	for (uint8_t p = 0; p < TCmaxRates; p++) VT_SetSlot(VT_SLOT_OT_NAME_BASE + p, VT_ID_OT_NAME_BASE + p, TC_NameLength);	// P5 E2
+	VT_SetSlot(VT_SLOT_OT_HOLD, VT_ID_OT_HOLD_TEXT, 8);
+	VT_Str[VT_SLOT_OT_HOLD].Centred = true;
+	VT_SetSlot(VT_SLOT_OT_NOTE, VT_ID_OT_NOTE, VT_RL_NOTE_LENGTH);
 	// the on / off buttons' text, centred in 8 characters (user 2026-12-12)
 	const uint16_t ToggleText[4] = { VT_ID_SET_DENSITYON_TEXT, VT_ID_SET_ALARM_TEXT, VT_ID_SET_ENABLED_TEXT, VT_ID_SET_TONE_TEXT };
 	for (uint8_t i = 0; i < 4; i++)
@@ -2403,6 +2545,25 @@ void VT_ForgetRelaysSent()
 	}
 }
 
+// the Output page's values are sent again (opened, another product, an edit, Reset or Save)
+void VT_ForgetOutputSent()
+{
+	VT_SentOtProduct = VT_UNSENT;
+	VT_SentOtPKey = VT_UNSENT;
+	VT_SentOtPOut = VT_UNSENT;
+	VT_SentOtPKeyEnabled = VT_UNSENT;
+	VT_SentOtPOutEnabled = VT_UNSENT;
+	VT_SentOtHold = VT_UNSENT;
+	VT_SentOtHead2Shown = VT_UNSENT;
+	for (uint8_t s = 0; s < VT_SECTIONS; s++)
+	{
+		VT_SentOtShown[s] = VT_UNSENT;
+		VT_SentOtOut[s] = VT_UNSENT;
+		VT_SentOtKey[s] = VT_UNSENT;
+		VT_SentOtOutEnabled[s] = VT_UNSENT;
+		VT_SentOtKeyEnabled[s] = VT_UNSENT;
+	}
+}
 // the Sections page's values are sent again (opened, or a refused change shows the value kept)
 void VT_ForgetSectionsSent()
 {
@@ -2454,6 +2615,7 @@ void VT_ForgetSent()
 	VT_ForgetPressureSent();
 	VT_ForgetRelaysSent();
 	VT_ForgetPrimeSent();
+	VT_ForgetOutputSent();
 	VT_SentPrimeShown = VT_UNSENT;
 	VT_SentPrimeColour = VT_UNSENT;
 	VT_SentPrimeLabel = VT_UNSENT;
@@ -3202,6 +3364,127 @@ void VT_ScanRelays(uint8_t& budget)
 	VT_Want(VT_SLOT_RL_NOTE, (len == 0) ? " " : note);	// " ": an empty text is never sent (VT_SendOneString), so the old note would stay
 }
 
+// P5 E5: the Output page's product can't be edited: not in use, a fan (doesn't follow sections), or master on / a
+// calibration running (as the Relays page)
+const char* VT_OtEditRefused()
+{
+	const char* Result = TC_SectionEditRefused();
+	if (Result == nullptr)
+	{
+		if (VT_OtProduct >= TC_RateCount()) Result = "Product not in use";
+		else if (TC_IsFan(VT_OtProduct)) Result = "Fan: doesn't follow sections";
+	}
+	return Result;
+}
+
+// the outputs product q's staged row uses, as bits (bit n = output n): its cells within the count, its product output
+uint32_t VT_OtOutputsUsed(uint8_t q)
+{
+	uint32_t Result = 0;
+	if (q < TCmaxRates)
+	{
+		for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++) Result |= (1UL << TC_RowsEdit[q].Output[s]);
+		if (TC_RowsEdit[q].ProductOutput > 0) Result |= (1UL << TC_RowsEdit[q].ProductOutput);
+	}
+	return Result;
+}
+
+// "3, 5, 7": the numbers whose bits are set (bit n = n), appended to the note
+void VT_AppendNumbers(char* note, size_t size, size_t& len, uint32_t mask)
+{
+	bool first = true;
+	for (uint8_t k = 1; k <= TC_MaxOutput; k++)
+	{
+		if (bitRead(mask, k) && len < size - 1)
+		{
+			len += snprintf(note + len, size - len, first ? "%u" : ", %u", k);
+			if (len >= size) len = size - 1;
+			first = false;
+		}
+	}
+}
+
+// P5 E6: the note line, the first reminder that applies (Save is not refused)
+void VT_OutputNote(char* note, size_t size)
+{
+	uint8_t p = VT_OtProduct;
+	size_t len = 0;
+	note[0] = 0;
+	if (p >= TC_RateCount()) snprintf(note, size, "Product not in use");
+	else if (TC_IsFan(p)) snprintf(note, size, "Fan: doesn't follow sections");
+	else if (!TC_ProductOn(p)) snprintf(note, size, "Disabled: not used until enabled");
+	else
+	{
+		uint32_t used = VT_OtOutputsUsed(p);
+		uint32_t shared = 0;
+		for (uint8_t q = 0; q < TC_RateCount(); q++)
+		{
+			if (q != p && !TC_IsFan(q) && TC_ProductOn(q)) shared |= used & VT_OtOutputsUsed(q);
+		}
+		bool keyClash = false;
+		uint8_t pk = TC_RowsEdit[p].ProductKey;
+		for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
+		{
+			if (pk > 0 && TC_RowsEdit[p].Key[s] == pk) keyClash = true;
+		}
+		uint32_t covered = 0;
+		for (uint8_t i = 0; i < TC_RELAYS; i++)
+		{
+			if (TCset.RelayType[i] == TC_RLY_SECTION || TCset.RelayType[i] == TC_RLY_INV_SECTION) covered |= (1UL << (TCset.RelaySection[i] + 1));
+		}
+		uint32_t missing = used & ~covered;
+		if (shared != 0)
+		{
+			len = snprintf(note, size, "Shared outputs: ");
+			VT_AppendNumbers(note, size, len, shared);
+		}
+		else if (keyClash) snprintf(note, size, "Product and section key: %u", pk);
+		else if (missing != 0)
+		{
+			len = snprintf(note, size, "No relay on output: ");
+			VT_AppendNumbers(note, size, len, missing);
+		}
+	}
+}
+
+// P5 E7: the staged row of the shown product: lists, the hold button, rows past the count hidden; a product that
+// can't be edited greyed (E5). 70 sends at most: a few scans
+void VT_ScanOutput(uint8_t& budget)
+{
+	uint8_t p = (VT_OtProduct < TCmaxRates) ? VT_OtProduct : 0;
+	TCrow& Row = TC_RowsEdit[p];
+	bool editable = p < TC_RateCount() && !TC_IsFan(p);
+	uint8_t count = (TCset.SectionCount < VT_SECTIONS) ? TCset.SectionCount : VT_SECTIONS;
+	VT_SendNumber(VT_ID_OT_P_VAR, p, VT_SentOtProduct, budget);
+	VT_SendNumber(VT_ID_OT_PKEY_VAR, Row.ProductKey, VT_SentOtPKey, budget);
+	VT_SendNumber(VT_ID_OT_POUT_VAR, Row.ProductOutput, VT_SentOtPOut, budget);
+	VT_SendEnabled(VT_ID_OT_PKEY, editable, VT_SentOtPKeyEnabled, budget);
+	VT_SendEnabled(VT_ID_OT_POUT, editable, VT_SentOtPOutEnabled, budget);
+	VT_SendToggle(VT_ID_OT_HOLD_FILL, VT_SLOT_OT_HOLD, Row.Hold == 1, editable && TC_HoldAllowed(p, Row.ProductOutput), "Hold on", "Hold off", VT_SentOtHold, budget);
+	VT_SendShown(VT_ID_OT_HEAD2_CONTAINER, count > 8, VT_SentOtHead2Shown, budget);
+	for (uint8_t s = 0; s < VT_SECTIONS; s++)
+	{
+		bool shown = s < count;
+		VT_SendShown(VT_ID_OT_CONTAINER_BASE + s, shown, VT_SentOtShown[s], budget);
+		if (shown)
+		{
+			VT_SendNumber(VT_ID_OT_OUT_VAR_BASE + s, Row.Output[s] - 1u, VT_SentOtOut[s], budget);
+			VT_SendNumber(VT_ID_OT_KEY_VAR_BASE + s, Row.Key[s], VT_SentOtKey[s], budget);
+			VT_SendEnabled(VT_ID_OT_OUT_BASE + s, editable, VT_SentOtOutEnabled[s], budget);
+			VT_SendEnabled(VT_ID_OT_KEY_BASE + s, editable, VT_SentOtKeyEnabled[s], budget);
+		}
+	}
+	char text[TC_NameLength + 12];
+	for (uint8_t q = 0; q < TCmaxRates; q++)
+	{
+		VT_NameText(q, text, sizeof(text));
+		VT_Want(VT_SLOT_OT_NAME_BASE + q, text);
+	}
+	char note[VT_RL_NOTE_LENGTH + 1];
+	VT_OutputNote(note, sizeof(note));
+	VT_Want(VT_SLOT_OT_NOTE, (note[0] == 0) ? " " : note);	// " ": an empty text is never sent
+}
+
 // § 24 U2: the Sections page: the count, sections past it hidden, the widths (33 sends at most: two scans)
 void VT_ScanSections(uint8_t& budget)
 {
@@ -3491,7 +3774,8 @@ bool VT_MayLeave()
 {
 	bool Result = true;
 	bool edited = (VT_ActiveMask == VT_ID_MASK_PRESSURE && VT_PrEdited) || (VT_ActiveMask == VT_ID_MASK_RELAYS && VT_RlEdited)
-		|| (VT_ActiveMask == VT_ID_MASK_PRIME && VT_PmEdited);	// Prime_Isobus_Design.md V4
+		|| (VT_ActiveMask == VT_ID_MASK_PRIME && VT_PmEdited)	// Prime_Isobus_Design.md V4
+		|| (VT_ActiveMask == VT_ID_MASK_OUTPUT && VT_OtEdited);	// P5 E3
 	if (edited)
 	{
 		bool again = (VT_LeaveAskedAt != 0 && VT_LeaveAskedMask == VT_ActiveMask && millis() - VT_LeaveAskedAt < VT_LEAVE_AGAIN_MS);
@@ -3500,6 +3784,7 @@ bool VT_MayLeave()
 			const char* dropped = "Relays: not saved";
 			if (VT_ActiveMask == VT_ID_MASK_PRESSURE) dropped = "Pressure: not saved";
 			else if (VT_ActiveMask == VT_ID_MASK_PRIME) dropped = "Prime: not saved";
+			else if (VT_ActiveMask == VT_ID_MASK_OUTPUT) dropped = "Output: not saved";
 			VT_Message(dropped);
 			VT_LeaveAskedAt = 0;
 		}
@@ -3791,6 +4076,12 @@ void VT_Scan()
 	VT_Want(VT_SLOT_M_TITLE, tankTitle);
 	snprintf(tankTitle, sizeof(tankTitle), "for %s?", text);
 	if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_RELAYS) snprintf(tankTitle, sizeof(tankTitle), "all to Section?");	// no product
+	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_OUTPUT)
+	{
+		char otName[TC_NameLength + 12];
+		VT_NameText(VT_OtProduct, otName, sizeof(otName));		// the Output page's product, not the selected one
+		snprintf(tankTitle, sizeof(tankTitle), "for %s?", otName);
+	}
 	VT_Want(VT_SLOT_Q_LINE2, tankTitle);
 	const char* question = "Reset applied quantity";
 	if (VT_ConfirmAction == VT_CONFIRM_RESET_AREA) question = "Reset applied area";
@@ -3798,6 +4089,7 @@ void VT_Scan()
 	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_PID2) question = "Reset PID 2 to defaults";
 	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_MORE) question = "Reset More to defaults";
 	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_RELAYS) question = "Reset relays";
+	else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_OUTPUT) question = "Reset output";
 	VT_Want(VT_SLOT_Q_LINE1, question);
 
 	// setup page
@@ -3885,6 +4177,7 @@ void VT_Scan()
 	else if (VT_ActiveMask == VT_ID_MASK_PRESSURE) VT_ScanPressure(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PRIME) VT_ScanPrime(budget);
 	else if (VT_ActiveMask == VT_ID_MASK_RELAYS) VT_ScanRelays(budget);
+	else if (VT_ActiveMask == VT_ID_MASK_OUTPUT) VT_ScanOutput(budget);	// P5 E7
 	else if (VT_ActiveMask == VT_ID_MASK_PID) VT_ScanPid(0, VT_PID_MAIN_LAST, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ScanPid(VT_PID_MAIN_LAST + 1, VT_PID_FIELDS - 1, budget);
 	else if (VT_ActiveMask == VT_ID_MASK_CALO) VT_ScanCalOverview(budget);
@@ -4070,12 +4363,13 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				else if (VT_ActiveMask == VT_ID_MASK_PID || VT_ActiveMask == VT_ID_MASK_PIDA || VT_ActiveMask == VT_ID_MASK_MORE) VT_ShowMask(VT_ID_MASK_PSET);	// § 21 V6, § 23 V7
 				else if (VT_ActiveMask == VT_ID_MASK_TANK) VT_ShowMask(VT_ID_MASK_PRODUCT);	// § 23 V8
 				else if (VT_ActiveMask == VT_ID_MASK_SECTIONS) VT_ShowMask(VT_ID_MASK_SETUP);	// § 24 U4
-				else if (VT_ActiveMask == VT_ID_MASK_PRESSURE || VT_ActiveMask == VT_ID_MASK_RELAYS || VT_ActiveMask == VT_ID_MASK_PRIME)
+				else if (VT_ActiveMask == VT_ID_MASK_PRESSURE || VT_ActiveMask == VT_ID_MASK_RELAYS || VT_ActiveMask == VT_ID_MASK_PRIME
+					|| VT_ActiveMask == VT_ID_MASK_OUTPUT)
 				{
 					// VT_Pressure_Design.md § 3.7: no Save = dropped, after a second Back. Relays: back to Layout (P5 D6)
 					if (VT_MayLeave())
 					{
-						if (VT_ActiveMask == VT_ID_MASK_RELAYS)
+						if (VT_ActiveMask == VT_ID_MASK_RELAYS || VT_ActiveMask == VT_ID_MASK_OUTPUT)
 						{
 							VT_ForgetSectionsSent();
 							VT_ShowMask(VT_ID_MASK_SECTIONS);
@@ -4143,6 +4437,19 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					if (error == nullptr) VT_RelaysLoadEdit();	// shows what is stored now
 					if (error != nullptr) VT_Refused(error);
 					else VT_Message("Relays saved");
+				}
+				else if (VT_ActiveMask == VT_ID_MASK_OUTPUT)
+				{
+					// P5 E3: every product's staged row at once; refused with master on or a calibration running
+					const char* error = TC_SaveRowsEdit();
+					if (error != nullptr) VT_Refused(error);
+					else
+					{
+						TC_LoadRowsEdit();		// shows what is stored now
+						VT_OtEdited = false;
+						VT_ForgetOutputSent();
+						VT_Message("Output saved");
+					}
 				}
 				else if (VT_ActiveMask == VT_ID_MASK_PRIME)
 				{
@@ -4273,12 +4580,14 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 			{
 				// PID, PID 2, More or Relays: the page it's on says which settings; no relay edits with master on
 				const char* error = (VT_ActiveMask == VT_ID_MASK_RELAYS) ? TC_SectionEditRefused() : nullptr;
+				if (VT_ActiveMask == VT_ID_MASK_OUTPUT) error = VT_OtEditRefused();	// P5 E4
 				if (error != nullptr) VT_Refused(error);
 				else
 				{
 					if (VT_ActiveMask == VT_ID_MASK_PID) VT_ConfirmAction = VT_CONFIRM_DEFAULT_PID;
 					else if (VT_ActiveMask == VT_ID_MASK_PIDA) VT_ConfirmAction = VT_CONFIRM_DEFAULT_PID2;
 					else if (VT_ActiveMask == VT_ID_MASK_RELAYS) VT_ConfirmAction = VT_CONFIRM_DEFAULT_RELAYS;
+					else if (VT_ActiveMask == VT_ID_MASK_OUTPUT) VT_ConfirmAction = VT_CONFIRM_DEFAULT_OUTPUT;
 					else VT_ConfirmAction = VT_CONFIRM_DEFAULT_MORE;
 					VT_ConfirmReturnMask = VT_ActiveMask;
 					VT_ShowMask(VT_ID_MASK_CONFIRM);
@@ -4323,6 +4632,14 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 					VT_ForgetRelaysSent();
 					VT_Message("Defaults: press Save to keep");
 				}
+				else if (VT_ConfirmAction == VT_CONFIRM_DEFAULT_OUTPUT)
+				{
+					// P5 E4: the shown product's row back to the default (cell s = output s + 1, key s + 1); staged
+					TC_DefaultEditRow(VT_OtProduct);
+					VT_OtEdited = true;
+					VT_ForgetOutputSent();
+					VT_Message("Defaults: press Save to keep");
+				}
 				VT_ConfirmAction = VT_CONFIRM_NONE;
 				VT_SentTApplied = VT_UNSENT;
 				VT_SentTArea = VT_UNSENT;
@@ -4338,7 +4655,12 @@ void VT_OnKey(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 				VT_ShowMask(VT_ID_MASK_SECTIONS);
 				break;
 			case VT_KEY_OUTPUT:
-				VT_Message("Output page: next part");	// P5 part E opens it
+				// P5 E3: the stored rows staged; the selected product shown (the first when it isn't in use)
+				TC_LoadRowsEdit();
+				VT_OtProduct = (VT_Selected < TC_RateCount()) ? VT_Selected : 0;
+				VT_OtEdited = false;
+				VT_ForgetOutputSent();
+				VT_ShowMask(VT_ID_MASK_OUTPUT);
 				break;
 			}
 			VT_LastScan = millis() - VT_SCAN_MS;	// show the result at once
@@ -4357,6 +4679,21 @@ void VT_OnButton(const isobus::VirtualTerminalClient::VTKeyEvent& event)
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_ALARM_BUTTON)
 	{
 		TC_SilenceAlarms();			// § 28 Q6: every product now in alarm, until back in band
+		VT_LastScan = millis() - VT_SCAN_MS;
+	}
+	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_OT_HOLD)
+	{
+		// P5 E5: Sections hold, staged until Save; only where it can act (RC's HoldAllowed)
+		const char* error = VT_OtEditRefused();
+		if (error == nullptr && !TC_HoldAllowed(VT_OtProduct, TC_RowsEdit[VT_OtProduct].ProductOutput)) error = "Hold: needs a product output";
+		if (error != nullptr) VT_Refused(error);
+		else
+		{
+			TC_RowsEdit[VT_OtProduct].Hold = (TC_RowsEdit[VT_OtProduct].Hold == 1) ? 0 : 1;
+			VT_OtEdited = true;
+			VT_Message("Press Save to keep");
+		}
+		VT_SentOtHold = VT_UNSENT;
 		VT_LastScan = millis() - VT_SCAN_MS;
 	}
 	else if (event.keyEvent == Code::ButtonPressedOrLatched && event.objectID == VT_ID_W_COPY)
@@ -4637,6 +4974,40 @@ void VT_OnNumber(const isobus::VirtualTerminalClient::VTChangeNumericValueEvent&
 		}
 		else VT_Refused("Section 1 to 16");
 		VT_SentRlSec[i] = VT_UNSENT;
+	}
+	else if (event.objectID == VT_ID_OT_P_LIST || event.objectID == VT_ID_OT_P_VAR)
+	{
+		// P5 E3: another product's staged row (nothing is lost: every product's row stays staged until Save)
+		if (event.value < TCmaxRates) VT_OtProduct = static_cast<uint8_t>(event.value);
+		VT_ForgetOutputSent();
+	}
+	else if (event.objectID == VT_ID_OT_PKEY || event.objectID == VT_ID_OT_PKEY_VAR || event.objectID == VT_ID_OT_POUT || event.objectID == VT_ID_OT_POUT_VAR
+		|| (event.objectID >= VT_ID_OT_OUT_BASE && event.objectID < VT_ID_OT_OUT_BASE + VT_SECTIONS)
+		|| (event.objectID >= VT_ID_OT_OUT_VAR_BASE && event.objectID < VT_ID_OT_OUT_VAR_BASE + VT_SECTIONS)
+		|| (event.objectID >= VT_ID_OT_KEY_BASE && event.objectID < VT_ID_OT_KEY_BASE + VT_SECTIONS)
+		|| (event.objectID >= VT_ID_OT_KEY_VAR_BASE && event.objectID < VT_ID_OT_KEY_VAR_BASE + VT_SECTIONS))
+	{
+		// P5 E3: the product key, product output, or a cell's output or key, staged until Save. Refused (E5): the list
+		// goes back to the staged value
+		const char* error = VT_OtEditRefused();
+		if (error != nullptr) VT_Refused(error);
+		else if (event.value < VT_OT_ITEMS)
+		{
+			uint16_t id = event.objectID;
+			uint8_t v = static_cast<uint8_t>(event.value);
+			bool changed = true;
+			if (id == VT_ID_OT_PKEY || id == VT_ID_OT_PKEY_VAR) TC_RowsEdit[VT_OtProduct].ProductKey = v;
+			else if (id == VT_ID_OT_POUT || id == VT_ID_OT_POUT_VAR) TC_RowsEdit[VT_OtProduct].ProductOutput = v;
+			else if (id >= VT_ID_OT_KEY_BASE) TC_RowsEdit[VT_OtProduct].Key[(id >= VT_ID_OT_KEY_VAR_BASE) ? id - VT_ID_OT_KEY_VAR_BASE : id - VT_ID_OT_KEY_BASE] = v;
+			else if (v < TC_MaxOutput) TC_RowsEdit[VT_OtProduct].Output[(id >= VT_ID_OT_OUT_VAR_BASE) ? id - VT_ID_OT_OUT_VAR_BASE : id - VT_ID_OT_OUT_BASE] = v + 1;	// list index 0 = output 1
+			else changed = false;
+			if (changed)
+			{
+				VT_OtEdited = true;
+				VT_Message("Press Save to keep");
+			}
+		}
+		VT_ForgetOutputSent();
 	}
 	else
 	{
