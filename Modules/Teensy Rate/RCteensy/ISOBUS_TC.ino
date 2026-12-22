@@ -915,6 +915,251 @@ void TC_LoadUnits()
 	}
 }
 
+// ---- product rows (IsoBus\Board_Product_Rows_Design.md § 3, edit list A) ----
+// Each product a row over the board's sections, as RC's Outputs page: a cell per section with an output (1-16) and a
+// key (0 = none, 1-16); cells with one output are a group, on or off together. Per product a product key, a product
+// output (its own main valve, 0 = none) and Sections hold. A record of its own after the units record: no record (every
+// board before) = the default, cell s = output s + 1 and key s + 1, which is the board as it was.
+const int TC_RowsAddr = 1792;
+const uint16_t TC_RowsID = 0x5257;
+const uint8_t TC_MaxOutput = 16;			// the board's relays: an output no relay uses does nothing
+const uint8_t TC_MaxKey = 16;				// the run screen's keys
+struct TCrow
+{
+	uint8_t Output[TCmaxSections];			// 1-16
+	uint8_t Key[TCmaxSections];				// 0 = none, 1-16
+	uint8_t ProductKey;						// 0 = none, 1-16
+	uint8_t ProductOutput;					// 0 = none, 1-16
+	uint8_t Hold;							// 1 = Sections hold
+};
+struct TCrows
+{
+	uint16_t Identifier = TC_RowsID;
+	TCrow Row[TCmaxRates];
+};
+TCrows TCrw;
+TCrow TC_RowsEdit[TCmaxRates];				// the Output page's staged rows: loaded when it opens, Save keeps them
+static_assert(TC_RowsAddr >= TC_UnitsAddr + static_cast<int>(sizeof(TCunits)), "rows record would overlap the units record");
+static_assert(TC_RowsAddr + sizeof(TCrows) <= 4284, "rows record past the Teensy 4.1 EEPROM");
+bool TC_OutputHeld[TC_MaxOutput + 1];		// Sections hold: each output's cell state just before its products stopped
+
+// No function takes or returns a TCrow: the Arduino builder puts its function prototypes above the struct. They work
+// on the stored rows (TCrw) or the page's staged ones (TC_RowsEdit), by product.
+
+// staged row p back to the default (design 3.1): cell s = output s + 1, key s + 1; no product key or product output;
+// no hold
+void TC_DefaultEditRow(uint8_t p)
+{
+	if (p < TCmaxRates)
+	{
+		for (uint8_t s = 0; s < TCmaxSections; s++)
+		{
+			TC_RowsEdit[p].Output[s] = s + 1;
+			TC_RowsEdit[p].Key[s] = s + 1;
+		}
+		TC_RowsEdit[p].ProductKey = 0;
+		TC_RowsEdit[p].ProductOutput = 0;
+		TC_RowsEdit[p].Hold = 0;
+	}
+}
+
+// stored row p checked value by value against staged row p's source: out of range = that value's default. Used on
+// loading (the source = the EEPROM record) and on Save (the source = the staged row)
+void TC_StoreCheckedRow(uint8_t p, const uint8_t* Output, const uint8_t* Key, uint8_t ProductKey, uint8_t ProductOutput, uint8_t Hold)
+{
+	if (p < TCmaxRates)
+	{
+		for (uint8_t s = 0; s < TCmaxSections; s++)
+		{
+			TCrw.Row[p].Output[s] = (Output[s] >= 1 && Output[s] <= TC_MaxOutput) ? Output[s] : s + 1;
+			TCrw.Row[p].Key[s] = (Key[s] <= TC_MaxKey) ? Key[s] : s + 1;
+		}
+		TCrw.Row[p].ProductKey = (ProductKey <= TC_MaxKey) ? ProductKey : 0;
+		TCrw.Row[p].ProductOutput = (ProductOutput <= TC_MaxOutput) ? ProductOutput : 0;
+		TCrw.Row[p].Hold = (Hold <= 1) ? Hold : 0;
+	}
+}
+
+void TC_LoadRows()
+{
+	TCrows Stored;
+	EEPROM.get(TC_RowsAddr, Stored);
+	bool Valid = (Stored.Identifier == TC_RowsID);
+	for (uint8_t p = 0; p < TCmaxRates; p++)
+	{
+		if (!Valid)
+		{
+			TC_DefaultEditRow(p);		// no record (every board before): the default
+			Stored.Row[p] = TC_RowsEdit[p];
+		}
+		TC_StoreCheckedRow(p, Stored.Row[p].Output, Stored.Row[p].Key, Stored.Row[p].ProductKey, Stored.Row[p].ProductOutput, Stored.Row[p].Hold);
+		TC_RowsEdit[p] = TCrw.Row[p];
+	}
+	TCrw.Identifier = TC_RowsID;
+}
+
+// the Output page opens: the staged rows from the stored ones
+void TC_LoadRowsEdit()
+{
+	for (uint8_t p = 0; p < TCmaxRates; p++) TC_RowsEdit[p] = TCrw.Row[p];
+}
+
+void TC_SaveRows()
+{
+	TCrw.Identifier = TC_RowsID;
+	EEPROM.put(TC_RowsAddr, TCrw);
+}
+
+// key k on: 0 (none) always on, else not switched off on the VT (key k = bit k - 1)
+bool TC_KeyOn(uint8_t k)
+{
+	bool Result = true;
+	if (k >= 1 && k <= TC_MaxKey) Result = !bitRead(TC_SectionSwitchOff, k - 1);
+	return Result;
+}
+
+// product p follows sections: a bin of the module, not a fan, enabled on the VT
+bool TC_RowUsed(uint8_t p)
+{
+	return p < TC_RateCount() && !TC_IsFan(p) && TC_ProductOn(p);
+}
+
+// product p's cell on section s is on: the section on (master, TC or manual, the section bits), its key and the
+// product key on (design 3.2)
+bool TC_CellOn(uint8_t p, uint8_t s)
+{
+	bool Result = false;
+	if (TC_RowUsed(p) && s < TCset.SectionCount && s < TCmaxSections)
+	{
+		bool SectionOn = (s < 8) ? bitRead(RelayLo, s) : bitRead(RelayHi, s - 8);
+		Result = SectionOn && TC_KeyOn(TCrw.Row[p].Key[s]) && TC_KeyOn(TCrw.Row[p].ProductKey);
+	}
+	return Result;
+}
+
+// any of product p's cells on
+bool TC_ProductCellsOn(uint8_t p)
+{
+	bool Result = false;
+	for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections && !Result; s++) Result = TC_CellOn(p, s);
+	return Result;
+}
+
+// product p's group with output Out is on: one of its cells is on (a group is on or off as a whole)
+bool TC_GroupOn(uint8_t p, uint8_t Out)
+{
+	bool Result = false;
+	for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections && !Result; s++)
+	{
+		if (TCrw.Row[p].Output[s] == Out) Result = TC_CellOn(p, s);
+	}
+	return Result;
+}
+
+// product p's width, m: its groups on, each group whole (design 3.3). AllCells: every cell (calibration)
+float TC_ProductWidthM(uint8_t p, bool AllCells)
+{
+	float Result = 0.0f;
+	if (TC_RowUsed(p))
+	{
+		for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections; s++)
+		{
+			if (AllCells || TC_GroupOn(p, TCrw.Row[p].Output[s])) Result += TCset.SectionWidthMm[s] * 0.001f;
+		}
+	}
+	return Result;
+}
+
+// section s may come on: an enabled product's cell there has its key and product key on (as RC's SectionAllowed;
+// design 3.4). No product: none
+bool TC_SectionAllowed(uint8_t s)
+{
+	bool Result = false;
+	for (uint8_t p = 0; p < TCmaxRates && !Result && s < TCmaxSections; p++)
+	{
+		if (TC_RowUsed(p)) Result = TC_KeyOn(TCrw.Row[p].Key[s]) && TC_KeyOn(TCrw.Row[p].ProductKey);
+	}
+	return Result;
+}
+
+// Sections hold can act for product p with product output ProductOutput: a product output, or a control type the
+// module stops by itself (not a standard valve), as RC's clsOutputs.HoldAllowed
+bool TC_HoldAllowed(uint8_t p, uint8_t ProductOutput)
+{
+	return ProductOutput > 0 || (p < TCmaxRates && Sensor[p].ControlType != StandardValve_ct);
+}
+
+// product p is applying (RC's Applying): master on, a cell on, a rate (or manual), and with auto sections moving or
+// priming
+float TC_EffectiveRate(uint8_t r);
+bool TC_ProductApplying(uint8_t p)
+{
+	bool Result = false;
+	if (TC_RowUsed(p) && MasterOn)
+	{
+		bool Moving = !TC_AutoSections || SPEED_GetKmh() > 0.1f || TC_PrimeOn;
+		bool RateOn = TC_EffectiveRate(p) > 0.0f || !AutoOn[p];
+		Result = Moving && RateOn && TC_ProductCellsOn(p);
+	}
+	return Result;
+}
+
+// output Out (1-16) is on (RC's clsOutputs.OutputOn): a product output while its product applies; a cell output
+// while one of its cells is on; Sections hold keeps the cell state from before the products stopped while every
+// product on it holds. Off during a bypass prime (sections shut).
+bool TC_OutputOn(uint8_t Out)
+{
+	bool Result = false;
+	if (Out >= 1 && Out <= TC_MaxOutput && !TC_PrimeBypassing())
+	{
+		bool ProductPart = false;
+		bool CellPart = false;
+		bool AnyCells = false;
+		bool AllHold = true;
+		for (uint8_t p = 0; p < TCmaxRates; p++)
+		{
+			if (TC_RowUsed(p))
+			{
+				const TCrow& Row = TCrw.Row[p];
+				bool Uses = false;
+				for (uint8_t s = 0; s < TCset.SectionCount && s < TCmaxSections && !Uses; s++) Uses = (Row.Output[s] == Out);
+				bool Applying = (Uses || Row.ProductOutput == Out) && TC_ProductApplying(p);
+				if (Row.ProductOutput == Out && Applying) ProductPart = true;
+				if (Uses)
+				{
+					AnyCells = true;
+					if (!(Row.Hold == 1 && TC_HoldAllowed(p, Row.ProductOutput) && !Applying)) AllHold = false;
+					if (!CellPart && (TC_EffectiveRate(p) > 0.0f || !AutoOn[p])) CellPart = TC_GroupOn(p, Out);
+				}
+			}
+		}
+		if (AnyCells)
+		{
+			if (AllHold) CellPart = TC_OutputHeld[Out];
+			else TC_OutputHeld[Out] = CellPart;
+		}
+		Result = ProductPart || CellPart;
+	}
+	return Result;
+}
+
+// the Output page's Save (design 3.6): every product's staged row, refused with master on or a calibration run
+const char* TC_SectionEditRefused();
+const char* TC_SaveRowsEdit()
+{
+	const char* Result = TC_SectionEditRefused();
+	if (Result == nullptr)
+	{
+		for (uint8_t p = 0; p < TCmaxRates; p++)
+		{
+			TC_StoreCheckedRow(p, TC_RowsEdit[p].Output, TC_RowsEdit[p].Key, TC_RowsEdit[p].ProductKey, TC_RowsEdit[p].ProductOutput, TC_RowsEdit[p].Hold);
+		}
+		TC_SaveRows();
+		Serial.println(F("TC: output rows saved"));
+	}
+	return Result;
+}
+
 // Setup's Units. Locked while master is on or a calibration runs: the shown rate unit (the DVP) reaches the TC only
 // in a DDOP re-upload, held until master is off, so RC would show the old unit meanwhile (Outstanding_Items A4,
 // 2026-12-12). A terminal-driven change (Terminal mode) can't be refused and still waits for master off.
@@ -3698,6 +3943,7 @@ FLASHMEM void TC_Begin()
 	TC_LoadSettings();
 	TC_LoadTank();		// § 23
 	TC_LoadUnits();		// § 26
+	TC_LoadRows();		// Board_Product_Rows_Design.md § 3.6
 
 	const isobus::NAMEFilter filterTC(isobus::NAME::NAMEParameters::FunctionCode, static_cast<std::uint8_t>(isobus::NAME::Function::TaskController));
 	const std::vector<isobus::NAMEFilter> tcNameFilters = { filterTC };
