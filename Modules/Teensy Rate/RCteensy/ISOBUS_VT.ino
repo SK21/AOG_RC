@@ -2727,7 +2727,7 @@ float VT_UPMtoPerHa(uint8_t r, float upm)
 {
 	float Result = 0.0f;
 	float speedKmh = SPEED_GetKmh();
-	float widthM = TC_ActiveWidthM();
+	float widthM = TC_ProductWidthM(r, false);	// the product's own width (P5 B2)
 	if (speedKmh > 0.05f && widthM > 0.01f) Result = (upm * 600.0f) / (speedKmh * widthM * TCset.UnitsPerISO[r]);
 	return Result;
 }
@@ -2994,7 +2994,8 @@ void VT_ScanFooter(uint8_t& budget)
 
 	// footer
 	VT_SendNumber(VT_ID_SPEED_VAR, VT_Tenths(VT_SpeedOut(SPEED_GetKmh())), VT_SentSpeed, budget);	// km/h or mph (§ 26)
-	float width = TC_ActiveWidthM();
+	// P5 B6: the run page the machine's sections on, the product page that product's own width
+	float width = (VT_ActiveMask == VT_ID_MASK_PRODUCT) ? TC_ProductWidthM(VT_Selected, false) : TC_ActiveWidthM();
 	if (VT_DistanceImperial()) width /= VT_M_PER_FT;
 	VT_SendNumber(VT_ID_WIDTH_VAR, VT_Tenths(width), VT_SentWidth, budget);	// m or ft
 

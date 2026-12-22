@@ -1206,9 +1206,10 @@ void TC_TankUpdate(bool force)
 		float seconds = (now - TC_TankLastUpdate) / 1000.0f;
 		if (TC_TankLastUpdate == 0 || seconds > 5.0f) seconds = 0.0f;	// first pass or a long gap: no area
 		TC_TankLastUpdate = now;
-		float areaHa = TC_ActiveWidthM() * SPEED_GetKmh() / 3.6f * seconds / 10000.0f;
+		float haPerM = SPEED_GetKmh() / 3.6f * seconds / 10000.0f;	// x a product's own width (P5 B3)
 		for (uint8_t r = 0; r < TC_RateCount(); r++)
 		{
+			float areaHa = TC_ProductWidthM(r, false) * haPerM;
 			uint32_t pulses = Sensor[r].TotalPulses;
 			bool reset = TC_TankSeeded[r] && pulses < TC_TankLastPulses[r];
 			if (!TC_TankSeeded[r] || reset)
@@ -2085,7 +2086,7 @@ float TC_MinUPM(uint8_t r, float Rate, float ActiveWidthM)
 		}
 		else if (TCset.MinMode[r] == TC_MIN_FIXED)
 		{
-			float full = TC_FullWidthM();
+			float full = TC_ProductWidthM(r, true);	// the product's own cells (P5 B1)
 			if (full > 0.01f) Result = TCset.MinValue[r] * TCset.UnitsPerISO[r] * ActiveWidthM / full;	// stored per minute in litres, kg or seeds
 		}
 	}
@@ -3044,9 +3045,9 @@ float TC_ActiveWidthM()
 
 // the width the target uses: the sections on, or during a bypass prime (sections shut) the sections it primes for
 // (Prime_Isobus_Design.md § 12 B6)
-float TC_TargetWidthM()
+float TC_TargetWidthM(uint8_t r)
 {
-	return TC_PrimeBypassing() ? TC_PrimeWidthM() : TC_ActiveWidthM();
+	return TC_PrimeBypassing() ? TC_PrimeWidthM() : TC_ProductWidthM(r, false);	// the product's own groups on (P5 B1)
 }
 
 // metered units per minute: the bin's rate (litres, kg or seeds per ha) x metered units per ISO unit
@@ -3056,7 +3057,7 @@ float TC_TargetUPM(uint8_t r)
 {
 	float Result = 0.0f;
 	float speedKmh = TC_TargetSpeedKmh();	// the prime speed while priming and stopped (Prime_Isobus_Design.md T4)
-	float widthM = TC_TargetWidthM();		// a bypass prime: the sections that will open (§ 12 B6)
+	float widthM = TC_TargetWidthM(r);		// a bypass prime: the sections that will open (§ 12 B6)
 	float Rate = TC_EffectiveRate(r);
 	if (MasterOn && TC_ProductOn(r) && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
 	{
@@ -3072,7 +3073,7 @@ bool TC_MinActive(uint8_t r)
 {
 	bool Result = false;
 	float speedKmh = TC_TargetSpeedKmh();	// as TC_TargetUPM
-	float widthM = TC_TargetWidthM();
+	float widthM = TC_TargetWidthM(r);
 	float Rate = TC_EffectiveRate(r);
 	if (r < TCmaxRates && MasterOn && Rate > 0.0f && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
 	{
@@ -3087,7 +3088,7 @@ float TC_ActualRate(uint8_t r)
 {
 	float Result = 0.0f;
 	float speedKmh = SPEED_GetKmh();
-	float widthM = TC_ActiveWidthM();
+	float widthM = TC_ProductWidthM(r, false);	// P5 B2
 	if (r < TC_RateCount() && TCset.UnitsPerISO[r] > 0.0f && speedKmh > 0.05f && widthM > 0.01f)
 	{
 		Result = (Sensor[r].UPM * 600.0f) / (speedKmh * widthM * TCset.UnitsPerISO[r]);
@@ -3109,7 +3110,7 @@ float TC_FullWidthM()
 float TC_CalTargetPerMin(uint8_t r)
 {
 	float Result = 0.0f;
-	if (r < TCmaxRates) Result = TCset.OperatorRate[r] * TC_FullWidthM() * TCset.CalSpeedKmh / 600.0f;
+	if (r < TCmaxRates) Result = TCset.OperatorRate[r] * TC_ProductWidthM(r, true) * TCset.CalSpeedKmh / 600.0f;	// the product's own cells (P5 B4)
 	return Result;
 }
 
@@ -4159,8 +4160,10 @@ void TC_PrintStatus()
 		Serial.print((TCset.MinMode[r] == TC_MIN_FIXED) ? F("fixed ") : ((TCset.MinMode[r] == TC_MIN_SPEED) ? F("by speed ") : F("off ")));
 		Serial.print(TCset.MinValue[r], 1);
 		Serial.print(F(" (now "));
-		Serial.print(TC_MinUPM(r, TC_EffectiveRate(r), TC_ActiveWidthM()), 3);
-		Serial.print(F(" UPM), Kp "));
+		Serial.print(TC_MinUPM(r, TC_EffectiveRate(r), TC_ProductWidthM(r, false)), 3);
+		Serial.print(F(" UPM), width "));
+		Serial.print(TC_ProductWidthM(r, false), 2);	// P5 B8: the product's own
+		Serial.print(F(" m, Kp "));
 		Serial.print(TC_PidGet(r, TC_PID_KP));
 		Serial.print(F(", Ki "));
 		Serial.print(TC_PidGet(r, TC_PID_KI));
@@ -4385,9 +4388,10 @@ void TC_Update()
 	TC_GateSections();
 
 	// manual drives only with master and a section on (Q1, D3: no application without the TC's sections)
-	bool CanApply = MasterOn && (RelayLo || RelayHi || TC_PrimeBypassing());	// § 12 B7: a bypass prime flows with the sections shut
 	for (uint8_t r = 0; r < TC_RateCount(); r++)
 	{
+		// P5 B5: the product's own cells (§ 12 B7: a bypass prime flows with the sections shut)
+		bool CanApply = MasterOn && (TC_ProductCellsOn(r) || TC_PrimeBypassing());
 		Sensor[r].ManualAdjust = (!AutoOn[r] && CanApply && TC_ProductOn(r)) ? TC_ManualPWM[r] : 0;	// a disabled product applies nothing (§ 7.3)
 	}
 
@@ -4397,7 +4401,7 @@ void TC_Update()
 	{
 		// a fan: no target (monitor only), its pulses always counted for the RPM (RC's rule: a fan expects flow)
 		Sensor[r].TargetUPM = TC_IsFan(r) ? 0.0f : TC_TargetUPM(r);
-		FlowExpected[r] = TC_IsFan(r) || RelayLo || RelayHi || TC_PrimeBypassing();	// RC's flow-path rule: a section is on; or a bypass prime (§ 12 B7)
+		FlowExpected[r] = TC_IsFan(r) || TC_ProductCellsOn(r) || TC_PrimeBypassing();	// RC's flow-path rule: one of its cells is on (P5 B5); or a bypass prime (§ 12 B7)
 	}
 
 	TC_CalUpdate();		// a calibration run overrides the outputs (§ 20)
