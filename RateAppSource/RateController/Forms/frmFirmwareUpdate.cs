@@ -179,7 +179,7 @@ namespace RateController.Forms
             {
                 Result = Lang.lgFwNone;
             }
-            else if (Core.SectionControl.MasterOn)
+            else if (Core.SectionControl.MasterOn || Core.Outputs.AnyRunsOn())
             {
                 Result = Lang.lgFwMasterOn;
             }

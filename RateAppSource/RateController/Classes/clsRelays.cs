@@ -230,7 +230,8 @@ namespace RateController.Classes
 
                 // Slave: any output on (decision 5), or this module calibrating; Bypass is its inverse
                 bool SectionsOn = Core.Outputs.AnyOutputOn() || CalibratingModule;
-                bool MasterOn = Core.SectionControl.MasterOn || CalibratingModule;
+                bool RunsOn = Core.Outputs.AnyRunsOn();     // a product behind still applying after master off needs its valves
+                bool MasterOn = Core.SectionControl.MasterOn || RunsOn || CalibratingModule;
                 bool FlowEnabled = Props.Speed_KMH > 0.1 || Core.SectionControl.PrimeOn;    // a low prime % can be below 0.1
                 bool FlowMasterOn;
 
@@ -240,11 +241,11 @@ namespace RateController.Classes
                 }
                 else if (Core.SwitchBox.AutoSectionOn)
                 {
-                    FlowMasterOn = Core.SwitchBox.MasterOn && FlowEnabled;
+                    FlowMasterOn = (Core.SwitchBox.MasterOn || RunsOn) && FlowEnabled;
                 }
                 else
                 {
-                    FlowMasterOn = Core.SwitchBox.MasterOn;
+                    FlowMasterOn = Core.SwitchBox.MasterOn || RunsOn;
                 }
 
                 // hydraulic handled separately

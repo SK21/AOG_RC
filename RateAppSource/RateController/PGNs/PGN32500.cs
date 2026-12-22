@@ -178,10 +178,18 @@ namespace RateController.PGNs
                         }
                     }
 
-                    // master on
+                    // master on. The module has one master for all its products: it stays on until the last product behind
+                    // has run on to where master went off. Its other products are parked meanwhile: auto with no target
+                    // stops them (in manual the module would run them at the manual PWM)
+                    bool RunsOn = Core.Outputs.RunsOn(Prod.ID);
+                    bool ModuleRunsOn = Core.Outputs.AnyRunsOn(Prod.ModuleID);
+                    bool Parked = false;
                     if (Core.SwitchBox.Connected())
                     {
-                        if (Core.SectionControl.MasterOn || Props.MasterSwitchMode == MasterSwitchMode.Override) cData[9] |= (byte)CommandPGN32500.MasterOnMode;
+                        bool MasterNow = Core.SectionControl.MasterOn || Props.MasterSwitchMode == MasterSwitchMode.Override;
+                        if (MasterNow || ModuleRunsOn) cData[9] |= (byte)CommandPGN32500.MasterOnMode;
+                        Parked = !MasterNow && ModuleRunsOn && !RunsOn && Prod.ControlType != ControlTypeEnum.Fan;
+                        if (Parked) RateSet = 0;
                     }
                     else
                     {
@@ -191,13 +199,13 @@ namespace RateController.PGNs
 
                     // a fan is always in auto, so the firmware drives it only to its target
                     // (0 = stopped) and never by the manual PWM
-                    if (Core.SwitchBox.AutoRateOn || Prod.ControlType == ControlTypeEnum.Fan)
+                    if (Core.SwitchBox.AutoRateOn || Parked || Prod.ControlType == ControlTypeEnum.Fan)
                     {
                         // auto on
                         cData[9] |= (byte)CommandPGN32500.AutoOn;
 
                         if (Prod.ControlType != ControlTypeEnum.Valve && Prod.ControlType != ControlTypeEnum.ComboClose
-                            && Core.SectionControl.MasterOn)
+                            && (Core.SectionControl.MasterOn || RunsOn) && !Parked)
                         {
                             // keep manual motor setting the same as auto when not in use
                             // for smooth transition from auto to manual control

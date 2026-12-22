@@ -305,7 +305,31 @@ namespace RateController.Classes
             return Prd.Enabled && (Prd.AppMode == ApplicationMode.DocumentApplied || Prd.TargetRate() > 0);
         }
 
-        // product p is really applying (decision 19): master on, in auto moving or priming, a cell on, rate on
+        // Master went off while moving and product p, behind the front-most one, hasn't reached that ground yet: it keeps
+        // applying until it does (Product_Offsets_Edit_List.md Q1: every product stops at the same ground point)
+        public bool RunsOn(int p)
+        {
+            bool Result = false;
+            if (!Core.SectionControl.MasterOn && !Props.IsobusMode && p >= 0 && p < MaxRowProducts && SectionsReady())
+            {
+                clsProductRow Rw = Row(p);
+                Result = ProductEnabled(p) && Rw.OffsetM > 0 && AnyCellOn(Rw, Columns());
+            }
+            return Result;
+        }
+
+        // a product runs on after master off: on this module, or on any (-1)
+        public bool AnyRunsOn(int ModuleID = -1)
+        {
+            bool Result = false;
+            for (int p = 0; p < MaxRowProducts && !Result; p++)
+            {
+                Result = (ModuleID < 0 || Core.Products.Item(p).ModuleID == ModuleID) && RunsOn(p);
+            }
+            return Result;
+        }
+
+        // product p is really applying (decision 19): master on (or running on after it), in auto moving or priming, a cell on, rate on
         public bool Applying(int p)
         {
             bool Result = false;
@@ -314,7 +338,7 @@ namespace RateController.Classes
                 List<int[]> Cols = Columns();
                 clsProductRow Rw = Row(p);
                 bool Moving = !Core.SwitchBox.AutoSectionOn || Props.Speed_KMH > 0.1 || Core.SectionControl.PrimeOn;
-                Result = Core.SectionControl.MasterOn && Moving && AnyCellOn(Rw, Cols) && RateOn(p);
+                Result = (Core.SectionControl.MasterOn || RunsOn(p)) && Moving && AnyCellOn(Rw, Cols) && RateOn(p);
             }
             return Result;
         }

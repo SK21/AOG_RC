@@ -290,6 +290,7 @@ namespace RateController.Classes
                 if (Core.SectionControl != null && Core.Outputs != null && Core.Sections != null && Core.GPS != null && Core.Products != null)
                 {
                     UpdateReverse();
+                    Core.SectionControl.UpdateHalted();
                     Sample();
                     Prune();
 
@@ -309,7 +310,13 @@ namespace RateController.Classes
                     {
                         bool Send = LastDelayed != "";
                         LastDelayed = Delayed;
-                        if (Send) Core.SendRelays();
+                        if (Send)
+                        {
+                            Core.SendRelays();
+
+                            // a product running on after master off has finished: its motor stops with its relays
+                            if (!Core.SectionControl.MasterOn && !Props.IsobusMode) Core.SendRateSettings();
+                        }
                     }
                 }
             }

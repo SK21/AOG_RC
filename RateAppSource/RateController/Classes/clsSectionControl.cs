@@ -11,6 +11,7 @@ namespace RateController.Classes
         private readonly System.Windows.Forms.Timer PrimeTimer;
         private bool AutoSectionLast;
         private bool AutoSectionsChanged;
+        private bool cHalted = true;                 // master went off, or was off, while stopped: no delay until master is on
         private bool cAutoFromAOG;                   // sections follow AOG's bits now (auto, AOG connected, not priming)
         private bool cPrimeOn;
         private bool ForceOff;
@@ -69,14 +70,33 @@ namespace RateController.Classes
             return Result;
         }
 
+        // the cases that act at once on every product, whatever its offset
+        private bool NoDelay()
+        {
+            return cPrimeOn || Props.RateCalibrationOn || cHalted || (!MasterIsOn && Props.RealSpeed_KMH < 0.1);
+        }
+
+        // Master off while stopped, or stopping while a product behind still runs on after it: every product is off, and
+        // stays off when the machine drives on, until master is on again (as the ISOBUS board, Board_Booms_P6_Design.md § 9)
+        public void UpdateHalted()
+        {
+            if (MasterIsOn)
+            {
+                cHalted = false;
+            }
+            else if (Props.RealSpeed_KMH < 0.1)
+            {
+                cHalted = true;
+            }
+        }
+
         // section s as a product OffsetM metres behind sees it (Product_Offsets_Edit_List.md Q1, decided 2026-12-20): what
         // was on OffsetM metres ago (AOG's auto, master and switches, auto or manual), so every product starts and stops
         // at the same ground point. At once: prime, calibration, and master off while stopped (all off). Offset 0: now.
         public bool SectionOnFor(int s, double OffsetM)
         {
             bool Result = Core.Sections.Item(s).IsON;
-            bool AtOnce = cPrimeOn || Props.RateCalibrationOn || (!MasterIsOn && Props.RealSpeed_KMH < 0.1);
-            if (OffsetM > 0 && !AtOnce && Core.Offsets != null)
+            if (OffsetM > 0 && !NoDelay() && Core.Offsets != null)
             {
                 Result = Core.Offsets.AOGBitAt(s, OffsetM);
             }
@@ -88,8 +108,7 @@ namespace RateController.Classes
         public bool SwitchOnFor(int Sw, double OffsetM)
         {
             bool Result = Core.SwitchBox.SectionSwitchOn(Sw);
-            bool AtOnce = cPrimeOn || Props.RateCalibrationOn || (!MasterIsOn && Props.RealSpeed_KMH < 0.1);
-            if (OffsetM > 0 && !AtOnce && Core.Offsets != null)
+            if (OffsetM > 0 && !NoDelay() && Core.Offsets != null)
             {
                 Result = Core.Offsets.SwitchAt(Sw, OffsetM);
             }
@@ -260,6 +279,7 @@ namespace RateController.Classes
             {
                 MasterIsOn = true;
             }
+            UpdateHalted();
         }
 
         private void PrimingTimerTick(object sender, EventArgs e)
