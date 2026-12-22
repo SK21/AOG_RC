@@ -4543,6 +4543,25 @@ void VT_Scan()
 	VT_Want(VT_SLOT_PM_SPEED_UNIT, VT_SpeedAbbr());	// Prime_Isobus_Design.md V4
 	VT_Want(VT_SLOT_PM_END_UNIT, VT_SpeedAbbr());
 	// Prime_Isobus_Design.md V3: why prime ended, once
+	if (TC_PrimeTakeSkipNote())
+	{
+		// P5 G2: the app's "Not primed (no bypass): ...", shortened to fit the 39-character bar: "Not primed: Tank 1, NH3"
+		char skipped[VT_MESSAGE_LENGTH + 1];
+		size_t len = snprintf(skipped, sizeof(skipped), "Not primed: ");
+		bool first = true;
+		for (uint8_t p = 0; p < TCmaxRates && len < sizeof(skipped) - 1; p++)
+		{
+			if (TC_RowUsed(p) && !TC_HasBypass(p))
+			{
+				char name[TC_NameLength + 1];
+				VT_NameText(p, name, sizeof(name));
+				len += snprintf(skipped + len, sizeof(skipped) - len, "%s%s", first ? "" : ", ", name);
+				if (len >= sizeof(skipped)) len = sizeof(skipped) - 1;
+				first = false;
+			}
+		}
+		VT_Message(skipped);
+	}
 	uint8_t primeEnd = TC_PrimeTakeEndReason();
 	if (primeEnd == TC_PRIME_END_TIME) VT_Message("Prime ended: time");
 	else if (primeEnd == TC_PRIME_END_MOVING) VT_Message("Prime ended: moving");

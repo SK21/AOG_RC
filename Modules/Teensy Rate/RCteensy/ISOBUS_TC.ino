@@ -571,8 +571,8 @@ bool TC_PrimeBypassing()
 	return TC_PrimeOn && TCset.PrimeBypass == 1;
 }
 
-// § 12 B2: a relay has the Bypass type
-bool TC_HasBypassRelay()
+// § 12 B2: a relay is Slave + Invert (the machine's bypass, "Bypass")
+bool TC_MachineBypass()
 {
 	bool Result = false;
 	for (uint8_t i = 0; i < TC_RELAYS; i++)
@@ -1197,6 +1197,39 @@ bool TC_CalOutputOn(uint8_t Out)
 		}
 	}
 	return Result;
+}
+
+// P5 G1: product p has a bypass (RC's clsOutputs.HasBypass): the machine's (Slave + Invert), or an Output + Invert relay
+// on its product output
+bool TC_HasBypass(uint8_t p)
+{
+	bool Result = TC_MachineBypass();
+	if (!Result && p < TCmaxRates)
+	{
+		uint8_t Out = TCrw.Row[p].ProductOutput;
+		for (uint8_t i = 0; i < TC_RELAYS && !Result && Out >= 1 && Out <= TC_MaxOutput; i++)
+		{
+			Result = (TCset.RelayType[i] == TC_RLY_INV_SECTION && TCset.RelaySection[i] == Out - 1);
+		}
+	}
+	return Result;
+}
+
+// § 12 B4, P5 G2: a bypass prime can run: an enabled product that follows sections has a bypass (RC's AnyBypass)
+bool TC_HasBypassRelay()
+{
+	bool Result = false;
+	for (uint8_t p = 0; p < TCmaxRates && !Result; p++)
+	{
+		if (TC_RowUsed(p)) Result = TC_HasBypass(p);
+	}
+	return Result;
+}
+
+// P5 G2: product p primes through a bypass now (a bypass prime runs and p has a bypass); the others wait at 0
+bool TC_BypassPriming(uint8_t p)
+{
+	return TC_PrimeBypassing() && TC_HasBypass(p);
 }
 
 // P5 F2 (relay plan R4, design 3.5): each relay from its type and the outputs (TC_OutputOn: the Output page's rows, the
@@ -2687,15 +2720,29 @@ uint16_t TC_PrimeSections()
 	return all & TC_AllowedSections();		// P5 C2
 }
 
-// § 12 B6: the width of the sections prime turns on, m (a bypass prime's target: the flow they'll need when they open)
-float TC_PrimeWidthM()
+// § 12 B6, P5 G3: product p's width that prime turns on, m (a bypass prime's target: the flow its cells will need when
+// they open): its cells on the sections prime turns on, with their switch and the product switch on. 0 without a bypass.
+float TC_PrimeWidthM(uint8_t p)
 {
 	float Result = 0.0f;
-	uint16_t on = TC_PrimeSections();
-	for (uint8_t i = 0; i < TCset.SectionCount && i < TCmaxSections; i++)
+	if (TC_RowUsed(p) && TC_HasBypass(p) && TC_KeyOn(TCrw.Row[p].ProductKey))
 	{
-		if (bitRead(on, i)) Result += TCset.SectionWidthMm[i] * 0.001f;
+		uint16_t on = TC_PrimeSections();
+		for (uint8_t i = 0; i < TCset.SectionCount && i < TCmaxSections; i++)
+		{
+			if (bitRead(on, i) && TC_KeyOn(TCrw.Row[p].Key[i])) Result += TCset.SectionWidthMm[i] * 0.001f;
+		}
 	}
+	return Result;
+}
+
+// P5 G2: a bypass prime started while an enabled product has no bypass, until the VT takes it (the app's
+// "Not primed (no bypass)")
+bool TC_PrimeSkipNote = false;
+bool TC_PrimeTakeSkipNote()
+{
+	bool Result = TC_PrimeSkipNote;
+	TC_PrimeSkipNote = false;
 	return Result;
 }
 
@@ -2720,6 +2767,13 @@ const char* TC_StartPrime()
 	else
 	{
 		if (TCset.PrimeBypass == 1) TC_TankUpdate(true);	// § 12.5: the pulses so far count as before the bypass prime
+		if (TCset.PrimeBypass == 1)
+		{
+			for (uint8_t p = 0; p < TCmaxRates; p++)
+			{
+				if (TC_RowUsed(p) && !TC_HasBypass(p)) TC_PrimeSkipNote = true;		// P5 G2
+			}
+		}
 		TC_PrimeOn = true;
 		TC_PrimeLastTick = millis();
 		TC_PrimeCountedMs = 0;
@@ -3221,7 +3275,7 @@ float TC_ActiveWidthM()
 // (Prime_Isobus_Design.md § 12 B6)
 float TC_TargetWidthM(uint8_t r)
 {
-	return TC_PrimeBypassing() ? TC_PrimeWidthM() : TC_ProductWidthM(r, false);	// the product's own groups on (P5 B1)
+	return TC_PrimeBypassing() ? TC_PrimeWidthM(r) : TC_ProductWidthM(r, false);	// the product's own groups on (P5 B1); P5 G3
 }
 
 // metered units per minute: the bin's rate (litres, kg or seeds per ha) x metered units per ISO unit
@@ -4570,7 +4624,7 @@ void TC_Update()
 	for (uint8_t r = 0; r < TC_RateCount(); r++)
 	{
 		// P5 B5: the product's own cells (§ 12 B7: a bypass prime flows with the sections shut)
-		bool CanApply = MasterOn && (TC_ProductCellsOn(r) || TC_PrimeBypassing());
+		bool CanApply = MasterOn && (TC_ProductCellsOn(r) || TC_BypassPriming(r));	// P5 G2: only with its bypass
 		Sensor[r].ManualAdjust = (!AutoOn[r] && CanApply && TC_ProductOn(r)) ? TC_ManualPWM[r] : 0;	// a disabled product applies nothing (§ 7.3)
 	}
 
@@ -4580,7 +4634,7 @@ void TC_Update()
 	{
 		// a fan: no target (monitor only), its pulses always counted for the RPM (RC's rule: a fan expects flow)
 		Sensor[r].TargetUPM = TC_IsFan(r) ? 0.0f : TC_TargetUPM(r);
-		FlowExpected[r] = TC_IsFan(r) || TC_ProductCellsOn(r) || TC_PrimeBypassing();	// RC's flow-path rule: one of its cells is on (P5 B5); or a bypass prime (§ 12 B7)
+		FlowExpected[r] = TC_IsFan(r) || TC_ProductCellsOn(r) || TC_BypassPriming(r);	// RC's flow-path rule: one of its cells is on (P5 B5); or a bypass prime through its bypass (§ 12 B7, P5 G2)
 	}
 
 	TC_CalUpdate();		// a calibration run overrides the outputs (§ 20)
