@@ -409,6 +409,7 @@ namespace RateController.RateMap
             {
                 cState = MapState.Preview;
                 legendManager.Hide();
+                YieldCreator?.ShowLegend(false);
                 ElevationCreator?.Reset();
                 EcCreator?.Reset();
             }
@@ -417,6 +418,7 @@ namespace RateController.RateMap
                 cState = MapState.Tracking;
                 if (ZnOverlays?.AppliedOverlay?.Polygons?.Count > 0)
                     legendManager.Show();
+                YieldCreator?.ShowLegend(true);
                 if (ElevationCreator?.Enabled == true) ElevationCreator.Build();
                 if (EcCreator?.Enabled == true) EcCreator.Build();
             }

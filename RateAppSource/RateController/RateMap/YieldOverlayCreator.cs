@@ -57,6 +57,7 @@ namespace RateController.RateMap
             Core.ProfileChanged += Core_ProfileChanged;
             ParcelManager.YieldSelectionChanged += ParcelManager_YieldSelectionChanged;
             LoadData();
+            if (cEnabled) Build();
         }
 
         public bool Enabled
@@ -343,6 +344,19 @@ namespace RateController.RateMap
             YieldLegend?.Hide();
             MapController.RemoveOverlay(YieldOverlay);
             gmap.Refresh();
+        }
+
+        /// <summary>Shows or hides the legend only, the yield stays on the map. Shown only with yield on the map.</summary>
+        public void ShowLegend(bool Show)
+        {
+            if (Show && cEnabled && gmap.Overlays.Contains(YieldOverlay))
+            {
+                YieldLegend?.Show();
+            }
+            else
+            {
+                YieldLegend?.Hide();
+            }
         }
 
         private double BearingDegrees(PointLatLng a, PointLatLng b)
