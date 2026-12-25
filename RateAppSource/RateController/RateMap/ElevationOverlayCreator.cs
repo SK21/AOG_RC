@@ -95,6 +95,10 @@ namespace RateController.RateMap
 
         public bool HasData => _readings != null && _readings.Count > 0;
 
+        /// <summary>Where the readings are.</summary>
+        public IEnumerable<PointLatLng> Points => HasData
+            ? _readings.Select(r => new PointLatLng(r.Latitude, r.Longitude)) : Enumerable.Empty<PointLatLng>();
+
         // Returns a short quality summary for display in the Files panel label.
         public string GetQualitySummary()
         {

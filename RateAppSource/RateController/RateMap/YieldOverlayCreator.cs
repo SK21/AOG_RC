@@ -41,6 +41,9 @@ namespace RateController.RateMap
         private readonly CoverageTrail Trail = new CoverageTrail();
         private bool cDisposed = false;
         private bool cEnabled = false;
+        private string CropName = "";
+        private double KgPerBushel = 0;     // 0 = not in the file
+        private string LoadedPath = null;
         private LegendManager YieldLegend;
         private GMapOverlay YieldOverlay;
 
@@ -145,6 +148,17 @@ namespace RateController.RateMap
             File.WriteAllText(yieldPath, sb.ToString());
         }
 
+        /// <summary>Where there is yield to show, in the current job's yield file.</summary>
+        public IEnumerable<PointLatLng> Points
+        {
+            get
+            {
+                // a job change centres the map before this class has heard of it
+                if (LoadedPath != ParcelManager.SelectedYieldPath(JobManager.CurrentJob?.FieldID ?? -1)) LoadData();
+                return FieldData.Where(r => r.YieldKg > NearZero).Select(r => new PointLatLng(r.Latitude, r.Longitude));
+            }
+        }
+
         public void Build()
         {
             try
@@ -153,7 +167,7 @@ namespace RateController.RateMap
 
                 if (FieldData.Count > 0 && data.Count > 0 && MapController.TryComputeScale(data, out double MinYield, out double MaxYield))
                 {
-                    YieldLegend.SetYieldScale(MinYield, MaxYield);
+                    YieldLegend.SetYieldScale(MinYield, MaxYield, CropName, KgPerBushel);
 
                     Trail.Reset();
 
@@ -258,11 +272,19 @@ namespace RateController.RateMap
             try
             {
                 FieldData.Clear();
+                CropName = "";
+                KgPerBushel = 0;
 
                 string path = ParcelManager.SelectedYieldPath(JobManager.CurrentJob?.FieldID ?? -1);
+                LoadedPath = path;
                 if (FileValid(path))
                 {
                     string[] allLines = File.ReadAllLines(path);
+
+                    // optional columns, found by name: older files don't have them
+                    string[] names = allLines[0].Split(',').Select(n => n.Trim()).ToArray();
+                    int cropColumn = Array.FindIndex(names, n => n.Equals("Crop", StringComparison.OrdinalIgnoreCase));
+                    int bushelColumn = Array.FindIndex(names, n => n.Equals("BushelWeight_kg", StringComparison.OrdinalIgnoreCase));
 
                     // parse the lines (skip header)
                     for (int i = 1; i < allLines.Length; i++)
@@ -285,6 +307,14 @@ namespace RateController.RateMap
                         !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out longitude))
                         {
                             continue;
+                        }
+
+                        if (CropName == "" && cropColumn >= 0 && cropColumn < parts.Length) CropName = parts[cropColumn].Trim();
+                        if (KgPerBushel == 0 && bushelColumn >= 0 && bushelColumn < parts.Length &&
+                            double.TryParse(parts[bushelColumn], NumberStyles.Float, CultureInfo.InvariantCulture, out double bw) &&
+                            bw > 0 && bw < 100)
+                        {
+                            KgPerBushel = bw;
                         }
 
                         // yield

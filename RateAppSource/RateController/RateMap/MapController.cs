@@ -204,54 +204,90 @@ namespace RateController.RateMap
             }
         }
 
+        /// <summary>Fits the first layer that is turned on and has something to show, in the order of the map's
+        /// checkboxes. None: the tractor, with GPS.</summary>
         public static void CenterMap()
         {
-            if (!ZoomToFit())
+            try
             {
-                try
+                foreach (IEnumerable<PointLatLng> Layer in ShownLayers())
                 {
-                    var collector = cRateCollector;
-                    if (collector != null)
+                    if (BoundsOf(Layer, out RectLatLng Bounds))
                     {
-                        var readings = collector.GetReadings();
-                        if (readings != null && readings.Count > 0)
-                        {
-                            const double eps = 0.1; // consider >0.1 as applied
-                            double minLat = double.MaxValue;
-                            double maxLat = double.MinValue;
-                            double minLng = double.MaxValue;
-                            double maxLng = double.MinValue;
-                            bool any = false;
-                            foreach (var r in readings)
-                            {
-                                bool hasApplied = (r.AppliedRates != null && r.AppliedRates.Any(a => a > eps));
-                                if (!hasApplied) continue;
-                                any = true;
-                                if (r.Latitude < minLat) minLat = r.Latitude;
-                                if (r.Latitude > maxLat) maxLat = r.Latitude;
-                                if (r.Longitude < minLng) minLng = r.Longitude;
-                                if (r.Longitude > maxLng) maxLng = r.Longitude;
-                            }
-                            if (any)
-                            {
-                                double width = Math.Max(maxLng - minLng, 0.0008);   // ensure reasonable width
-                                double height = Math.Max(maxLat - minLat, 0.0006);  // ensure reasonable height
-                                                                                    // pad a little
-                                double padW = width * 0.15;
-                                double padH = height * 0.15;
-                                var rect = new RectLatLng(maxLat + padH, minLng - padW, width + 2 * padW, height + 2 * padH);
-
-                                gmap.SetZoomToFitRect(rect);
-                                MapChanged?.Invoke(null, EventArgs.Empty);
-                            }
-                        }
+                        gmap.SetZoomToFitRect(Bounds);
+                        MapChanged?.Invoke(null, EventArgs.Empty);
+                        return;
                     }
                 }
-                catch (Exception ex)
+
+                if (Core.GPS != null && Core.GPS.Connected() && !cTractorPosition.IsEmpty) gmap.Position = cTractorPosition;
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("MapController/CenterMap: " + ex.Message);
+            }
+        }
+
+        // the points of each layer that is turned on, in the order of the map's checkboxes
+        private static IEnumerable<IEnumerable<PointLatLng>> ShownLayers()
+        {
+            if (ZnOverlays != null && ZnOverlays.TargetOverlayVisible && ZnOverlays.TargetOverlay != null)
+            {
+                yield return ZnOverlays.TargetOverlay.Polygons.SelectMany(p => p.Points);
+            }
+
+            if (ZnOverlays != null && ZnOverlays.AppliedOverlayVisible && cRateCollector != null)
+            {
+                var Readings = cRateCollector.GetReadings();
+                if (Readings != null)
                 {
-                    Props.WriteErrorLog("MapController/CenterMap: " + ex.Message);
+                    const double eps = 0.1; // consider >0.1 as applied
+                    yield return Readings.Where(r => r.AppliedRates != null && r.AppliedRates.Any(a => a > eps))
+                        .Select(r => new PointLatLng(r.Latitude, r.Longitude));
                 }
             }
+
+            bool KmlOn = bool.TryParse(Props.GetProp("KmlVisible"), out bool kv) ? kv : true;
+            if (KmlOn)
+            {
+                yield return kmlLayerManager.GetAllOverlays().Where(o => o != null)
+                    .SelectMany(o => o.Polygons.SelectMany(p => p.Points)
+                        .Concat(o.Routes.SelectMany(r => r.Points))
+                        .Concat(o.Markers.Select(k => k.Position)));
+            }
+
+            if (YieldCreator != null && YieldCreator.Enabled) yield return YieldCreator.Points;
+            if (EcCreator != null && EcCreator.Enabled) yield return EcCreator.Points;
+            if (ElevationCreator != null && ElevationCreator.Enabled) yield return ElevationCreator.Points;
+        }
+
+        // the area of the points, with a margin; false = no points. 0, 0 is a missing position, not a place.
+        private static bool BoundsOf(IEnumerable<PointLatLng> Points, out RectLatLng Bounds)
+        {
+            double minLat = double.MaxValue;
+            double maxLat = double.MinValue;
+            double minLng = double.MaxValue;
+            double maxLng = double.MinValue;
+            Bounds = RectLatLng.Empty;
+
+            foreach (PointLatLng p in Points)
+            {
+                if (Math.Abs(p.Lat) < 0.001 && Math.Abs(p.Lng) < 0.001) continue;
+                if (p.Lat < minLat) minLat = p.Lat;
+                if (p.Lat > maxLat) maxLat = p.Lat;
+                if (p.Lng < minLng) minLng = p.Lng;
+                if (p.Lng > maxLng) maxLng = p.Lng;
+            }
+            if (minLat == double.MaxValue) return false;
+
+            double width = Math.Max(maxLng - minLng, 0.0008);   // ensure reasonable width
+            double height = Math.Max(maxLat - minLat, 0.0006);  // ensure reasonable height
+            double midLat = (minLat + maxLat) / 2;
+            double midLng = (minLng + maxLng) / 2;
+            width *= 1.1;                                       // margin
+            height *= 1.1;
+            Bounds = new RectLatLng(midLat + height / 2, midLng - width / 2, width, height);
+            return true;
         }
 
         public static void ClearZones()
@@ -766,38 +802,6 @@ namespace RateController.RateMap
             return distance;
         }
 
-        private static RectLatLng GetOverallRectLatLng()
-        {
-            RectLatLng Result = RectLatLng.Empty;
-            if (ZnOverlays.TargetOverlay != null && ZnOverlays.TargetOverlay.Polygons.Count > 0)
-            {
-                double minLat = double.MaxValue;
-                double maxLat = double.MinValue;
-                double minLng = double.MaxValue;
-                double maxLng = double.MinValue;
-
-                foreach (var polygon in ZnOverlays.TargetOverlay.Polygons)
-                {
-                    var pts = polygon.Points;
-                    int count = pts.Count;
-                    for (int i = 0; i < count; i++)
-                    {
-                        var p = pts[i];
-                        if (p.Lat < minLat) minLat = p.Lat;
-                        if (p.Lat > maxLat) maxLat = p.Lat;
-                        if (p.Lng < minLng) minLng = p.Lng;
-                        if (p.Lng > maxLng) maxLng = p.Lng;
-                    }
-                }
-
-                if (minLat != double.MaxValue)
-                {
-                    Result = new RectLatLng(maxLat, minLng, maxLng - minLng, maxLat - minLat);
-                }
-            }
-            return Result;
-        }
-
         private static GMapProvider GetPreferredProvider()
         {
             // chooses the main provider and falls back to a secondary one when needed
@@ -1133,18 +1137,6 @@ namespace RateController.RateMap
             UpdateVariableRates();
             gmap.Refresh();
             MapChanged?.Invoke(null, EventArgs.Empty);
-        }
-
-        private static bool ZoomToFit()
-        {
-            bool Result = false;
-            RectLatLng boundingBox = GetOverallRectLatLng();
-            if (boundingBox != RectLatLng.Empty)
-            {
-                gmap.SetZoomToFitRect(boundingBox);
-                Result = true;
-            }
-            return Result;
         }
     }
 }

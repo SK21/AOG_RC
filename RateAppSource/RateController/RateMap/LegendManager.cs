@@ -50,6 +50,8 @@ namespace RateController.RateMap
         private double LegendBaseValue = 0;
         private double _yieldMin = 0;
         private double _yieldMax = 1;
+        private string _yieldCrop = "";
+        private double _kgPerBushel = 0;    // 0 = not known, bushels not offered
         private Bitmap legendBitmap;
         private Font legendFont;
         private PictureBox legendHost;
@@ -74,6 +76,11 @@ namespace RateController.RateMap
             this.gmap.SizeChanged += Gmap_SizeChanged;
 
             JobManager.JobChanged += JobManager_JobChanged;
+            if (cIsYieldData)
+            {
+                legendHost.Click += YieldLegend_Click;
+                Props.UnitsChanged += Props_UnitsChanged;
+            }
 
             Reset();
 
@@ -159,9 +166,12 @@ namespace RateController.RateMap
 
         // Called by YieldOverlayCreator after computing min/max yield from the data.
         // Sets up the yield colour bands and shows the legend.
-        public void SetYieldScale(double min, double max)
+        // Yields are kg/ha. kgPerBushel 0 = not known.
+        public void SetYieldScale(double min, double max, string crop = "", double kgPerBushel = 0)
         {
             if (!cIsYieldData) return;
+            _yieldCrop = crop ?? "";
+            _kgPerBushel = kgPerBushel;
             _yieldMin = min;
             _yieldMax = max;
             CreateYieldLegend(min, max);
@@ -192,6 +202,7 @@ namespace RateController.RateMap
                 legendFont = null;
 
                 JobManager.JobChanged -= JobManager_JobChanged;
+                Props.UnitsChanged -= Props_UnitsChanged;
             }
             catch (Exception ex)
             {
@@ -457,22 +468,70 @@ namespace RateController.RateMap
             }
         }
 
+        private const double HaToAc = 2.47105;
+        private const double LbToKg = 0.45359237;
+
+        // The unit choice, kept separately for metric and imperial. "weight" = kg/ha or lb/ac,
+        // anything else = t/ha or bu/ac.
+        private static string YieldUnitKey
+        { get { return Props.UseMetric ? "MapYieldUnitMetric" : "MapYieldUnitImperial"; } }
+
+        private bool YieldUnitChoice
+        { get { return Props.UseMetric || _kgPerBushel > 0; } }
+
+        private void YieldLegend_Click(object sender, EventArgs e)
+        {
+            if (!cIsVisible || !YieldUnitChoice) return;
+            Props.SetAppProp(YieldUnitKey, Props.GetAppProp(YieldUnitKey) == "weight" ? "standard" : "weight");
+            RefreshYieldUnits();
+        }
+
+        private void Props_UnitsChanged(object sender, EventArgs e)
+        {
+            if (gmap.IsHandleCreated && gmap.InvokeRequired) gmap.BeginInvoke(new Action(RefreshYieldUnits));
+            else RefreshYieldUnits();
+        }
+
+        private void RefreshYieldUnits()
+        {
+            if (legendHost == null || cCurrentLegend == null) return;
+            CreateYieldLegend(_yieldMin, _yieldMax);    // also while hidden, for when it is shown again
+            if (cIsVisible) Show();
+        }
+
         private void CreateYieldLegend(double min, double max)
         {
             try
             {
-                bool   metric = Props.UseMetric;
-                double scale  = metric ? 1.0 : 2.20462;   // kg → lb (simple; bushels need crop type)
-                string unit   = metric ? "kg" : "lb";
-                string title  = string.Format("Yield ({0})", unit);
+                // from kg/ha
+                bool byWeight = Props.GetAppProp(YieldUnitKey) == "weight";
+                double scale;
+                string unit;
+                if (Props.UseMetric)
+                {
+                    scale = byWeight ? 1.0 : 0.001;
+                    unit = byWeight ? "kg/ha" : "t/ha";
+                }
+                else
+                {
+                    if (_kgPerBushel <= 0) byWeight = true;
+                    scale = 1.0 / HaToAc / (byWeight ? LbToKg : _kgPerBushel);
+                    unit = byWeight ? "lb/ac" : "bu/ac";
+                }
+                string title = string.Format("{0} ({1})", _yieldCrop == "" ? "Yield" : _yieldCrop, unit);
+                if (YieldUnitChoice) title += " \u25B8";    // tap for the other unit
 
                 double step = (max - min) / 5.0;
+
+                // enough decimals that no two bands read the same
+                double shown = step * scale;
+                string format = shown >= 1 ? "F0" : shown >= 0.1 ? "F1" : "F2";
                 var bands = new Dictionary<string, Color>();
                 for (int i = 0; i < 5; i++)
                 {
                     double lo  = (min + i * step) * scale;
                     double hi  = (min + (i + 1) * step) * scale;
-                    string lbl = string.Format("{0:F0} - {1:F0}", lo, hi);
+                    string lbl = lo.ToString(format) + " - " + hi.ToString(format);
                     bands[lbl] = Palette.GetColor(i, true, 255);
                 }
 

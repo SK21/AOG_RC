@@ -65,6 +65,10 @@ namespace RateController.RateMap
 
         public bool HasData => _readings != null && _readings.Count > 0;
 
+        /// <summary>Where the readings are.</summary>
+        public IEnumerable<PointLatLng> Points => HasData
+            ? _readings.Select(r => new PointLatLng(r.Latitude, r.Longitude)) : Enumerable.Empty<PointLatLng>();
+
         public bool Enabled
         {
             get => _enabled;
