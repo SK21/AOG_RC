@@ -523,9 +523,9 @@ namespace RateController.RateMap
 
                 double step = (max - min) / 5.0;
 
-                // enough decimals that no two bands read the same
+                // enough decimals that no two bands read the same; t/ha always has one
                 double shown = step * scale;
-                string format = shown >= 1 ? "F0" : shown >= 0.1 ? "F1" : "F2";
+                string format = shown >= 1 && unit != "t/ha" ? "F0" : shown >= 0.1 ? "F1" : "F2";
                 var bands = new Dictionary<string, Color>();
                 for (int i = 0; i < 5; i++)
                 {
