@@ -31,6 +31,7 @@ namespace RateController.RateMap
         private GMapOverlay cNewZoneMarkerOverlay;
         private bool cShowApplied;
         private bool cShowTarget;
+        private GMapOverlay cSelectedOverlay;       // outline of the zone clicked in the zone list
         private GMapOverlay cTargetOverlay;
         private List<MapZone> cTargetZonesList = new List<MapZone>();
         private string[] cMapUnits = ZoneFields.Products.Select(p => "").ToArray();     // per product, the metric unit of the zones' rates; "" = none yet
@@ -57,6 +58,7 @@ namespace RateController.RateMap
             cNewZoneMarkerOverlay = new GMapOverlay("tempMarkers");
             cAppliedOverlay = new GMapOverlay("AppliedRates");
             cTargetOverlay = new GMapOverlay("TargetRates");
+            cSelectedOverlay = new GMapOverlay("SelectedZone");
             NewZoneVertices = new List<PointLatLng>();
 
             LoadData();
@@ -455,6 +457,7 @@ namespace RateController.RateMap
             LookAheadSeconds = cLookAheadSeconds;   // save any changes from auto tuning
             cAppliedOverlay = null;
             cTargetOverlay = null;
+            cSelectedOverlay = null;
             cNewZoneMarkerOverlay = null;
             cAppliedZonesList = null;
             cTargetZonesList = null;
@@ -582,6 +585,7 @@ namespace RateController.RateMap
                     //AddOverlay(zoneOverlay);
 
                     BuildTargetZonesIndex();
+                    HighlightZone(null);
 
                     MapController.Refresh();
                     MapController.SaveMap();
@@ -739,6 +743,7 @@ namespace RateController.RateMap
             SettleUnits();
 
             BuildTargetZonesIndex();
+            HighlightZone(null);
             ShowTargetOverlay();
             ShowAppliedOverlay();
         }
@@ -893,6 +898,46 @@ namespace RateController.RateMap
             MapController.Refresh();
         }
 
+        /// <summary>
+        /// Outlines a target zone on the map, also with the target layer off, and moves the map to it when it is out of view.
+        /// Null: no outline. Only drawn, never saved.
+        /// </summary>
+        public void HighlightZone(string name)
+        {
+            try
+            {
+                if (cSelectedOverlay != null)
+                {
+                    cSelectedOverlay.Polygons.Clear();
+                    MapController.RemoveOverlay(cSelectedOverlay);
+
+                    MapZone zone = name == null ? null : cTargetZonesList.FirstOrDefault(z => z.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                    if (zone != null)
+                    {
+                        // a light line on a wider dark one shows on every zone color
+                        AddOutline(zone, Color.Black, 7);
+                        AddOutline(zone, Color.Cyan, 3);
+
+                        var env = zone.Geometry.EnvelopeInternal;
+                        var view = MapController.Map.ViewArea;
+                        bool InView = env.MaxX >= view.Left && env.MinX <= view.Right && env.MaxY >= view.Bottom && env.MinY <= view.Top;
+                        if (!InView && MapController.State != MapState.Preview)     // the preview follows the tractor
+                        {
+                            var pt = zone.Geometry.InteriorPoint;
+                            MapController.Map.Position = new PointLatLng(pt.Y, pt.X);
+                        }
+
+                        MapController.AddOverlay(cSelectedOverlay);     // last = on top
+                    }
+                    MapController.Refresh();
+                }
+            }
+            catch (Exception ex)
+            {
+                Props.WriteErrorLog("ZoneManager/HighlightZone: " + ex.Message);
+            }
+        }
+
         // Adds auto-generated zones (e.g. from ProductivityZoneCreator) to the target layer,
         // rebuilds the spatial index, enables the target overlay, and saves the map.
         public void AddAutoZones(List<MapZone> zones)
@@ -902,6 +947,7 @@ namespace RateController.RateMap
                 cTargetZonesList.Clear();
                 foreach (var z in zones) cTargetZonesList.Add(z);
                 BuildTargetZonesIndex();
+                HighlightZone(null);
                 cShowTarget = true;
                 Props.SetProp("MapShowTargetOverlay", "True");
                 ShowTargetOverlay();
@@ -959,6 +1005,16 @@ namespace RateController.RateMap
             catch (Exception ex)
             {
                 Props.WriteErrorLog("ZoneManager/UpdateAppliedOverlay: " + ex.Message);
+            }
+        }
+
+        private void AddOutline(MapZone zone, Color color, float width)
+        {
+            foreach (var polygon in zone.ToGMapPolygons(0))
+            {
+                polygon.Fill = Brushes.Transparent;
+                polygon.Stroke = new Pen(color, width) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round };
+                cSelectedOverlay.Polygons.Add(polygon);
             }
         }
 

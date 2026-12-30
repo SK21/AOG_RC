@@ -196,6 +196,9 @@ namespace RateController.RateMap
                 }
                 else if (e.RowIndex >= 0 && e.ColumnIndex >= 0)     // -1 = a header
                 {
+                    // before the number pad opens, so the zone being changed can be seen
+                    MapController.ZnOverlays?.HighlightZone(DGV.Rows[e.RowIndex].Cells[9].Value?.ToString());
+
                     string val = DGV.Rows[e.RowIndex].Cells[e.ColumnIndex].EditedFormattedValue.ToString();
                     switch (e.ColumnIndex)
                     {
@@ -274,6 +277,7 @@ namespace RateController.RateMap
         private void frmZoneList_FormClosing(object sender, FormClosingEventArgs e)
         {
             Props.SaveFormLocation(this);
+            MapController.ZnOverlays?.HighlightZone(null);
         }
 
         private void frmZoneList_Load(object sender, EventArgs e)
