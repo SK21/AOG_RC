@@ -353,6 +353,11 @@ namespace RateController.Classes
             }
         }
 
+        public bool HasSidecar(string prescriptionPath)
+        {
+            return File.Exists(SidecarPath(prescriptionPath));
+        }
+
         public void LoadSidecar(string prescriptionPath)
         {
             try

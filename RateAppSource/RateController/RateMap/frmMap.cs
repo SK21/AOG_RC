@@ -1431,9 +1431,19 @@ namespace RateController.Forms
                 Job JB = JobManager.CurrentJob;
                 if (JB != null && JB.FieldID >= 0)
                 {
-                    string sel = lbRx.SelectedItem as string;
-                    JobManager.SetActivePrescription(JB.ID, sel);
-                    MapController.LoadMap();
+                    if (MapController.ConfirmSwitch())
+                    {
+                        string sel = lbRx.SelectedItem as string;
+                        JobManager.SetActivePrescription(JB.ID, sel);
+                        MapController.LoadMap(true, false);
+                    }
+                    else
+                    {
+                        // still the old prescription: show it selected again
+                        Initializing = true;
+                        FillPrescriptionsList();
+                        Initializing = false;
+                    }
                 }
             }
         }

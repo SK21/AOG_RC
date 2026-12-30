@@ -533,24 +533,24 @@ namespace RateController.RateMap
         // map screen must not re-apply or re-prompt for a prescription that hasn't
         // changed. Also skipped whenever variable rate isn't enabled, since the
         // sidecar only matters to a VRA-driven rate.
-        public static bool LoadMap(bool ApplySidecar = true)
+        // Ask: false when the operator has already said yes (ConfirmSwitch). The map itself always loads, so the zones shown,
+        // applied and saved are the active prescription's: "No" only keeps the current product settings.
+        public static bool LoadMap(bool ApplySidecar = true, bool Ask = true)
         {
             bool Result = false;
             try
             {
                 string rxPath = JobManager.MapPath(JobManager.CurrentJob?.ID ?? -1);
-                bool VR = Props.VariableRateEnabled;   // one VR in both modes (Rx_HandBack_vs_OffMap_Design.md § 7.1)
-                // ISOBUS mode: product units follow the VT, so the sidecar never sets them
-                bool applySidecar = ApplySidecar && VR && !string.IsNullOrEmpty(rxPath) && !Props.IsobusMode;
+                bool applySidecar = ApplySidecar && !string.IsNullOrEmpty(rxPath) && SidecarUsed();
 
-                if (applySidecar && Core.Products.ProductsAreOn())
+                if (applySidecar && Ask && Core.Products.ProductsAreOn() && Core.Products.HasSidecar(rxPath))
                 {
                     using (var dlg = new frmMsgBox(
-                        "Product settings will change for this prescription.\n Continue?",
+                        "Use the product settings saved with this prescription?\nNo keeps the current settings.",
                         "Load Prescription", true))
                     {
                         dlg.ShowDialog();
-                        if (!dlg.Result) return false;
+                        applySidecar = dlg.Result;
                     }
                 }
 
@@ -582,6 +582,30 @@ namespace RateController.RateMap
             catch (Exception ex)
             {
                 Props.WriteErrorLog("MapController/LoadMap: " + ex.Message);
+            }
+            return Result;
+        }
+
+        // the prescription's saved product settings are used: VR on (one VR in both modes, Rx_HandBack_vs_OffMap_Design.md
+        // § 7.1), and not in ISOBUS mode, where product units follow the VT
+        private static bool SidecarUsed()
+        {
+            return Props.VariableRateEnabled && !Props.IsobusMode;
+        }
+
+        /// <summary>Asked before another prescription is made active from the list. False: leave everything as it is.</summary>
+        public static bool ConfirmSwitch()
+        {
+            bool Result = true;
+            if (SidecarUsed() && Core.Products.ProductsAreOn())
+            {
+                using (var dlg = new frmMsgBox(
+                    "Product settings will change for this prescription.\n Continue?",
+                    "Load Prescription", true))
+                {
+                    dlg.ShowDialog();
+                    Result = dlg.Result;
+                }
             }
             return Result;
         }
