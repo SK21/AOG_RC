@@ -157,6 +157,7 @@
     <Compile Include="Classes\clsZones.cs" />
     <Compile Include="Classes\ArrivalTimer.cs" />
     <Compile Include="Classes\Can\CanBridgeComm.cs" />
+    <Compile Include="Classes\Can\CandleLightInterface.cs" />
     <Compile Include="Classes\Can\CanFrameTranslator.cs" />
     <Compile Include="Classes\Can\ICanInterface.cs" />
     <Compile Include="Classes\Can\InnoMakerInterface.cs" />

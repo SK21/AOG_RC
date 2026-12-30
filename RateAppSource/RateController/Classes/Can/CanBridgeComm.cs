@@ -70,6 +70,9 @@ namespace RateController.Classes.Can
                     case CanDriver.PCAN:
                         _can = new PcanInterface();
                         break;
+                    case CanDriver.CandleLight:
+                        _can = new CandleLightInterface();
+                        break;
                     default:
                         _can = new SlcanInterface();
                         break;
@@ -103,13 +106,15 @@ namespace RateController.Classes.Can
             }
         }
 
-        // the COM port only applies to SLCAN; InnoMaker uses its device setting, PCAN is fixed to USBBUS1
+        // the COM port only applies to SLCAN; InnoMaker uses its device setting, PCAN is fixed to USBBUS1,
+        // candleLight uses the first adapter found
         private static string PortText(CanDriver driver, string port)
         {
             switch (driver)
             {
                 case CanDriver.InnoMaker: return "CAN" + Props.InnoMakerDevice;
                 case CanDriver.PCAN: return "PCAN_USBBUS1";
+                case CanDriver.CandleLight: return "first adapter";
                 default: return port;
             }
         }

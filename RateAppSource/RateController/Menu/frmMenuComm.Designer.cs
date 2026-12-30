@@ -36,6 +36,7 @@
             this.rbAdapter1 = new System.Windows.Forms.RadioButton();
             this.rbAdapter3 = new System.Windows.Forms.RadioButton();
             this.rbAdapter2 = new System.Windows.Forms.RadioButton();
+            this.rbAdapter4 = new System.Windows.Forms.RadioButton();
             this.gbxPort = new System.Windows.Forms.GroupBox();
             this.btnRefresh = new System.Windows.Forms.Button();
             this.cbComPort = new System.Windows.Forms.ComboBox();
@@ -132,6 +133,7 @@
             this.gbxDrivers.Controls.Add(this.rbAdapter1);
             this.gbxDrivers.Controls.Add(this.rbAdapter3);
             this.gbxDrivers.Controls.Add(this.rbAdapter2);
+            this.gbxDrivers.Controls.Add(this.rbAdapter4);
             this.gbxDrivers.Location = new System.Drawing.Point(44, 164);
             this.gbxDrivers.Name = "gbxDrivers";
             this.gbxDrivers.Size = new System.Drawing.Size(250, 223);
@@ -146,7 +148,7 @@
             this.rbAdapter1.Checked = true;
             this.rbAdapter1.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbAdapter1.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbAdapter1.Location = new System.Drawing.Point(31, 41);
+            this.rbAdapter1.Location = new System.Drawing.Point(31, 35);
             this.rbAdapter1.Name = "rbAdapter1";
             this.rbAdapter1.Size = new System.Drawing.Size(187, 36);
             this.rbAdapter1.TabIndex = 343;
@@ -161,7 +163,7 @@
             this.rbAdapter3.Appearance = System.Windows.Forms.Appearance.Button;
             this.rbAdapter3.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbAdapter3.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbAdapter3.Location = new System.Drawing.Point(31, 157);
+            this.rbAdapter3.Location = new System.Drawing.Point(31, 125);
             this.rbAdapter3.Name = "rbAdapter3";
             this.rbAdapter3.Size = new System.Drawing.Size(187, 36);
             this.rbAdapter3.TabIndex = 346;
@@ -175,7 +177,7 @@
             this.rbAdapter2.Appearance = System.Windows.Forms.Appearance.Button;
             this.rbAdapter2.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbAdapter2.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbAdapter2.Location = new System.Drawing.Point(31, 99);
+            this.rbAdapter2.Location = new System.Drawing.Point(31, 80);
             this.rbAdapter2.Name = "rbAdapter2";
             this.rbAdapter2.Size = new System.Drawing.Size(187, 36);
             this.rbAdapter2.TabIndex = 345;
@@ -183,6 +185,20 @@
             this.rbAdapter2.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             this.rbAdapter2.UseVisualStyleBackColor = true;
             this.rbAdapter2.CheckedChanged += new System.EventHandler(this.rbAdapter1_CheckedChanged);
+            // 
+            // rbAdapter4
+            // 
+            this.rbAdapter4.Appearance = System.Windows.Forms.Appearance.Button;
+            this.rbAdapter4.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
+            this.rbAdapter4.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.rbAdapter4.Location = new System.Drawing.Point(31, 170);
+            this.rbAdapter4.Name = "rbAdapter4";
+            this.rbAdapter4.Size = new System.Drawing.Size(187, 36);
+            this.rbAdapter4.TabIndex = 347;
+            this.rbAdapter4.Text = "candleLight";
+            this.rbAdapter4.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.rbAdapter4.UseVisualStyleBackColor = true;
+            this.rbAdapter4.CheckedChanged += new System.EventHandler(this.rbAdapter1_CheckedChanged);
             // 
             // gbxPort
             // 
@@ -778,6 +794,7 @@
         private System.Windows.Forms.RadioButton rbAdapter1;
         private System.Windows.Forms.RadioButton rbAdapter3;
         private System.Windows.Forms.RadioButton rbAdapter2;
+        private System.Windows.Forms.RadioButton rbAdapter4;
         private System.Windows.Forms.GroupBox gbxPort;
         private System.Windows.Forms.Button btnRefresh;
         private System.Windows.Forms.ComboBox cbComPort;

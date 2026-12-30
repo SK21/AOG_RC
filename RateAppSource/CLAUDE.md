@@ -28,7 +28,7 @@ AOG_RC/
 Windows application for agricultural rate control. Communicates with:
 - Rate control modules via UDP (Ethernet or WiFi)
 - Teensy 4.1 modules over CAN, through the app's own CAN link (`CanBridgeComm` +
-  `CanFrameTranslator`; SLCAN, InnoMaker USB2CAN, PCAN). The separate IsobusGateway (C++) was
+  `CanFrameTranslator`; SLCAN, InnoMaker USB2CAN, PCAN, candleLight). The separate IsobusGateway (C++) was
   replaced by this in Feb 2026 and is no longer used.
 
 ## UDP Protocol Summary
@@ -85,6 +85,12 @@ Each UDP PGN above maps to one or more 8-byte Proprietary-B frames (PF=0xFF):
   `scanInnoMakerDevices` only lists; `UrbSetupDevice` opens the chosen port, so ports held by AgIsoVirtualTerminal /
   AOG-TaskController are left alone. A port can be open in only one program.
 - Port numbers follow Windows' USB order; whether they stay fixed across replugs is an outstanding bench check.
+
+### candleLight CAN adapter (Dec 30, 2026)
+- `CandleLightInterface` talks to gs_usb firmware through Windows' own WinUSB (P/Invoke, nothing to install). First adapter
+  found, one program at a time, reopened by itself after a replug (the other drivers don't do that).
+- `Send()` only queues: a write waits up to 100 ms when nothing on the bus answers, and RC sends from the UI thread.
+- Design: `Design Docs\CandleLight_CAN_Design.md`.
 
 ### Board identity and new boards (ID 25)
 - Boards are identified by MAC. App: `PGN32403` is the board list keyed by MAC (`BoardsAt`, `AnyLiveAt`, `NewBoards`, `Accepted`, `Rejected`, `DuplicateID`); live = heard within 5 s.
@@ -473,7 +479,7 @@ TC Client features:
 - Port not visible in netstat but still blocked - Windows network stack issue
 
 ## Hardware Setup
-- **USB-CAN Adapter:** SH-C30A with SLCAN firmware (not Candlelight)
+- **USB-CAN Adapter:** SH-C30A with candleLight firmware v2.1 since Dec 30, 2026 (before that SLCAN; its older candleLight firmware could not send)
 - **Teensy 4.1** with MCP2562-E/P CAN transceiver
 - **CAN Bus:** 250kbps, CAN1 pins TX=22, RX=23
 - **STBY Pin:** Pin 6 must be LOW to enable transceiver

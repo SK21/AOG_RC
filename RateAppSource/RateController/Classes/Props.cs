@@ -17,7 +17,7 @@ namespace RateController.Classes
     { ControlledUPM, ConstantUPM, DocumentApplied, DocumentTarget, DocumentAppliedManual }
 
     public enum CanDriver
-    { SLCAN, InnoMaker, PCAN }
+    { SLCAN, InnoMaker, PCAN, CandleLight }
 
     public enum ControlTypeEnum
     { Valve, ComboClose, Motor, MotorWeights, Fan, ComboCloseTimed }

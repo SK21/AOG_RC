@@ -142,6 +142,11 @@ namespace RateController.Menu
                 if (Props.CurrentCanDriver != CanDriver.PCAN) CanSettingsChanged = true;
                 Props.CurrentCanDriver = CanDriver.PCAN;
             }
+            else if (rbAdapter4.Checked)
+            {
+                if (Props.CurrentCanDriver != CanDriver.CandleLight) CanSettingsChanged = true;
+                Props.CurrentCanDriver = CanDriver.CandleLight;
+            }
             else
             {
                 if (Props.CurrentCanDriver != CanDriver.SLCAN) CanSettingsChanged = true;
@@ -1409,6 +1414,10 @@ namespace RateController.Menu
 
                     case CanDriver.PCAN:
                         rbAdapter3.Checked = true;
+                        break;
+
+                    case CanDriver.CandleLight:
+                        rbAdapter4.Checked = true;
                         break;
 
                     default:
