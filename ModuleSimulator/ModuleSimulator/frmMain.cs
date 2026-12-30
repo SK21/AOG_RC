@@ -12,7 +12,9 @@ namespace ModuleSimulator
         private const float  FastAdjustValve  = 40.0f;
         private const byte   HDR32400_LO = 144, HDR32400_HI = 126;
         private const byte   HDR32401_LO = 145, HDR32401_HI = 126;
-        private const ushort INO_ID      = 27026;
+        private const byte   HDR32403_LO = 147, HDR32403_HI = 126;
+        private const double IDENTITY_SEC = 2.0;     // identity report cycle, as the boards
+        private const ushort INO_ID      = 30126;    // ddmmy
         private const byte   INO_TYPE    = 1;
         private const int    MOD_LISTEN_PORT = 28888;
         private const int    RC_LISTEN_PORT  = 29999;
@@ -27,6 +29,7 @@ namespace ModuleSimulator
         private readonly Random    _rng        = new Random();
         private DateTime _lastLoopTime    = DateTime.MinValue;
         private DateTime _lastDisplayTime = DateTime.MinValue;
+        private DateTime _lastIdentityTime = DateTime.MinValue;
         private Socket   _recvSocket;
         private Socket   _sendSocket;
         private volatile bool _running;
@@ -245,6 +248,7 @@ namespace ModuleSimulator
             {
                 _lastLoopTime    = DateTime.MinValue;
                 _lastDisplayTime = DateTime.MinValue;
+                _lastIdentityTime = DateTime.MinValue;
                 for (int i = 0; i < N; i++) ResetProduct(i);
                 UpdateCommandLabels(_activeProduct);
 
@@ -326,11 +330,16 @@ namespace ModuleSimulator
         // ── Send tick (200 ms) ────────────────────────────────────────────────────
         private void sendTimer_Tick(object sender, EventArgs e)
         {
+            DateTime now = DateTime.Now;
+            bool sendIdentity = (now - _lastIdentityTime).TotalSeconds >= IDENTITY_SEC;
+            if (sendIdentity) _lastIdentityTime = now;
+
             for (int i = 0; i < N; i++)
             {
                 if (!Products[i].Enabled) continue;
                 var p = Products[i];
                 p.Quantity += p.UPM * (200.0 / 60000.0);
+                if (sendIdentity) SendPGN32403(i);
                 SendPGN32401(i);
                 SendPGN32400(i);
             }
@@ -448,7 +457,7 @@ namespace ModuleSimulator
         private void SendPGN32401(int i)
         {
             var    p   = Products[i];
-            byte[] d   = new byte[15];
+            byte[] d   = new byte[12];
             d[0] = HDR32401_LO; d[1] = HDR32401_HI;
             d[2] = (byte)p.ModuleID;
             ushort pressure = (ushort)p.Pressure;
@@ -456,12 +465,29 @@ namespace ModuleSimulator
             ushort ws = (ushort)(p.Speed * 10);
             d[5] = (byte)ws; d[6] = (byte)(ws >> 8);
             d[7] = d[8] = d[9] = 0;
-            d[10] = INO_TYPE;
-            d[11] = (byte)(INO_ID & 0xFF);
-            d[12] = (byte)(INO_ID >> 8);
-            d[13] = 0b0011_0000;
-            if (p.WorkSwitch) d[13] |= 0x01;
-            d[14] = CalcCRC(d, 14);
+            d[10] = 0b0011_0000;     // ethernet connected, good pins
+            if (p.WorkSwitch) d[10] |= 0x01;
+            d[11] = CalcCRC(d, 11);
+            UdpSend(d);
+        }
+
+        // identity: the app ignores a module without it. Products with the same module ID
+        // send the same MAC, so they are one board
+        private void SendPGN32403(int i)
+        {
+            var    p   = Products[i];
+            byte[] d   = new byte[29];
+            d[0] = HDR32403_LO; d[1] = HDR32403_HI;
+            d[2] = (byte)p.ModuleID;
+            byte[] label = System.Text.Encoding.ASCII.GetBytes("Simulator");
+            Array.Copy(label, 0, d, 3, label.Length);     // bytes 3-18, 0-padded
+            // made-up MAC, 02 = locally administered
+            d[19] = 0x02; d[20] = 0x53; d[21] = 0x49; d[22] = 0x4D; d[23] = 0x00;
+            d[24] = (byte)p.ModuleID;
+            d[25] = INO_TYPE;
+            d[26] = (byte)(INO_ID & 0xFF);
+            d[27] = (byte)(INO_ID >> 8);
+            d[28] = CalcCRC(d, 28);
             UdpSend(d);
         }
 

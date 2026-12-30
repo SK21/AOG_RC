@@ -877,8 +877,9 @@ namespace RateController.Classes
             // UI preview (sections are off while parked in the menu); the active-width
             // scaling lives here, on the runtime-only path (PGN32500 via ProductOn).
             // Widths are the product's boom (the default boom = all of RC's sections).
+            // Constant UPM is not scaled: each dispenser keeps its speed when others shut off.
             double fullWidth = Core.Outputs.ProductTotalWidth(cProductID);
-            if (fullWidth > 0) Result *= Core.Outputs.ProductWorkingWidth(cProductID) / fullWidth;
+            if (fullWidth > 0 && AppMode != ApplicationMode.ConstantUPM) Result *= Core.Outputs.ProductWorkingWidth(cProductID) / fullWidth;
 
             return Result;
         }
@@ -1610,7 +1611,7 @@ namespace RateController.Classes
                         // Constant UPM
                         // same upm no matter how many sections are on
                         double HPM = Core.Outputs.ProductTotalWidth(cProductID) * Props.Speed_KMH / 600.0;   // the product's full boom
-                        if (cHectaresPerMinute < 0.01 && !Props.RateCalibrationOn) HPM = 0;   // all sections off
+                        if (cHectaresPerMinute < 0.0001 && !Props.RateCalibrationOn) HPM = 0;   // all sections off
                         Result = TargetRate() * HPM * 2.47105;
                     }
                     else
@@ -1627,7 +1628,7 @@ namespace RateController.Classes
                         // Constant UPM
                         // same upm no matter how many sections are on
                         double HPM = Core.Outputs.ProductTotalWidth(cProductID) * Props.Speed_KMH / 600.0;   // the product's full boom
-                        if (cHectaresPerMinute < 0.01 && !Props.RateCalibrationOn) HPM = 0;
+                        if (cHectaresPerMinute < 0.0001 && !Props.RateCalibrationOn) HPM = 0;
                         Result = TargetRate() * HPM;
                     }
                     else
