@@ -6,7 +6,7 @@
 
 // rate control with arduino nano
 # define InoDescription "RCnano"
-const uint16_t InoID = 19116;	// change to send defaults to eeprom, ddmmy, no leading 0
+const uint16_t InoID = 30126;	// change to send defaults to eeprom, ddmmy, no leading 0
 const uint8_t InoType = 2;		// 0 - Teensy AutoSteer, 1 - Teensy Rate, 2 - Nano Rate, 3 - Nano SwitchBox, 4 - ESP Rate
 const uint8_t NewModuleID = 25;	// unassigned board: above every real ID (0-15), and 25+50 still makes a valid address
 const uint8_t MaxModuleID = 7;		// highest module ID the app uses (Props.MaxModules = 8); a stored ID above it (other than NewModuleID) starts as a new board
@@ -141,6 +141,7 @@ bool ENCfound;
 // the chip receiving; only a reset of the Nano clears that.
 const uint8_t MaxPacketsPerLoop = 8;
 const uint16_t EthernetRecoverTime = 5000;	// ms
+const bool EncReportOn = false;				// false: don't print the "ENC ..." diagnostic line before a PHY reset
 uint32_t LastRCpacket = 0;					// millis() of the last packet on ListeningPort
 uint32_t LastEthernetStart = 0;				// millis() of the last StartEthernet() or PHY recovery
 
@@ -298,7 +299,7 @@ void loop()
 			&& (millis() - LastEthernetStart > EthernetRecoverTime))
 		{
 			Serial.println(F("No data from RC, resetting the PHY."));
-			EncReport();
+			if (EncReportOn) EncReport();
 			EncPhyRecover();
 			LastEthernetStart = millis();
 		}
