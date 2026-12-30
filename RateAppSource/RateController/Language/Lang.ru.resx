@@ -1339,4 +1339,16 @@
   <data name="lgHintToolDistance" xml:space="preserve">
     <value>Из настроек машины в AOG: расстояние от GPS-антенны до точки внесения переднего продукта. Сзади для прицепной или задней штанги, спереди для фронтальной штанги.</value>
   </data>
+  <data name="lgNoTCnote" xml:space="preserve">
+    <value>Нет контроллера задач</value>
+  </data>
+  <data name="lgNoTCtext" xml:space="preserve">
+    <value>AOG-TaskController не отвечает. Запустите или обновите его: для режима ISOBUS нужна версия v1.20.0 или новее.</value>
+  </data>
+  <data name="lgNoImplementNote" xml:space="preserve">
+    <value>Нет агрегата</value>
+  </data>
+  <data name="lgNoImplementText" xml:space="preserve">
+    <value>AOG-TaskController работает, но к нему не подключён агрегат.</value>
+  </data>
 </root>

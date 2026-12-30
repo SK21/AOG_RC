@@ -1445,4 +1445,16 @@ This can't be undone.</value>
   <data name="lgHintToolDistance" xml:space="preserve">
     <value>From AOG&apos;s vehicle setup: the distance from the GPS antenna to the front-most product&apos;s point of application. Behind for a trailed or rear boom, ahead for a front boom.</value>
   </data>
+  <data name="lgNoTCnote" xml:space="preserve">
+    <value>No task controller</value>
+  </data>
+  <data name="lgNoTCtext" xml:space="preserve">
+    <value>AOG-TaskController isn&apos;t answering. Start it, or update it: ISOBUS mode needs v1.20.0 or later.</value>
+  </data>
+  <data name="lgNoImplementNote" xml:space="preserve">
+    <value>No implement</value>
+  </data>
+  <data name="lgNoImplementText" xml:space="preserve">
+    <value>AOG-TaskController is running, but no implement is connected to it.</value>
+  </data>
 </root>

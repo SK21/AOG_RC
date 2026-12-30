@@ -1339,4 +1339,16 @@ Moduł nie steruje do końca aktualizacji.</value>
   <data name="lgHintToolDistance" xml:space="preserve">
     <value>Z ustawień pojazdu w AOG: odległość od anteny GPS do punktu aplikacji najbardziej wysuniętego produktu. Z tyłu dla belki ciągnionej lub tylnej, z przodu dla belki przedniej.</value>
   </data>
+  <data name="lgNoTCnote" xml:space="preserve">
+    <value>Brak kontrolera zadań</value>
+  </data>
+  <data name="lgNoTCtext" xml:space="preserve">
+    <value>AOG-TaskController nie odpowiada. Uruchom go lub zaktualizuj: tryb ISOBUS wymaga wersji v1.20.0 lub nowszej.</value>
+  </data>
+  <data name="lgNoImplementNote" xml:space="preserve">
+    <value>Brak maszyny</value>
+  </data>
+  <data name="lgNoImplementText" xml:space="preserve">
+    <value>AOG-TaskController działa, ale nie jest z nim połączona żadna maszyna.</value>
+  </data>
 </root>

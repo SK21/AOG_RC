@@ -1339,4 +1339,16 @@ A modul a frissítés végéig nem szabályoz.</value>
   <data name="lgHintToolDistance" xml:space="preserve">
     <value>Az AOG jármű beállításaiból: a GPS antenna és a legelső termék kijuttatási pontja közötti távolság. Mögötte vontatott vagy hátsó keretnél, előtte első keretnél.</value>
   </data>
+  <data name="lgNoTCnote" xml:space="preserve">
+    <value>Nincs feladatvezérlő</value>
+  </data>
+  <data name="lgNoTCtext" xml:space="preserve">
+    <value>Az AOG-TaskController nem válaszol. Indítsa el vagy frissítse: az ISOBUS módhoz v1.20.0 vagy újabb szükséges.</value>
+  </data>
+  <data name="lgNoImplementNote" xml:space="preserve">
+    <value>Nincs munkagép</value>
+  </data>
+  <data name="lgNoImplementText" xml:space="preserve">
+    <value>Az AOG-TaskController fut, de nincs hozzá munkagép csatlakoztatva.</value>
+  </data>
 </root>

@@ -1339,4 +1339,16 @@ Modulis nevaldo, kol atnaujinimas baigsis.</value>
   <data name="lgHintToolDistance" xml:space="preserve">
     <value>Iš AOG transporto priemonės nustatymų: atstumas nuo GPS antenos iki priekinio produkto išbėrimo taško. Už – prikabinamai ar galinei štangai, priekyje – priekinei štangai.</value>
   </data>
+  <data name="lgNoTCnote" xml:space="preserve">
+    <value>Nėra užduočių valdiklio</value>
+  </data>
+  <data name="lgNoTCtext" xml:space="preserve">
+    <value>AOG-TaskController neatsako. Paleiskite arba atnaujinkite jį: ISOBUS režimui reikia v1.20.0 arba naujesnės versijos.</value>
+  </data>
+  <data name="lgNoImplementNote" xml:space="preserve">
+    <value>Nėra padargo</value>
+  </data>
+  <data name="lgNoImplementText" xml:space="preserve">
+    <value>AOG-TaskController veikia, bet prie jo neprijungtas joks padargas.</value>
+  </data>
 </root>

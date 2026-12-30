@@ -1339,4 +1339,16 @@ Le module ne régule plus jusqu'à la fin de la mise à jour.</value>
   <data name="lgHintToolDistance" xml:space="preserve">
     <value>Selon la configuration du véhicule dans AOG : distance entre l&apos;antenne GPS et le point d&apos;application du produit le plus en avant. Derrière pour une rampe traînée ou arrière, devant pour une rampe frontale.</value>
   </data>
+  <data name="lgNoTCnote" xml:space="preserve">
+    <value>Pas de contrôleur de tâches</value>
+  </data>
+  <data name="lgNoTCtext" xml:space="preserve">
+    <value>AOG-TaskController ne répond pas. Démarrez-le ou mettez-le à jour : le mode ISOBUS nécessite la v1.20.0 ou plus récente.</value>
+  </data>
+  <data name="lgNoImplementNote" xml:space="preserve">
+    <value>Pas d&apos;outil</value>
+  </data>
+  <data name="lgNoImplementText" xml:space="preserve">
+    <value>AOG-TaskController est en marche, mais aucun outil n&apos;y est connecté.</value>
+  </data>
 </root>

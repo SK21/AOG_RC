@@ -296,13 +296,22 @@ namespace RateController.Forms
             return Result;
         }
 
-        // a tap on the product name line: the check first, else the map page's zones tab while a map note shows
+        // a tap on the product name line: the check first, then why there is no task controller or implement, else the map
+        // page's zones tab while a map note shows
         private void NameTapped()
         {
             clsIsobusProducts IP = Core.TCrate?.IsobusProducts;
             if (IP != null && Usable(Props.CurrentProduct) && IP.Reconfigured(Props.CurrentProduct))
             {
                 CheckProduct();
+            }
+            else if (Core.TCrate != null && Core.TCrate.NoTaskController())
+            {
+                Props.ShowMessage(Lang.lgNoTCtext, Lang.lgNoTCnote);
+            }
+            else if (Core.TCrate != null && Core.TCrate.NoImplement())
+            {
+                Props.ShowMessage(Lang.lgNoImplementText, Lang.lgNoImplementNote);
             }
             else if (MapNotUsed().Count > 0)
             {
@@ -486,6 +495,16 @@ namespace RateController.Forms
                 // and so does "2. Map not used", for any product, whichever is shown; with several notes, one after the other
                 List<string> Notes = MapNotUsed().ConvertAll(i => (i + 1).ToString() + ". " + Lang.lgMapNotUsedNote);
                 if (Note != "") Notes.Insert(0, Note);
+
+                // and so does AOG-TaskController not answering, or no implement on it: first, a tap tells about it
+                if (Core.TCrate != null && Core.TCrate.NoTaskController())
+                {
+                    Notes.Insert(0, Lang.lgNoTCnote);
+                }
+                else if (Core.TCrate != null && Core.TCrate.NoImplement())
+                {
+                    Notes.Insert(0, Lang.lgNoImplementNote);
+                }
                 NoteStep = (NoteStep + 1) % Math.Max(2 * Notes.Count, 1);       // even = the name, odd = a note
 
                 if (Changed)

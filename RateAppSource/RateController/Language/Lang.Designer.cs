@@ -3919,5 +3919,29 @@ namespace RateController.Language {
                 return ResourceManager.GetString("lgHintToolDistance", resourceCulture);
             }
         }
+
+        internal static string lgNoTCnote {
+            get {
+                return ResourceManager.GetString("lgNoTCnote", resourceCulture);
+            }
+        }
+
+        internal static string lgNoTCtext {
+            get {
+                return ResourceManager.GetString("lgNoTCtext", resourceCulture);
+            }
+        }
+
+        internal static string lgNoImplementNote {
+            get {
+                return ResourceManager.GetString("lgNoImplementNote", resourceCulture);
+            }
+        }
+
+        internal static string lgNoImplementText {
+            get {
+                return ResourceManager.GetString("lgNoImplementText", resourceCulture);
+            }
+        }
     }
 }

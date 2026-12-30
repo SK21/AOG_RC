@@ -63,14 +63,7 @@ namespace RateController.Classes
         private const int FailNoteSeconds = 60;
         private DateTime LastFailNote = DateTime.MinValue;    // send failures go to the PGN log at most once a minute
 
-        // ISOBUS mode without an implement list: an AOG-TaskController older than the list (0xF6; upstream part 1 only)
-        // sends none, so the products would get no channel and nothing would be sent. After NoListFallbackMs from RC's
-        // first 0xF4 with no list at all, each enabled product announces its own type on channel product + 1, and
-        // AOG-TC matches implement elements by type. The first list ends it for the session. Temporary: remove once
-        // RC no longer supports an AOG-TaskController without the list (Outstanding_Items.md).
-        private const int NoListFallbackMs = 10000;
-        private DateTime? FirstInfoSent;
-        private bool NoListNoted;
+        private bool NoTCnoted;             // ISOBUS mode: AOG-TaskController not answering is in the activity log
 
         // PGN 0xF5 from AOG-TaskController, back on the socket the setpoints go out from: per channel, what the
         // implement reports (Group2_Step2_Recording_Design.md). [channel][actual DDI lo, hi][rate int32]
@@ -331,6 +324,30 @@ namespace RateController.Classes
                 }
             }
             return Result;
+        }
+
+        /// <summary>ISOBUS mode: AOG-TaskController doesn't answer (not running, or older than v1.20.0), or answers but has
+        /// sent no implement list yet. RC can't tell these apart. Not in the first seconds after RC starts.</summary>
+        public bool NoTaskController()
+        {
+            return Props.IsobusMode && !StartupHold && (!TCLinked() || ImplementList.Generation < 0);
+        }
+
+        /// <summary>ISOBUS mode: AOG-TaskController answers, and its implement list is empty.</summary>
+        public bool NoImplement()
+        {
+            return Props.IsobusMode && !StartupHold && TCLinked() && ImplementList.Generation >= 0 && ImplementList.Elements().Count == 0;
+        }
+
+        // one activity-log line when AOG-TaskController stops answering and one when it's back
+        private void NoteTCanswer()
+        {
+            bool NoTC = NoTaskController();
+            if (NoTC != NoTCnoted)
+            {
+                NoTCnoted = NoTC;
+                Props.WriteActivityLog("Task controller rate: " + (NoTC ? "AOG-TaskController isn't answering" : "AOG-TaskController is answering"));
+            }
         }
 
         /// <summary>The red Rx dialog's entries, one per product in case 1-6: [0] "1. Seed: the implement refused.",
@@ -608,7 +625,7 @@ namespace RateController.Classes
         public ushort ChannelDDI(int ProductID)
         {
             ushort Result;
-            if (IsobusProducts != null && !NoImplementList)
+            if (IsobusProducts != null)
             {
                 Result = IsobusProducts.ChannelDDI(ProductID);
             }
@@ -623,8 +640,7 @@ namespace RateController.Classes
         // the DDI announced on the channel (0xF4): the channel's own while it's in use; else, in ISOBUS mode once an
         // implement list has come, a type the connected outputs have (clsIsobusProducts.OfferedDDI), so the TC's VT rate
         // sources page offers products with nothing on them too, whatever unit they had last (No_Layout_No_Assign_Design.md
-        // § 7 Q6). Not before the list: an older AOG-TaskController without it matches elements by type. Only the channel
-        // info: an empty product isn't "announced" for anything else.
+        // § 7 Q6). Not before the list. Only the channel info: an empty product isn't "announced" for anything else.
         private ushort InfoDDI(int ProductID)
         {
             ushort Result = 0;
@@ -638,17 +654,6 @@ namespace RateController.Classes
                 if (Result == 0) Result = IsobusProducts.OfferedDDI(ProductID);
             }
             return Result;
-        }
-
-        /// <summary>ISOBUS mode, and AOG-TaskController has sent no implement list (0xF6) within NoListFallbackMs of RC's
-        /// first 0xF4: products are announced by their own type (see NoListFallbackMs).</summary>
-        public bool NoImplementList
-        {
-            get
-            {
-                return Props.IsobusMode && ImplementList.Generation < 0 && FirstInfoSent.HasValue
-                    && (DateTime.Now - FirstInfoSent.Value).TotalMilliseconds >= NoListFallbackMs;
-            }
         }
 
         private void Send(ushort DDI, int Value, byte Channel)
@@ -700,7 +705,6 @@ namespace RateController.Classes
                     if (!Any || DDI != LastInfoDDI[i] || Name != LastInfoName[i] || (Now - LastInfoSent[i]).TotalMilliseconds >= InfoResendMs)
                     {
                         SendFrame(BuildInfoFrame((byte)(i + 1), DDI, Name));
-                        if (!FirstInfoSent.HasValue) FirstInfoSent = Now;
                         LastInfoDDI[i] = DDI;
                         LastInfoName[i] = Name;
                         LastInfoSent[i] = Now;
@@ -712,7 +716,6 @@ namespace RateController.Classes
                 // ISOBUS mode with no channel in use: AOG-TC drops RC after 5 s without a 0xF4, and the implement
                 // list (0xF6) goes only to a linked RC, so channel 1 "not in use" keeps the link (RC_Isobus_Mode_Design.md § 10.5)
                 SendFrame(BuildInfoFrame(1, 0, ""));
-                if (!FirstInfoSent.HasValue) FirstInfoSent = Now;
                 LastKeepAlive = Now;
             }
             AnySending = Any;
@@ -788,20 +791,7 @@ namespace RateController.Classes
                 DateTime Now = DateTime.Now;
                 IsobusProducts?.Update();
 
-                // the no-list fallback (NoListFallbackMs): noted once when it starts and once when a list ends it
-                bool NoList = NoImplementList;
-                if (NoList && !NoListNoted)
-                {
-                    NoListNoted = true;
-                    Core.PgnLog.Note(PgnLink.TC, "ISOBUS: no implement list from AOG-TaskController (older version): products by type");
-                    Props.WriteActivityLog("Task controller rate: no implement list from AOG-TaskController, products by type");
-                }
-                else if (!NoList && NoListNoted && ImplementList.Generation >= 0)
-                {
-                    NoListNoted = false;
-                    Core.PgnLog.Note(PgnLink.TC, "ISOBUS: implement list arrived: products from it");
-                    Props.WriteActivityLog("Task controller rate: implement list arrived, products from it");
-                }
+                NoteTCanswer();
 
                 for (int i = 0; i < RateProducts; i++)
                 {
