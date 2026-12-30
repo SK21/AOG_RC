@@ -28,6 +28,9 @@ namespace RateController.RateMap
     public static class ProductivityZoneCreator
     {
         private const int MaxCells = 1200;   // larger cells → more contiguous polygons
+        private const int NoZone = -1;       // a cell with no yield data nearby (only without a boundary)
+        private const double StrayCellM = 200;      // points this far apart or more are separate groups
+        private const double StrayFraction = 0.05;  // a group smaller than this share of the largest group is dropped
 
         /// <summary>
         /// Generate productivity zones from yield files, an EC file, an elevation file, or any combination.
@@ -73,7 +76,7 @@ namespace RateController.RateMap
                 {
                     foreach (string path in yieldPaths)
                     {
-                        var samples = ParseYieldFile(path);
+                        var samples = DropStrayGroups(ParseYieldFile(path));
                         if (samples.Count >= 10) yearSets.Add(samples);
                     }
                     if (yearSets.Count == 0)
@@ -136,6 +139,13 @@ namespace RateController.RateMap
                 int    rows        = Math.Max(3, (int)(fieldH / res));
                 int    cols        = Math.Max(3, (int)(fieldW / res));
 
+                // ── Cells to use ─────────────────────────────────────────────────
+                // Without a boundary only the ground near yield points gets zones, and only those cells
+                // count in the ranking. With a boundary every cell is used and the zones are clipped to it.
+                bool[,] active = ActiveCells(hasYield && (boundary == null || boundary.IsEmpty) ? yearSets : null,
+                    minLat, maxLat, minLon, maxLon, rows, cols, Math.Max(15.0, res * 0.75), out int activeCells);
+                fieldAreaHa *= (double)activeCells / (rows * cols);
+
                 // ── Minimum zone area ────────────────────────────────────────────
                 // Floor is the user's setting or 1/20 of expected zone size,
                 // whichever is larger.  Tying to expected zone size (fieldArea/zoneCount)
@@ -175,7 +185,7 @@ namespace RateController.RateMap
 
                 {
                     double[,] normYield = hasYield
-                        ? NormalizePercentile(yieldGrid, rows, cols)
+                        ? NormalizePercentile(yieldGrid, rows, cols, active)
                         : null;
 
                     double[,] normEc = null;
@@ -194,7 +204,7 @@ namespace RateController.RateMap
                                     double lon = minLon + (c + 0.5) / cols * (maxLon - minLon);
                                     ecGrid[r, c] = IDW(ecTree, lat, lon, ecFallback, s => s.EcValue);
                                 }
-                            normEc = NormalizePercentile(ecGrid, rows, cols);
+                            normEc = NormalizePercentile(ecGrid, rows, cols, active);
                         }
                     }
 
@@ -214,7 +224,7 @@ namespace RateController.RateMap
                                     double lon = minLon + (c + 0.5) / cols * (maxLon - minLon);
                                     elevGrid[r, c] = IDW(elevTree, lat, lon, elevFallback, s => s.ElevationMeters);
                                 }
-                            normElev = NormalizePercentile(elevGrid, rows, cols);
+                            normElev = NormalizePercentile(elevGrid, rows, cols, active);
                         }
                     }
 
@@ -244,9 +254,9 @@ namespace RateController.RateMap
                 // Reduces noise so zone boundaries are spatially coherent.
                 // Without this, noisy IDW output produces hundreds of tiny fragments
                 // that the post-classification majority filter cannot fully merge.
-                classifyGrid = BoxBlur(classifyGrid, rows, cols);
-                classifyGrid = BoxBlur(classifyGrid, rows, cols);
-                classifyGrid = BoxBlur(classifyGrid, rows, cols);
+                classifyGrid = BoxBlur(classifyGrid, rows, cols, active);
+                classifyGrid = BoxBlur(classifyGrid, rows, cols, active);
+                classifyGrid = BoxBlur(classifyGrid, rows, cols, active);
 
                 // ── Quantile classification ──────────────────────────────────────
                 // Sort all cell values, assign zones by rank so each zone covers
@@ -254,7 +264,7 @@ namespace RateController.RateMap
                 var flatValues = new List<double>(rows * cols);
                 for (int r = 0; r < rows; r++)
                     for (int c = 0; c < cols; c++)
-                        flatValues.Add(classifyGrid[r, c]);
+                        if (active[r, c]) flatValues.Add(classifyGrid[r, c]);
                 flatValues.Sort();
                 int total = flatValues.Count;
 
@@ -263,6 +273,7 @@ namespace RateController.RateMap
                 {
                     for (int c = 0; c < cols; c++)
                     {
+                        if (!active[r, c]) { zoneGrid[r, c] = NoZone; continue; }
                         double v = classifyGrid[r, c];
                         int rank = flatValues.BinarySearch(v);
                         if (rank < 0) rank = ~rank;
@@ -285,7 +296,7 @@ namespace RateController.RateMap
                 // Any connected component smaller than 1/10 of expected zone size
                 // is absorbed by its most-common neighbour.  Guarantees full field
                 // coverage with no tiny isolated patches.
-                int minCells = Math.Max(1, (rows * cols) / (zoneCount * 10));
+                int minCells = Math.Max(1, activeCells / (zoneCount * 10));
                 smoothed = SieveSmallRegions(smoothed, rows, cols, minCells);
 
                 // ── Union cell rectangles per zone → NTS polygons ────────────────
@@ -302,6 +313,7 @@ namespace RateController.RateMap
                     for (int c = 0; c < cols; c++)
                     {
                         int z = smoothed[r, c];
+                        if (z == NoZone) continue;
 
                         double latB = minLat + r * latStep;
                         double latT = latB + latStep;
@@ -439,20 +451,18 @@ namespace RateController.RateMap
         /// Robust to outliers — a single extreme value cannot skew the distribution.
         /// Flat fields return 0.5 uniformly so they contribute a neutral signal.
         /// </summary>
-        private static double[,] NormalizePercentile(double[,] grid, int rows, int cols)
+        private static double[,] NormalizePercentile(double[,] grid, int rows, int cols, bool[,] active)
         {
-            int n = rows * cols;
-            if (n <= 1) { var t = new double[rows, cols]; t[0, 0] = 0.5; return t; }
-
-            var sorted = new double[n];
-            int idx = 0;
+            var values = new List<double>(rows * cols);
             for (int r = 0; r < rows; r++)
                 for (int c = 0; c < cols; c++)
-                    sorted[idx++] = grid[r, c];
+                    if (active[r, c]) values.Add(grid[r, c]);
+            double[] sorted = values.ToArray();
             Array.Sort(sorted);
+            int n = sorted.Length;
 
             // Flat field — min == max; return neutral 0.5
-            if (sorted[n - 1] - sorted[0] < 1e-9)
+            if (n <= 1 || sorted[n - 1] - sorted[0] < 1e-9)
             {
                 double[,] flat = new double[rows, cols];
                 for (int r = 0; r < rows; r++)
@@ -616,35 +626,140 @@ namespace RateController.RateMap
         private static double IDW(STRtree<FieldSample> tree,
             double lat, double lon, double fallback, Func<FieldSample, double> getValue)
         {
-            var env = new Envelope(lon - 0.002, lon + 0.002, lat - 0.002, lat + 0.002);
-            var pts = tree.Query(env);
-
-            if (pts.Count == 0) return fallback;
-
-            double vSum = 0, wSum = 0;
-            foreach (var p in pts.Take(8))
+            // the 8 nearest points: the search box grows until it holds them, or reaches 0.002°
+            const int Nearest = 8;
+            const double MaxBox = 0.002;
+            double box = MaxBox / 16;
+            var near = new List<(double d, FieldSample s)>();
+            bool done = false;
+            while (!done)
             {
-                double d = Haversine(lat, lon, p.Latitude, p.Longitude);
-                double w = 1.0 / (d * d + 0.0001);
-                vSum += w * getValue(p);
-                wSum += w;
+                near.Clear();
+                foreach (var p in tree.Query(new Envelope(lon - box, lon + box, lat - box, lat + box)))
+                    near.Add((Haversine(lat, lon, p.Latitude, p.Longitude), p));
+                near.Sort((a, b) => a.d.CompareTo(b.d));
+
+                // a point outside the box can be nearer than one in its corner: the box is narrowest east to west
+                double boxM = Haversine(lat, lon, lat, lon + box);
+                done = box >= MaxBox || (near.Count >= Nearest && near[Nearest - 1].d <= boxM);
+                if (!done) box *= 2;
             }
-            return vSum / wSum;
+
+            double Result = fallback;
+            if (near.Count > 0)
+            {
+                double vSum = 0, wSum = 0;
+                foreach (var n in near.Take(Nearest))
+                {
+                    double w = 1.0 / (n.d * n.d + 0.0001);
+                    vSum += w * getValue(n.s);
+                    wSum += w;
+                }
+                Result = vSum / wSum;
+            }
+            return Result;
         }
 
-        private static double[,] BoxBlur(double[,] grid, int rows, int cols)
+        /// <summary>
+        /// Drops small groups of points away from the field, e.g. recorded after the combine moved to the next field: they
+        /// would stretch the grid over all the ground between. Points are grouped by touching StrayCellM squares.
+        /// </summary>
+        private static List<FieldSample> DropStrayGroups(List<FieldSample> samples)
+        {
+            var Result = samples;
+            if (samples.Count > 0)
+            {
+                double lat0 = samples[0].Latitude;
+                double lon0 = samples[0].Longitude;
+                double latStep = StrayCellM / Haversine(lat0, lon0, lat0 + 1, lon0);
+                double lonStep = StrayCellM / Haversine(lat0, lon0, lat0, lon0 + 1);
+
+                var squares = new Dictionary<(int r, int c), List<FieldSample>>();
+                foreach (var s in samples)
+                {
+                    var key = ((int)Math.Floor((s.Latitude - lat0) / latStep), (int)Math.Floor((s.Longitude - lon0) / lonStep));
+                    if (!squares.TryGetValue(key, out var list)) squares[key] = list = new List<FieldSample>();
+                    list.Add(s);
+                }
+
+                var groups = new List<List<FieldSample>>();
+                while (squares.Count > 0)
+                {
+                    var group = new List<FieldSample>();
+                    var queue = new Queue<(int r, int c)>();
+                    queue.Enqueue(squares.Keys.First());
+                    while (queue.Count > 0)
+                    {
+                        var (r, c) = queue.Dequeue();
+                        if (squares.TryGetValue((r, c), out var list))
+                        {
+                            group.AddRange(list);
+                            squares.Remove((r, c));
+                            for (int dr = -1; dr <= 1; dr++)
+                                for (int dc = -1; dc <= 1; dc++)
+                                    if (squares.ContainsKey((r + dr, c + dc))) queue.Enqueue((r + dr, c + dc));
+                        }
+                    }
+                    groups.Add(group);
+                }
+
+                double min = groups.Max(g => g.Count) * StrayFraction;
+                Result = groups.Where(g => g.Count >= min).SelectMany(g => g).ToList();
+                if (Result.Count < samples.Count)
+                    Props.WriteActivityLog("Create zones: " + (samples.Count - Result.Count) + " yield points away from the field not used");
+            }
+            return Result;
+        }
+
+        // the cells with a yield point within maxM of their center; all of them when yearSets is null
+        private static bool[,] ActiveCells(List<List<FieldSample>> yearSets, double minLat, double maxLat,
+            double minLon, double maxLon, int rows, int cols, double maxM, out int count)
+        {
+            bool[,] result = new bool[rows, cols];
+            double latStep = (maxLat - minLat) / rows;
+            double lonStep = (maxLon - minLon) / cols;
+            count = 0;
+
+            if (yearSets != null)
+            {
+                double midLat = (minLat + maxLat) / 2.0;
+                int reachR = (int)Math.Ceiling(maxM / Haversine(minLat, 0, minLat + latStep, 0));
+                int reachC = (int)Math.Ceiling(maxM / Haversine(midLat, 0, midLat, lonStep));
+                foreach (var s in yearSets.SelectMany(y => y))
+                {
+                    int r0 = (int)((s.Latitude - minLat) / latStep);
+                    int c0 = (int)((s.Longitude - minLon) / lonStep);
+                    for (int r = Math.Max(0, r0 - reachR); r <= Math.Min(rows - 1, r0 + reachR); r++)
+                        for (int c = Math.Max(0, c0 - reachC); c <= Math.Min(cols - 1, c0 + reachC); c++)
+                            if (!result[r, c] && Haversine(s.Latitude, s.Longitude,
+                                    minLat + (r + 0.5) * latStep, minLon + (c + 0.5) * lonStep) <= maxM)
+                                result[r, c] = true;
+                }
+            }
+
+            for (int r = 0; r < rows; r++)
+                for (int c = 0; c < cols; c++)
+                {
+                    if (yearSets == null) result[r, c] = true;
+                    if (result[r, c]) count++;
+                }
+            return result;
+        }
+
+        private static double[,] BoxBlur(double[,] grid, int rows, int cols, bool[,] active)
         {
             double[,] result = new double[rows, cols];
             for (int r = 0; r < rows; r++)
             {
                 for (int c = 0; c < cols; c++)
                 {
+                    if (!active[r, c]) continue;
                     double sum = 0; int count = 0;
                     for (int dr = -1; dr <= 1; dr++)
                         for (int dc = -1; dc <= 1; dc++)
                         {
                             int rr = r + dr, cc = c + dc;
-                            if (rr >= 0 && rr < rows && cc >= 0 && cc < cols)
+                            if (rr >= 0 && rr < rows && cc >= 0 && cc < cols && active[rr, cc])
                             { sum += grid[rr, cc]; count++; }
                         }
                     result[r, c] = sum / count;
@@ -665,7 +780,7 @@ namespace RateController.RateMap
                 {
                     for (int c0 = 0; c0 < cols; c0++)
                     {
-                        if (visited[r0, c0]) continue;
+                        if (visited[r0, c0] || result[r0, c0] == NoZone) continue;
                         int zoneId = result[r0, c0];
 
                         // BFS — find the full connected component
@@ -692,7 +807,7 @@ namespace RateController.RateMap
                         foreach (var (r, c) in cells)
                             foreach (var (nr, nc) in new[] { (r-1,c),(r+1,c),(r,c-1),(r,c+1) })
                             {
-                                if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && result[nr, nc] != zoneId)
+                                if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && result[nr, nc] != zoneId && result[nr, nc] != NoZone)
                                 {
                                     int nz = result[nr, nc];
                                     neighborCounts[nz] = neighborCounts.ContainsKey(nz) ? neighborCounts[nz] + 1 : 1;
@@ -724,6 +839,7 @@ namespace RateController.RateMap
             {
                 for (int c = 0; c < cols; c++)
                 {
+                    if (grid[r, c] == NoZone) { result[r, c] = NoZone; continue; }
                     var counts = new Dictionary<int, int>();
                     for (int dr = -1; dr <= 1; dr++)
                     {
@@ -733,6 +849,7 @@ namespace RateController.RateMap
                             int cc = c + dc;
                             if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
                             int z = grid[rr, cc];
+                            if (z == NoZone) continue;
                             if (!counts.ContainsKey(z)) counts[z] = 0;
                             counts[z]++;
                         }
