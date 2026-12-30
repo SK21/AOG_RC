@@ -45,7 +45,7 @@ namespace RateController.RateMap
         /// <param name="ecFraction">Share of productivity index from EC (0–1).</param>
         /// <param name="elevationPath">Elevation CSV file path (Lat,Lon,Elevation format), or null to skip.</param>
         /// <param name="elevationFraction">Share of productivity index from elevation (0–1).</param>
-        /// <param name="minZoneHa">Minimum polygon area in hectares; smaller fragments are discarded.</param>
+        /// <param name="minZoneHa">Minimum zone area in hectares; smaller patches are merged into a neighbour.</param>
         /// <param name="boundaryKmlPath">Full path to a boundary KML file for clipping, or null for bounding-box behaviour.</param>
         /// <returns>Empty string on success, or a user-readable error message.</returns>
         public static string Generate(
@@ -293,10 +293,11 @@ namespace RateController.RateMap
                 }
 
                 // ── Sieve: merge small fragments into neighbouring zones ──────────
-                // Any connected component smaller than 1/10 of expected zone size
-                // is absorbed by its most-common neighbour.  Guarantees full field
-                // coverage with no tiny isolated patches.
-                int minCells = Math.Max(1, activeCells / (zoneCount * 10));
+                // Any connected component smaller than the minimum zone area, or 1/10 of
+                // expected zone size, is absorbed by its most-common neighbour.  Guarantees
+                // full field coverage with no tiny isolated patches.
+                double cellHa = fieldAreaHa / activeCells;
+                int minCells = Math.Max(activeCells / (zoneCount * 10), (int)Math.Ceiling(effectiveMinHa / cellHa));
                 smoothed = SieveSmallRegions(smoothed, rows, cols, minCells);
 
                 // ── Union cell rectangles per zone → NTS polygons ────────────────
@@ -355,9 +356,8 @@ namespace RateController.RateMap
 
                 var mapZones = new List<MapZone>();
 
-                // Approximate sq-degree → hectare factor at field mid-latitude.
-                // Used for zone-level area threshold checks only.
-                double sqDegToHa = 111319.0 * 111319.0 * Math.Cos(midLat * Math.PI / 180) / 10000.0;
+                // Small patches were merged above. A part still smaller than the minimum was cut off by
+                // the boundary or stands alone: it is kept, dropping it would leave ground without a zone.
 
                 // Close buffer: slightly more than half a grid cell.
                 // Bridges gaps between adjacent same-zone pieces that were split by
@@ -387,11 +387,6 @@ namespace RateController.RateMap
                     }
                     catch { }
 
-                    // Area check on total zone geometry before splitting into parts.
-                    // Prevents small boundary stubs being dropped even though the
-                    // overall zone is large enough to keep.
-                    if (merged.Area * sqDegToHa < effectiveMinHa) continue;
-
                     Color  color = Palette.GetProductivityColor(z, zoneCount, 255);
                     string label = z < prodLabels.Length ? prodLabels[z] : (z + 1).ToString();
                     string name  = string.IsNullOrEmpty(sourceLabel)
@@ -409,7 +404,7 @@ namespace RateController.RateMap
                         int partNum = 0;
                         foreach (Geometry g in gc.Geometries)
                         {
-                            if (g is Polygon p && !p.IsEmpty && p.Area * sqDegToHa >= effectiveMinHa)
+                            if (g is Polygon p && !p.IsEmpty)
                             {
                                 partNum++;
                                 string partName = partNum == 1 ? name : string.Format("{0} ({1})", name, partNum);
@@ -771,53 +766,58 @@ namespace RateController.RateMap
         private static int[,] SieveSmallRegions(int[,] grid, int rows, int cols, int minCells)
         {
             int[,] result = (int[,])grid.Clone();
-            bool anyMerged = true;
-            while (anyMerged)
+
+            // smallest patches first, so they join up before larger ones are judged
+            for (int limit = 2; limit <= minCells; limit++)
             {
-                anyMerged = false;
-                bool[,] visited = new bool[rows, cols];
-                for (int r0 = 0; r0 < rows; r0++)
+                bool anyMerged = true;
+                while (anyMerged)
                 {
-                    for (int c0 = 0; c0 < cols; c0++)
+                    anyMerged = false;
+                    bool[,] visited = new bool[rows, cols];
+                    for (int r0 = 0; r0 < rows; r0++)
                     {
-                        if (visited[r0, c0] || result[r0, c0] == NoZone) continue;
-                        int zoneId = result[r0, c0];
-
-                        // BFS — find the full connected component
-                        var cells = new List<(int r, int c)>();
-                        var queue = new Queue<(int, int)>();
-                        queue.Enqueue((r0, c0));
-                        visited[r0, c0] = true;
-                        while (queue.Count > 0)
+                        for (int c0 = 0; c0 < cols; c0++)
                         {
-                            var (r, c) = queue.Dequeue();
-                            cells.Add((r, c));
-                            foreach (var (nr, nc) in new[] { (r-1,c),(r+1,c),(r,c-1),(r,c+1) })
-                            {
-                                if (nr >= 0 && nr < rows && nc >= 0 && nc < cols
-                                    && !visited[nr, nc] && result[nr, nc] == zoneId)
-                                { visited[nr, nc] = true; queue.Enqueue((nr, nc)); }
-                            }
-                        }
+                            if (visited[r0, c0] || result[r0, c0] == NoZone) continue;
+                            int zoneId = result[r0, c0];
 
-                        if (cells.Count >= minCells) continue;
-
-                        // Small fragment — find the dominant neighbouring zone
-                        var neighborCounts = new Dictionary<int, int>();
-                        foreach (var (r, c) in cells)
-                            foreach (var (nr, nc) in new[] { (r-1,c),(r+1,c),(r,c-1),(r,c+1) })
+                            // BFS — find the full connected component
+                            var cells = new List<(int r, int c)>();
+                            var queue = new Queue<(int, int)>();
+                            queue.Enqueue((r0, c0));
+                            visited[r0, c0] = true;
+                            while (queue.Count > 0)
                             {
-                                if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && result[nr, nc] != zoneId && result[nr, nc] != NoZone)
+                                var (r, c) = queue.Dequeue();
+                                cells.Add((r, c));
+                                foreach (var (nr, nc) in new[] { (r-1,c),(r+1,c),(r,c-1),(r,c+1) })
                                 {
-                                    int nz = result[nr, nc];
-                                    neighborCounts[nz] = neighborCounts.ContainsKey(nz) ? neighborCounts[nz] + 1 : 1;
+                                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols
+                                        && !visited[nr, nc] && result[nr, nc] == zoneId)
+                                    { visited[nr, nc] = true; queue.Enqueue((nr, nc)); }
                                 }
                             }
 
-                        if (neighborCounts.Count == 0) continue;
-                        int target = neighborCounts.OrderByDescending(kv => kv.Value).First().Key;
-                        foreach (var (r, c) in cells) result[r, c] = target;
-                        anyMerged = true;
+                            if (cells.Count >= limit) continue;
+
+                            // Small fragment — find the dominant neighbouring zone
+                            var neighborCounts = new Dictionary<int, int>();
+                            foreach (var (r, c) in cells)
+                                foreach (var (nr, nc) in new[] { (r-1,c),(r+1,c),(r,c-1),(r,c+1) })
+                                {
+                                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && result[nr, nc] != zoneId && result[nr, nc] != NoZone)
+                                    {
+                                        int nz = result[nr, nc];
+                                        neighborCounts[nz] = neighborCounts.ContainsKey(nz) ? neighborCounts[nz] + 1 : 1;
+                                    }
+                                }
+
+                            if (neighborCounts.Count == 0) continue;
+                            int target = neighborCounts.OrderByDescending(kv => kv.Value).First().Key;
+                            foreach (var (r, c) in cells) result[r, c] = target;
+                            anyMerged = true;
+                        }
                     }
                 }
             }
