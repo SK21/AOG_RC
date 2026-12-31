@@ -535,6 +535,7 @@
     <Compile Include="RateMap\frmCreateZones.Designer.cs">
       <DependentUpon>frmCreateZones.cs</DependentUpon>
     </Compile>
+    <Compile Include="RateMap\ElevationFile.cs" />
     <Compile Include="RateMap\YieldFile.cs" />
     <Compile Include="RateMap\frmReplaceZones.cs">
       <SubType>Form</SubType>
