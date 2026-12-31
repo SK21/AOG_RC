@@ -17,8 +17,6 @@ namespace RateController.Forms
 {
     public partial class frmMap : Form
     {
-        private enum FileTabType { None, KML, Yield, Elevation, EC }
-        private FileTabType _activeFileType = FileTabType.None;
 
         private const double BASE_PAN_DISTANCE_MILES = 2;
         private bool EditInProgress = false;
@@ -458,43 +456,17 @@ namespace RateController.Forms
             }
         }
 
-        // ── Shared Import / Delete buttons ───────────────────────────────────────
+        // ── Import / Delete buttons, one pair per file type ───────────────────────
 
-        private void SetActiveFileType(FileTabType type)
-        {
-            _activeFileType = type;
-            btnFileImport.Enabled = true;
-            btnFileDelete.Enabled = true;
-        }
+        private void btnImportKML_Click(object sender, EventArgs e) => ImportKml();
+        private void btnImportYield_Click(object sender, EventArgs e) => ImportYield();
+        private void btnImportElevation_Click(object sender, EventArgs e) => ImportElevation();
+        private void btnImportEC_Click(object sender, EventArgs e) => ImportEC();
 
-        private void btnFileImport_Click(object sender, EventArgs e)
-        {
-            switch (_activeFileType)
-            {
-                case FileTabType.KML: ImportKml(); break;
-                case FileTabType.Yield: ImportYield(); break;
-                case FileTabType.Elevation: ImportElevation(); break;
-                case FileTabType.EC: ImportEC(); break;
-            }
-        }
-
-        private void btnFileDelete_Click(object sender, EventArgs e)
-        {
-            switch (_activeFileType)
-            {
-                case FileTabType.KML: DeleteKml(); break;
-                case FileTabType.Yield: DeleteYield(); break;
-                case FileTabType.Elevation: DeleteElevation(); break;
-                case FileTabType.EC: DeleteEC(); break;
-            }
-        }
-
-        // ── Combobox Enter handlers (activate buttons) ────────────────────────
-
-        private void cbKML_Enter(object sender, EventArgs e) => SetActiveFileType(FileTabType.KML);
-        private void cbYield_Enter(object sender, EventArgs e) => SetActiveFileType(FileTabType.Yield);
-        private void cbElevation_Enter(object sender, EventArgs e) => SetActiveFileType(FileTabType.Elevation);
-        private void cbEC_Enter(object sender, EventArgs e) => SetActiveFileType(FileTabType.EC);
+        private void btnDeleteKML_Click(object sender, EventArgs e) => DeleteKml();
+        private void btnDeleteYield_Click(object sender, EventArgs e) => DeleteYield();
+        private void btnDeleteElevation_Click(object sender, EventArgs e) => DeleteElevation();
+        private void btnDeleteEC_Click(object sender, EventArgs e) => DeleteEC();
 
         // ── Import helpers ────────────────────────────────────────────────────
 
@@ -934,7 +906,6 @@ namespace RateController.Forms
         private void cbYield_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (Initializing) return;
-            SetActiveFileType(FileTabType.Yield);
             Job job = JobManager.CurrentJob;
             if (job == null || job.FieldID < 0) return;
             string sel = cbYield.SelectedItem as string;
@@ -947,7 +918,6 @@ namespace RateController.Forms
         private void cbElevation_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (Initializing) return;
-            SetActiveFileType(FileTabType.Elevation);
             Job job = JobManager.CurrentJob;
             if (job == null || job.FieldID < 0) return;
             string sel = cbElevation.SelectedItem as string;
@@ -962,7 +932,6 @@ namespace RateController.Forms
         private void cbEC_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (Initializing) return;
-            SetActiveFileType(FileTabType.EC);
             Job job = JobManager.CurrentJob;
             if (job == null || job.FieldID < 0) return;
             string sel = cbEC.SelectedItem as string;
@@ -982,7 +951,6 @@ namespace RateController.Forms
         private void cbKML_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (Initializing) return;
-            SetActiveFileType(FileTabType.KML);
             Job JB = JobManager.CurrentJob;
             if (JB != null && JB.FieldID >= 0)
             {

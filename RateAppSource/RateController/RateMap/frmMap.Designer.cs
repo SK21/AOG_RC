@@ -124,8 +124,14 @@
             this.cbYield = new System.Windows.Forms.ComboBox();
             this.lbElevationLabel = new System.Windows.Forms.Label();
             this.btnCreateZones = new System.Windows.Forms.Button();
-            this.btnFileDelete = new System.Windows.Forms.Button();
-            this.btnFileImport = new System.Windows.Forms.Button();
+            this.btnImportKML = new System.Windows.Forms.Button();
+            this.btnDeleteKML = new System.Windows.Forms.Button();
+            this.btnImportYield = new System.Windows.Forms.Button();
+            this.btnDeleteYield = new System.Windows.Forms.Button();
+            this.btnImportElevation = new System.Windows.Forms.Button();
+            this.btnDeleteElevation = new System.Windows.Forms.Button();
+            this.btnImportEC = new System.Windows.Forms.Button();
+            this.btnDeleteEC = new System.Windows.Forms.Button();
             this.pnlTabs = new System.Windows.Forms.Panel();
             this.timer1 = new System.Windows.Forms.Timer(this.components);
             this.tlpTitle = new System.Windows.Forms.TableLayoutPanel();
@@ -1178,8 +1184,14 @@
             this.tabFiles.Controls.Add(this.cbYield);
             this.tabFiles.Controls.Add(this.lbElevationLabel);
             this.tabFiles.Controls.Add(this.btnCreateZones);
-            this.tabFiles.Controls.Add(this.btnFileDelete);
-            this.tabFiles.Controls.Add(this.btnFileImport);
+            this.tabFiles.Controls.Add(this.btnImportKML);
+            this.tabFiles.Controls.Add(this.btnDeleteKML);
+            this.tabFiles.Controls.Add(this.btnImportYield);
+            this.tabFiles.Controls.Add(this.btnDeleteYield);
+            this.tabFiles.Controls.Add(this.btnImportElevation);
+            this.tabFiles.Controls.Add(this.btnDeleteElevation);
+            this.tabFiles.Controls.Add(this.btnImportEC);
+            this.tabFiles.Controls.Add(this.btnDeleteEC);
             this.tabFiles.Location = new System.Drawing.Point(4, 54);
             this.tabFiles.Name = "tabFiles";
             this.tabFiles.Padding = new System.Windows.Forms.Padding(3);
@@ -1192,29 +1204,27 @@
             // 
             this.cbElevation.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cbElevation.FormattingEnabled = true;
-            this.cbElevation.Location = new System.Drawing.Point(126, 192);
+            this.cbElevation.Location = new System.Drawing.Point(10, 228);
             this.cbElevation.Name = "cbElevation";
-            this.cbElevation.Size = new System.Drawing.Size(287, 32);
+            this.cbElevation.Size = new System.Drawing.Size(403, 32);
             this.cbElevation.TabIndex = 435;
             this.cbElevation.SelectedIndexChanged += new System.EventHandler(this.cbElevation_SelectedIndexChanged);
-            this.cbElevation.Enter += new System.EventHandler(this.cbElevation_Enter);
             // 
             // cbEC
             // 
             this.cbEC.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cbEC.FormattingEnabled = true;
-            this.cbEC.Location = new System.Drawing.Point(126, 271);
+            this.cbEC.Location = new System.Drawing.Point(10, 318);
             this.cbEC.Name = "cbEC";
-            this.cbEC.Size = new System.Drawing.Size(287, 32);
+            this.cbEC.Size = new System.Drawing.Size(403, 32);
             this.cbEC.TabIndex = 434;
             this.cbEC.SelectedIndexChanged += new System.EventHandler(this.cbEC_SelectedIndexChanged);
-            this.cbEC.Enter += new System.EventHandler(this.cbEC_Enter);
             // 
             // label4
             // 
-            this.label4.Location = new System.Drawing.Point(6, 275);
+            this.label4.Location = new System.Drawing.Point(6, 274);
             this.label4.Name = "label4";
-            this.label4.Size = new System.Drawing.Size(100, 24);
+            this.label4.Size = new System.Drawing.Size(180, 42);
             this.label4.TabIndex = 433;
             this.label4.Text = "EC:";
             this.label4.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
@@ -1223,7 +1233,7 @@
             // 
             this.btnGenerateTestYield.FlatAppearance.BorderSize = 0;
             this.btnGenerateTestYield.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnGenerateTestYield.Location = new System.Drawing.Point(142, 321);
+            this.btnGenerateTestYield.Location = new System.Drawing.Point(142, 371);
             this.btnGenerateTestYield.Name = "btnGenerateTestYield";
             this.btnGenerateTestYield.Size = new System.Drawing.Size(47, 40);
             this.btnGenerateTestYield.TabIndex = 431;
@@ -1236,7 +1246,7 @@
             // 
             this.btnGenerateTestElevation.FlatAppearance.BorderSize = 0;
             this.btnGenerateTestElevation.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnGenerateTestElevation.Location = new System.Drawing.Point(10, 321);
+            this.btnGenerateTestElevation.Location = new System.Drawing.Point(10, 371);
             this.btnGenerateTestElevation.Name = "btnGenerateTestElevation";
             this.btnGenerateTestElevation.Size = new System.Drawing.Size(50, 40);
             this.btnGenerateTestElevation.TabIndex = 430;
@@ -1249,7 +1259,7 @@
             // 
             this.btnGenerateTestEC.FlatAppearance.BorderSize = 0;
             this.btnGenerateTestEC.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnGenerateTestEC.Location = new System.Drawing.Point(66, 321);
+            this.btnGenerateTestEC.Location = new System.Drawing.Point(66, 371);
             this.btnGenerateTestEC.Name = "btnGenerateTestEC";
             this.btnGenerateTestEC.Size = new System.Drawing.Size(70, 40);
             this.btnGenerateTestEC.TabIndex = 429;
@@ -1262,27 +1272,26 @@
             // 
             this.cbKML.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cbKML.FormattingEnabled = true;
-            this.cbKML.Location = new System.Drawing.Point(126, 34);
+            this.cbKML.Location = new System.Drawing.Point(10, 48);
             this.cbKML.Name = "cbKML";
-            this.cbKML.Size = new System.Drawing.Size(287, 32);
+            this.cbKML.Size = new System.Drawing.Size(403, 32);
             this.cbKML.TabIndex = 430;
             this.cbKML.SelectedIndexChanged += new System.EventHandler(this.cbKML_SelectedIndexChanged);
-            this.cbKML.Enter += new System.EventHandler(this.cbKML_Enter);
             // 
             // lbKML
             // 
-            this.lbKML.Location = new System.Drawing.Point(6, 26);
+            this.lbKML.Location = new System.Drawing.Point(6, 4);
             this.lbKML.Name = "lbKML";
-            this.lbKML.Size = new System.Drawing.Size(100, 48);
+            this.lbKML.Size = new System.Drawing.Size(180, 42);
             this.lbKML.TabIndex = 427;
             this.lbKML.Text = "Boundary KML:";
-            this.lbKML.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.lbKML.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
             // lbYieldLabel
             // 
-            this.lbYieldLabel.Location = new System.Drawing.Point(6, 117);
+            this.lbYieldLabel.Location = new System.Drawing.Point(6, 94);
             this.lbYieldLabel.Name = "lbYieldLabel";
-            this.lbYieldLabel.Size = new System.Drawing.Size(100, 24);
+            this.lbYieldLabel.Size = new System.Drawing.Size(180, 42);
             this.lbYieldLabel.TabIndex = 414;
             this.lbYieldLabel.Text = "Yield:";
             this.lbYieldLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
@@ -1291,18 +1300,17 @@
             // 
             this.cbYield.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cbYield.FormattingEnabled = true;
-            this.cbYield.Location = new System.Drawing.Point(126, 113);
+            this.cbYield.Location = new System.Drawing.Point(10, 138);
             this.cbYield.Name = "cbYield";
-            this.cbYield.Size = new System.Drawing.Size(287, 32);
+            this.cbYield.Size = new System.Drawing.Size(403, 32);
             this.cbYield.TabIndex = 415;
             this.cbYield.SelectedIndexChanged += new System.EventHandler(this.cbYield_SelectedIndexChanged);
-            this.cbYield.Enter += new System.EventHandler(this.cbYield_Enter);
             // 
             // lbElevationLabel
             // 
-            this.lbElevationLabel.Location = new System.Drawing.Point(6, 196);
+            this.lbElevationLabel.Location = new System.Drawing.Point(6, 184);
             this.lbElevationLabel.Name = "lbElevationLabel";
-            this.lbElevationLabel.Size = new System.Drawing.Size(100, 24);
+            this.lbElevationLabel.Size = new System.Drawing.Size(180, 42);
             this.lbElevationLabel.TabIndex = 417;
             this.lbElevationLabel.Text = "Elevation:";
             this.lbElevationLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
@@ -1317,37 +1325,121 @@
             this.btnCreateZones.UseVisualStyleBackColor = true;
             this.btnCreateZones.Click += new System.EventHandler(this.btnCreateZones_Click);
             // 
-            // btnFileDelete
+            // btnImportKML
             // 
-            this.btnFileDelete.BackColor = System.Drawing.Color.Transparent;
-            this.btnFileDelete.Enabled = false;
-            this.btnFileDelete.FlatAppearance.BorderSize = 0;
-            this.btnFileDelete.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnFileDelete.Image = global::RateController.Properties.Resources.trash32;
-            this.btnFileDelete.Location = new System.Drawing.Point(131, 369);
-            this.btnFileDelete.Name = "btnFileDelete";
-            this.btnFileDelete.Size = new System.Drawing.Size(82, 45);
-            this.btnFileDelete.TabIndex = 426;
-            this.btnFileDelete.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.btnFileDelete.UseVisualStyleBackColor = false;
-            this.btnFileDelete.Click += new System.EventHandler(this.btnFileDelete_Click);
+            this.btnImportKML.BackColor = System.Drawing.Color.Transparent;
+            this.btnImportKML.FlatAppearance.BorderSize = 0;
+            this.btnImportKML.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnImportKML.Image = global::RateController.Properties.Resources.folder_open_small;
+            this.btnImportKML.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btnImportKML.Location = new System.Drawing.Point(200, 4);
+            this.btnImportKML.Name = "btnImportKML";
+            this.btnImportKML.Size = new System.Drawing.Size(114, 42);
+            this.btnImportKML.TabIndex = 441;
+            this.btnImportKML.Text = "Import";
+            this.btnImportKML.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            this.btnImportKML.UseVisualStyleBackColor = false;
+            this.btnImportKML.Click += new System.EventHandler(this.btnImportKML_Click);
             // 
-            // btnFileImport
+            // btnDeleteKML
             // 
-            this.btnFileImport.BackColor = System.Drawing.Color.Transparent;
-            this.btnFileImport.Enabled = false;
-            this.btnFileImport.FlatAppearance.BorderSize = 0;
-            this.btnFileImport.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.btnFileImport.Image = global::RateController.Properties.Resources.folder_open_small;
-            this.btnFileImport.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.btnFileImport.Location = new System.Drawing.Point(11, 369);
-            this.btnFileImport.Name = "btnFileImport";
-            this.btnFileImport.Size = new System.Drawing.Size(114, 45);
-            this.btnFileImport.TabIndex = 425;
-            this.btnFileImport.Text = "Import";
-            this.btnFileImport.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-            this.btnFileImport.UseVisualStyleBackColor = false;
-            this.btnFileImport.Click += new System.EventHandler(this.btnFileImport_Click);
+            this.btnDeleteKML.BackColor = System.Drawing.Color.Transparent;
+            this.btnDeleteKML.FlatAppearance.BorderSize = 0;
+            this.btnDeleteKML.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnDeleteKML.Image = global::RateController.Properties.Resources.trash32;
+            this.btnDeleteKML.Location = new System.Drawing.Point(331, 4);
+            this.btnDeleteKML.Name = "btnDeleteKML";
+            this.btnDeleteKML.Size = new System.Drawing.Size(82, 42);
+            this.btnDeleteKML.TabIndex = 442;
+            this.btnDeleteKML.UseVisualStyleBackColor = false;
+            this.btnDeleteKML.Click += new System.EventHandler(this.btnDeleteKML_Click);
+            // 
+            // btnImportYield
+            // 
+            this.btnImportYield.BackColor = System.Drawing.Color.Transparent;
+            this.btnImportYield.FlatAppearance.BorderSize = 0;
+            this.btnImportYield.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnImportYield.Image = global::RateController.Properties.Resources.folder_open_small;
+            this.btnImportYield.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btnImportYield.Location = new System.Drawing.Point(200, 94);
+            this.btnImportYield.Name = "btnImportYield";
+            this.btnImportYield.Size = new System.Drawing.Size(114, 42);
+            this.btnImportYield.TabIndex = 443;
+            this.btnImportYield.Text = "Import";
+            this.btnImportYield.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            this.btnImportYield.UseVisualStyleBackColor = false;
+            this.btnImportYield.Click += new System.EventHandler(this.btnImportYield_Click);
+            // 
+            // btnDeleteYield
+            // 
+            this.btnDeleteYield.BackColor = System.Drawing.Color.Transparent;
+            this.btnDeleteYield.FlatAppearance.BorderSize = 0;
+            this.btnDeleteYield.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnDeleteYield.Image = global::RateController.Properties.Resources.trash32;
+            this.btnDeleteYield.Location = new System.Drawing.Point(331, 94);
+            this.btnDeleteYield.Name = "btnDeleteYield";
+            this.btnDeleteYield.Size = new System.Drawing.Size(82, 42);
+            this.btnDeleteYield.TabIndex = 444;
+            this.btnDeleteYield.UseVisualStyleBackColor = false;
+            this.btnDeleteYield.Click += new System.EventHandler(this.btnDeleteYield_Click);
+            // 
+            // btnImportElevation
+            // 
+            this.btnImportElevation.BackColor = System.Drawing.Color.Transparent;
+            this.btnImportElevation.FlatAppearance.BorderSize = 0;
+            this.btnImportElevation.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnImportElevation.Image = global::RateController.Properties.Resources.folder_open_small;
+            this.btnImportElevation.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btnImportElevation.Location = new System.Drawing.Point(200, 184);
+            this.btnImportElevation.Name = "btnImportElevation";
+            this.btnImportElevation.Size = new System.Drawing.Size(114, 42);
+            this.btnImportElevation.TabIndex = 445;
+            this.btnImportElevation.Text = "Import";
+            this.btnImportElevation.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            this.btnImportElevation.UseVisualStyleBackColor = false;
+            this.btnImportElevation.Click += new System.EventHandler(this.btnImportElevation_Click);
+            // 
+            // btnDeleteElevation
+            // 
+            this.btnDeleteElevation.BackColor = System.Drawing.Color.Transparent;
+            this.btnDeleteElevation.FlatAppearance.BorderSize = 0;
+            this.btnDeleteElevation.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnDeleteElevation.Image = global::RateController.Properties.Resources.trash32;
+            this.btnDeleteElevation.Location = new System.Drawing.Point(331, 184);
+            this.btnDeleteElevation.Name = "btnDeleteElevation";
+            this.btnDeleteElevation.Size = new System.Drawing.Size(82, 42);
+            this.btnDeleteElevation.TabIndex = 446;
+            this.btnDeleteElevation.UseVisualStyleBackColor = false;
+            this.btnDeleteElevation.Click += new System.EventHandler(this.btnDeleteElevation_Click);
+            // 
+            // btnImportEC
+            // 
+            this.btnImportEC.BackColor = System.Drawing.Color.Transparent;
+            this.btnImportEC.FlatAppearance.BorderSize = 0;
+            this.btnImportEC.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnImportEC.Image = global::RateController.Properties.Resources.folder_open_small;
+            this.btnImportEC.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btnImportEC.Location = new System.Drawing.Point(200, 274);
+            this.btnImportEC.Name = "btnImportEC";
+            this.btnImportEC.Size = new System.Drawing.Size(114, 42);
+            this.btnImportEC.TabIndex = 447;
+            this.btnImportEC.Text = "Import";
+            this.btnImportEC.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            this.btnImportEC.UseVisualStyleBackColor = false;
+            this.btnImportEC.Click += new System.EventHandler(this.btnImportEC_Click);
+            // 
+            // btnDeleteEC
+            // 
+            this.btnDeleteEC.BackColor = System.Drawing.Color.Transparent;
+            this.btnDeleteEC.FlatAppearance.BorderSize = 0;
+            this.btnDeleteEC.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnDeleteEC.Image = global::RateController.Properties.Resources.trash32;
+            this.btnDeleteEC.Location = new System.Drawing.Point(331, 274);
+            this.btnDeleteEC.Name = "btnDeleteEC";
+            this.btnDeleteEC.Size = new System.Drawing.Size(82, 42);
+            this.btnDeleteEC.TabIndex = 448;
+            this.btnDeleteEC.UseVisualStyleBackColor = false;
+            this.btnDeleteEC.Click += new System.EventHandler(this.btnDeleteEC_Click);
             // 
             // pnlTabs
             // 
@@ -1654,8 +1746,14 @@
         private System.Windows.Forms.Button btnExportRx;
         private System.Windows.Forms.Button btnImportRx;
         private System.Windows.Forms.Label lbKML;
-        private System.Windows.Forms.Button btnFileDelete;
-        private System.Windows.Forms.Button btnFileImport;
+        private System.Windows.Forms.Button btnImportKML;
+        private System.Windows.Forms.Button btnDeleteKML;
+        private System.Windows.Forms.Button btnImportYield;
+        private System.Windows.Forms.Button btnDeleteYield;
+        private System.Windows.Forms.Button btnImportElevation;
+        private System.Windows.Forms.Button btnDeleteElevation;
+        private System.Windows.Forms.Button btnImportEC;
+        private System.Windows.Forms.Button btnDeleteEC;
         private System.Windows.Forms.Button btnGenerateTestElevation;
         private System.Windows.Forms.Button btnGenerateTestEC;
         private System.Windows.Forms.ListBox lbRx;

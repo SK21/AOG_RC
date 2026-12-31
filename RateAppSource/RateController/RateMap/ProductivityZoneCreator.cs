@@ -46,6 +46,8 @@ namespace RateController.RateMap
         /// <param name="elevationFraction">Share of productivity index from elevation (0–1).</param>
         /// <param name="minZoneHa">Minimum zone area in hectares; smaller patches are merged into a neighbour.</param>
         /// <param name="boundaryKmlPath">Full path to a boundary KML file for clipping, or null for bounding-box behaviour.</param>
+        /// <param name="ecLowIsBetter">Low EC is the productive end, e.g. on salty ground.</param>
+        /// <param name="elevationLowIsBetter">Low ground is the productive end.</param>
         /// <param name="mapZones">The new zones, largest first. Not yet on the map.</param>
         /// <returns>Empty string on success, or a user-readable error message.</returns>
         public static string Generate(
@@ -58,7 +60,9 @@ namespace RateController.RateMap
             double       elevationFraction = 0.0,
             int          zoneCount        = 3,
             double       minZoneHa        = 0.5,
-            string       boundaryKmlPath  = null)
+            string       boundaryKmlPath  = null,
+            bool         ecLowIsBetter    = false,
+            bool         elevationLowIsBetter = false)
         {
             mapZones = new List<MapZone>();
             try
@@ -228,6 +232,7 @@ namespace RateController.RateMap
                                     ecGrid[r, c] = IDW(ecTree, lat, lon, ecFallback, s => s.EcValue);
                                 }
                             normEc = NormalizePercentile(ecGrid, rows, cols, active);
+                            if (ecLowIsBetter) Reverse(normEc, rows, cols);
                         }
                     }
 
@@ -248,6 +253,7 @@ namespace RateController.RateMap
                                     elevGrid[r, c] = IDW(elevTree, lat, lon, elevFallback, s => s.ElevationMeters);
                                 }
                             normElev = NormalizePercentile(elevGrid, rows, cols, active);
+                            if (elevationLowIsBetter) Reverse(normElev, rows, cols);
                         }
                     }
 
@@ -497,6 +503,14 @@ namespace RateController.RateMap
                     result[r, c] = (double)lo / (n - 1);
                 }
             return result;
+        }
+
+        // low is better: turns a normalised grid the other way up
+        private static void Reverse(double[,] grid, int rows, int cols)
+        {
+            for (int r = 0; r < rows; r++)
+                for (int c = 0; c < cols; c++)
+                    grid[r, c] = 1.0 - grid[r, c];
         }
 
         // ── CSV parsing ───────────────────────────────────────────────────────────

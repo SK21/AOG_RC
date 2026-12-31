@@ -10,8 +10,13 @@ namespace RateController.RateMap
 {
     public partial class frmCreateZones : Form
     {
+        private const int MaxLevels = 5;    // what the zone creator uses
+        private const int MinLevels = 2;
+
         private bool AllYields = false;
         private bool cEdited = false;
+        private bool EcLowIsBetter = false;
+        private bool ElevationLowIsBetter = false;
         private int GridSize = 1;   // hectares
         private bool Initializing = false;
         private int TotalWeight = 0;
@@ -76,6 +81,13 @@ namespace RateController.RateMap
             EnableWeightBoxes();
         }
 
+        // tapped to switch between high and low is better, saved with the weights
+        private void ckDirection_CheckedChanged(object sender, EventArgs e)
+        {
+            ShowDirections();
+            SetButtons(true);
+        }
+
         private void ckLBYields_SelectedIndexChanged(object sender, EventArgs e)
         {
             EnableWeightBoxes();
@@ -91,6 +103,8 @@ namespace RateController.RateMap
             tbWeightYield.Enabled = ckLBYields.CheckedItems.Count > 0;
             tbWeightEC.Enabled = ckEC.Checked;
             tbWeightElevation.Enabled = ckElevation.Checked;
+            ckEcLow.Enabled = ckEC.Checked;
+            ckElevationLow.Enabled = ckElevation.Checked;
             UpdateWeightTotal();
         }
 
@@ -104,6 +118,7 @@ namespace RateController.RateMap
             Props.LoadFormLocation(this);
             this.BackColor = Properties.Settings.Default.MainBackColour;
             LoadYields();
+            ShowFiles();
             SetButtons(false);
             LoadData();
             UpdateForm();
@@ -128,7 +143,9 @@ namespace RateController.RateMap
             WeightYield = int.TryParse(Props.GetProp("WeightYield"), out int wy) ? wy : 75;
             WeightEC = int.TryParse(Props.GetProp("WeightEC"), out int we) ? we : 20;
             WeightElevation = int.TryParse(Props.GetProp("WeightElevation"), out int wv) ? wv : 5;
-            ZonesToCreate = int.TryParse(Props.GetProp("ZonesToCreate"), out int zc) ? zc : 5;
+            ZonesToCreate = int.TryParse(Props.GetProp("ZonesToCreate"), out int zc) ? Math.Max(MinLevels, Math.Min(MaxLevels, zc)) : MaxLevels;
+            EcLowIsBetter = bool.TryParse(Props.GetProp("ZoneEcLowIsBetter"), out bool el) && el;
+            ElevationLowIsBetter = bool.TryParse(Props.GetProp("ZoneElevationLowIsBetter"), out bool vl) && vl;
             GridSize = int.TryParse(Props.GetProp("ZoneGridSize"), out int gs) ? gs : 1;
         }
 
@@ -157,7 +174,8 @@ namespace RateController.RateMap
                 double currentValue = 0;
                 double.TryParse(tb.Text, out currentValue);
 
-                using (var form = new FormNumeric(0, 100, currentValue))
+                bool Levels = tb == tbNumZones;
+                using (var form = new FormNumeric(Levels ? MinLevels : 0, Levels ? MaxLevels : 100, currentValue))
                 {
                     if (form.ShowDialog() == DialogResult.OK)
                     {
@@ -175,7 +193,8 @@ namespace RateController.RateMap
                 double tempD;
                 double.TryParse(tb.Text, out tempD);
 
-                if (tempD < 0 || tempD > 100)
+                bool Levels = tb == tbNumZones;
+                if (tempD < (Levels ? MinLevels : 0) || tempD > (Levels ? MaxLevels : 100))
                 {
                     System.Media.SystemSounds.Exclamation.Play();
                     e.Cancel = true;
@@ -191,12 +210,16 @@ namespace RateController.RateMap
             WeightElevation = int.TryParse(tbWeightElevation.Text, out int wv) ? wv : 0;
             ZonesToCreate = int.TryParse(tbNumZones.Text, out int zc) ? zc : 0;
             GridSize = int.TryParse(tbMinZoneSize.Text, out int gs) ? gs : 0;
+            EcLowIsBetter = ckEcLow.Checked;
+            ElevationLowIsBetter = ckElevationLow.Checked;
 
             Props.SetProp("WeightYield", WeightYield.ToString());
             Props.SetProp("WeightEC", WeightEC.ToString());
             Props.SetProp("WeightElevation", WeightElevation.ToString());
             Props.SetProp("ZonesToCreate", ZonesToCreate.ToString());
             Props.SetProp("ZoneGridSize", GridSize.ToString());
+            Props.SetProp("ZoneEcLowIsBetter", EcLowIsBetter.ToString());
+            Props.SetProp("ZoneElevationLowIsBetter", ElevationLowIsBetter.ToString());
         }
 
         private void SetButtons(bool Edited)
@@ -219,6 +242,20 @@ namespace RateController.RateMap
             }
         }
 
+        private void ShowDirections()
+        {
+            ckEcLow.Text = ckEcLow.Checked ? "Low is better" : "High is better";
+            ckElevationLow.Text = ckElevationLow.Checked ? "Low is better" : "High is better";
+        }
+
+        // the files that will be used, chosen on the map's Files tab
+        private void ShowFiles()
+        {
+            int FieldID = JobManager.CurrentJob?.FieldID ?? -1;
+            lbEcFile.Text = Path.GetFileName(ParcelManager.SelectedEcPath(FieldID)) ?? "No file";
+            lbElevationFile.Text = Path.GetFileName(ParcelManager.SelectedElevationPath(FieldID)) ?? "No file";
+        }
+
         private void TextBox_TextChanged(object sender, EventArgs e)
         {
             SetButtons(true);
@@ -233,6 +270,9 @@ namespace RateController.RateMap
             tbWeightElevation.Text = WeightElevation.ToString("0");
             tbNumZones.Text = ZonesToCreate.ToString("0");
             tbMinZoneSize.Text = GridSize.ToString("0");
+            ckEcLow.Checked = EcLowIsBetter;
+            ckElevationLow.Checked = ElevationLowIsBetter;
+            ShowDirections();
 
             if (Props.UseMetric)
             {
@@ -355,7 +395,9 @@ namespace RateController.RateMap
                     elevationFraction,
                     ZonesToCreate,
                     minZoneHa,
-                    boundaryKmlPath);
+                    boundaryKmlPath,
+                    EcLowIsBetter,
+                    ElevationLowIsBetter);
 
                 if (!string.IsNullOrEmpty(error))
                 {

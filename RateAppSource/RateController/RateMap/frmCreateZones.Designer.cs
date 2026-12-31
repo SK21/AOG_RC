@@ -33,6 +33,10 @@
             this.ckLBYields = new System.Windows.Forms.CheckedListBox();
             this.ckEC = new System.Windows.Forms.CheckBox();
             this.ckElevation = new System.Windows.Forms.CheckBox();
+            this.ckEcLow = new System.Windows.Forms.CheckBox();
+            this.ckElevationLow = new System.Windows.Forms.CheckBox();
+            this.lbEcFile = new System.Windows.Forms.Label();
+            this.lbElevationFile = new System.Windows.Forms.Label();
             this.tbWeightYield = new System.Windows.Forms.TextBox();
             this.label2 = new System.Windows.Forms.Label();
             this.tbWeightEC = new System.Windows.Forms.TextBox();
@@ -98,6 +102,54 @@
             this.ckElevation.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             this.ckElevation.UseVisualStyleBackColor = true;
             this.ckElevation.CheckedChanged += new System.EventHandler(this.ckEC_CheckedChanged);
+            // 
+            // ckEcLow
+            // 
+            this.ckEcLow.Appearance = System.Windows.Forms.Appearance.Button;
+            this.ckEcLow.FlatAppearance.CheckedBackColor = System.Drawing.Color.Transparent;
+            this.ckEcLow.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.ckEcLow.Location = new System.Drawing.Point(220, 182);
+            this.ckEcLow.Name = "ckEcLow";
+            this.ckEcLow.Size = new System.Drawing.Size(160, 64);
+            this.ckEcLow.TabIndex = 445;
+            this.ckEcLow.Text = "High is better";
+            this.ckEcLow.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.ckEcLow.UseVisualStyleBackColor = true;
+            this.ckEcLow.CheckedChanged += new System.EventHandler(this.ckDirection_CheckedChanged);
+            // 
+            // ckElevationLow
+            // 
+            this.ckElevationLow.Appearance = System.Windows.Forms.Appearance.Button;
+            this.ckElevationLow.FlatAppearance.CheckedBackColor = System.Drawing.Color.Transparent;
+            this.ckElevationLow.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.ckElevationLow.Location = new System.Drawing.Point(220, 252);
+            this.ckElevationLow.Name = "ckElevationLow";
+            this.ckElevationLow.Size = new System.Drawing.Size(160, 64);
+            this.ckElevationLow.TabIndex = 446;
+            this.ckElevationLow.Text = "High is better";
+            this.ckElevationLow.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.ckElevationLow.UseVisualStyleBackColor = true;
+            this.ckElevationLow.CheckedChanged += new System.EventHandler(this.ckDirection_CheckedChanged);
+            // 
+            // lbEcFile
+            // 
+            this.lbEcFile.AutoEllipsis = true;
+            this.lbEcFile.Location = new System.Drawing.Point(392, 182);
+            this.lbEcFile.Name = "lbEcFile";
+            this.lbEcFile.Size = new System.Drawing.Size(291, 64);
+            this.lbEcFile.TabIndex = 447;
+            this.lbEcFile.Text = "No file";
+            this.lbEcFile.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // lbElevationFile
+            // 
+            this.lbElevationFile.AutoEllipsis = true;
+            this.lbElevationFile.Location = new System.Drawing.Point(392, 252);
+            this.lbElevationFile.Name = "lbElevationFile";
+            this.lbElevationFile.Size = new System.Drawing.Size(291, 64);
+            this.lbElevationFile.TabIndex = 448;
+            this.lbElevationFile.Text = "No file";
+            this.lbElevationFile.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
             // tbWeightYield
             // 
@@ -283,6 +335,10 @@
             this.Controls.Add(this.tbWeightEC);
             this.Controls.Add(this.label2);
             this.Controls.Add(this.tbWeightYield);
+            this.Controls.Add(this.lbElevationFile);
+            this.Controls.Add(this.lbEcFile);
+            this.Controls.Add(this.ckElevationLow);
+            this.Controls.Add(this.ckEcLow);
             this.Controls.Add(this.ckElevation);
             this.Controls.Add(this.ckEC);
             this.Controls.Add(this.ckLBYields);
@@ -309,6 +365,10 @@
         private System.Windows.Forms.CheckedListBox ckLBYields;
         private System.Windows.Forms.CheckBox ckEC;
         private System.Windows.Forms.CheckBox ckElevation;
+        private System.Windows.Forms.CheckBox ckEcLow;
+        private System.Windows.Forms.CheckBox ckElevationLow;
+        private System.Windows.Forms.Label lbEcFile;
+        private System.Windows.Forms.Label lbElevationFile;
         private System.Windows.Forms.TextBox tbWeightYield;
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.TextBox tbWeightEC;
