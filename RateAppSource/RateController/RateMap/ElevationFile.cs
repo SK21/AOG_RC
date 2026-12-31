@@ -2,13 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace RateController.RateMap
 {
     /// <summary>
-    /// Reads AgOpenGPS's Elevation.txt and saves its heights as an elevation csv for a field.
-    /// Rows: Latitude,Longitude,Elevation,Quality,... after ten header lines.
+    /// Reads the elevation log of AgOpenGPS (Elevation.txt) or AgOpenWeb (elevation.csv) and saves its
+    /// heights as an elevation csv for a field.
+    /// Rows: Latitude,Longitude,Elevation,Quality,... after ten header lines (AgOpenGPS) or one (AgOpenWeb).
     /// </summary>
     public class ElevationFile
     {
@@ -23,13 +25,18 @@ namespace RateController.RateMap
 
         public int Count => Rows.Count;
 
-        /// <summary>The csv's name, from the AgOpenGPS field's folder, as every file has the same name.</summary>
+        /// <summary>The csv's name, from the field's folder as every log has the same name, else the file's own.</summary>
         public string CsvName
         {
             get
             {
+                string name = Path.GetFileNameWithoutExtension(FullPath);
                 string field = Path.GetFileName(Path.GetDirectoryName(FullPath));
-                return string.IsNullOrEmpty(field) ? "Elevation.csv" : "Elevation " + field + ".csv";
+                if (string.Equals(name, "Elevation", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(field))
+                {
+                    name = "Elevation " + field;
+                }
+                return name + ".csv";
             }
         }
 
@@ -38,9 +45,20 @@ namespace RateController.RateMap
         /// <summary>Only RTK fixed rows are used.</summary>
         public bool Rtk { get; private set; }
 
-        public static bool IsAogFile(string path)
+        /// <summary>An elevation log, with a GPS quality column. Other csv files have only heights.</summary>
+        public static bool IsLog(string path)
         {
-            return string.Equals(Path.GetExtension(path), ".txt", StringComparison.OrdinalIgnoreCase);
+            bool Result = string.Equals(Path.GetExtension(path), ".txt", StringComparison.OrdinalIgnoreCase);
+            if (!Result)
+            {
+                string[] parts = (File.ReadLines(path).FirstOrDefault() ?? "").Split(',');
+                Result = parts.Length >= 4
+                    && parts[0].Trim().Equals("latitude", StringComparison.OrdinalIgnoreCase)
+                    && parts[1].Trim().Equals("longitude", StringComparison.OrdinalIgnoreCase)
+                    && parts[2].Trim().Equals("elevation", StringComparison.OrdinalIgnoreCase)
+                    && parts[3].Trim().EndsWith("quality", StringComparison.OrdinalIgnoreCase);
+            }
+            return Result;
         }
 
         public void Save(string path)

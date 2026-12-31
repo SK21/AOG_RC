@@ -450,7 +450,11 @@ namespace RateController.RateMap
 
         private void HideLegend()
         {
-            if (_legendHost != null) _legendHost.Visible = false;
+            if (_legendHost != null)
+            {
+                _legendHost.Visible = false;
+                _legendHost.Image = null;    // measured again when the map changes windows, fails on a disposed picture
+            }
             _legendBitmap?.Dispose();
             _legendBitmap = null;
         }

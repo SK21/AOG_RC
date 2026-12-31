@@ -212,15 +212,15 @@ namespace RateController.Forms
                 using (var dlg = new OpenFileDialog { Title = "Import Elevation File", Filter = "Elevation files (*.csv, Elevation.txt)|*.csv;Elevation*.txt", CheckFileExists = true })
                 {
                     if (dlg.ShowDialog() != DialogResult.OK) return;
-                    ElevationFile aog = ElevationFile.IsAogFile(dlg.FileName) ? new ElevationFile(dlg.FileName) : null;
-                    if (aog != null && aog.Count == 0)
+                    ElevationFile log = ElevationFile.IsLog(dlg.FileName) ? new ElevationFile(dlg.FileName) : null;
+                    if (log != null && log.Count == 0)
                     {
-                        Props.ShowMessage("This file has no elevations. Turn on Log Elevation in AgOpenGPS and drive the field with sections on.", "Import Elevation", 15000);
+                        Props.ShowMessage("This file has no elevations. Turn on Elevation Log in AgOpenGPS or AgOpenWeb and drive the field with sections on.", "Import Elevation", 15000);
                         return;
                     }
                     ParcelManager.EnsureFieldFolders(job.FieldID);
                     string destFolder = ParcelManager.ElevationFolder(job.FieldID);
-                    string destPath = Path.Combine(destFolder, aog != null ? aog.CsvName : Path.GetFileName(dlg.FileName));
+                    string destPath = Path.Combine(destFolder, log != null ? log.CsvName : Path.GetFileName(dlg.FileName));
                     if (File.Exists(destPath))
                     {
                         using (var confirm = new frmMsgBox($"'{Path.GetFileName(destPath)}' already exists. Overwrite?", "Import Elevation", true))
@@ -229,13 +229,13 @@ namespace RateController.Forms
                             if (!confirm.Result) return;
                         }
                     }
-                    if (aog != null) aog.Save(destPath);
+                    if (log != null) log.Save(destPath);
                     else File.Copy(dlg.FileName, destPath, true);
                     ParcelManager.SetSelectedElevationPath(job.FieldID, destPath);
                     MapController.ElevationCreator.LoadElevationFile(destPath);
                     if (MapController.ElevationCreator.Enabled) MapController.ElevationCreator.Build();
                     UpdateFilesPanel();
-                    if (aog != null && !aog.Rtk)
+                    if (log != null && !log.Rtk)
                     {
                         Props.ShowMessage("Less than half of this file was logged with RTK. The elevations may not be accurate.", "Import Elevation", 15000);
                     }
