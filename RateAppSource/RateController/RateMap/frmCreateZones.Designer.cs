@@ -66,7 +66,8 @@
             this.ckLBYields.Location = new System.Drawing.Point(101, 37);
             this.ckLBYields.Name = "ckLBYields";
             this.ckLBYields.ScrollAlwaysVisible = true;
-            this.ckLBYields.Size = new System.Drawing.Size(282, 124);
+            this.ckLBYields.Size = new System.Drawing.Size(582, 124);
+            this.ckLBYields.HorizontalScrollbar = true;
             this.ckLBYields.TabIndex = 1;
             this.ckLBYields.SelectedIndexChanged += new System.EventHandler(this.ckLBYields_SelectedIndexChanged);
             // 
@@ -149,7 +150,7 @@
             this.btnSelect.FlatAppearance.BorderSize = 0;
             this.btnSelect.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnSelect.Image = global::RateController.Properties.Resources.selection;
-            this.btnSelect.Location = new System.Drawing.Point(75, 419);
+            this.btnSelect.Location = new System.Drawing.Point(375, 419);
             this.btnSelect.Name = "btnSelect";
             this.btnSelect.Size = new System.Drawing.Size(72, 72);
             this.btnSelect.TabIndex = 3;
@@ -165,7 +166,7 @@
             this.btnCancel.Font = new System.Drawing.Font("Tahoma", 14.25F);
             this.btnCancel.Image = global::RateController.Properties.Resources.Cancel64;
             this.btnCancel.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-            this.btnCancel.Location = new System.Drawing.Point(231, 419);
+            this.btnCancel.Location = new System.Drawing.Point(531, 419);
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(72, 72);
             this.btnCancel.TabIndex = 1;
@@ -182,7 +183,7 @@
             this.btnOK.Font = new System.Drawing.Font("Tahoma", 14.25F);
             this.btnOK.Image = global::RateController.Properties.Resources.OK;
             this.btnOK.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-            this.btnOK.Location = new System.Drawing.Point(311, 419);
+            this.btnOK.Location = new System.Drawing.Point(611, 419);
             this.btnOK.Name = "btnOK";
             this.btnOK.Size = new System.Drawing.Size(72, 72);
             this.btnOK.TabIndex = 0;
@@ -256,7 +257,7 @@
             this.btnBuild.FlatAppearance.BorderSize = 0;
             this.btnBuild.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnBuild.Image = global::RateController.Properties.Resources.Start;
-            this.btnBuild.Location = new System.Drawing.Point(153, 419);
+            this.btnBuild.Location = new System.Drawing.Point(453, 419);
             this.btnBuild.Name = "btnBuild";
             this.btnBuild.Size = new System.Drawing.Size(72, 72);
             this.btnBuild.TabIndex = 2;
@@ -267,7 +268,7 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(11F, 24F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(395, 503);
+            this.ClientSize = new System.Drawing.Size(695, 503);
             this.Controls.Add(this.btnBuild);
             this.Controls.Add(this.lbTotal);
             this.Controls.Add(this.lbArea);

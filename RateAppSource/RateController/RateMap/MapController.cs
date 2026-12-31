@@ -290,6 +290,21 @@ namespace RateController.RateMap
             return true;
         }
 
+        /// <summary>Makes an empty prescription for the current job's field and selects it. Name without extension.</summary>
+        public static void NewPrescription(string name)
+        {
+            Job JB = JobManager.CurrentJob;
+            if (JB != null && JB.FieldID >= 0)
+            {
+                ParcelManager.EnsureFieldFolders(JB.FieldID);
+                ClearZones();
+                string Fname = Path.Combine(ParcelManager.MapsFolder(JB.FieldID), name + ".shp");
+                if (!File.Exists(Fname)) File.WriteAllText(Fname, string.Empty);
+                JobManager.SetActivePrescription(JB.ID, Path.GetFileName(Fname));
+                LoadMap();
+            }
+        }
+
         public static void ClearZones()
         {
             ZnOverlays.ClearTargetZones();

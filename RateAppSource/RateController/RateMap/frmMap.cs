@@ -699,12 +699,7 @@ namespace RateController.Forms
 
                     if (Result)
                     {
-                        ParcelManager.EnsureFieldFolders(JB.FieldID);
-                        MapController.ClearZones();
-                        Fname = Path.Combine(ParcelManager.MapsFolder(JB.FieldID), Fname + ".shp");
-                        if (!File.Exists(Fname)) File.WriteAllText(Fname, string.Empty);
-                        JobManager.SetActivePrescription(JB.ID, Path.GetFileName(Fname));
-                        MapController.LoadMap();
+                        MapController.NewPrescription(Fname);
                         UpdateForm();
                     }
                 }
@@ -1897,6 +1892,15 @@ namespace RateController.Forms
             {
                 if (ckEdit.Checked) ckEdit.Checked = false;
                 if (ckNew.Checked) ckNew.Checked = false;
+            }
+
+            // Create Zones, on another tab, can have made and selected a prescription
+            if (tabControl1.SelectedTab == tabPrescriptions)
+            {
+                bool Was = Initializing;
+                Initializing = true;
+                FillPrescriptionsList();
+                Initializing = Was;
             }
         }
 

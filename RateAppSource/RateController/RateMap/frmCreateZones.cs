@@ -3,6 +3,7 @@ using RateController.Classes;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace RateController.RateMap
@@ -26,13 +27,17 @@ namespace RateController.RateMap
 
         private void btnBuild_Click(object sender, EventArgs e)
         {
-            if (Build())
+            var files = ckLBYields.CheckedItems.Cast<YieldFile>().ToList();
+            if (ConfirmPlaces(files) && ConfirmZones(files, out string NewName))
             {
-                Props.ShowMessage("Zones created.");
-            }
-            else
-            {
-                Props.ShowMessage("Could not create zones.");
+                if (Build(files, NewName))
+                {
+                    Props.ShowMessage("Zones created.");
+                }
+                else
+                {
+                    Props.ShowMessage("Could not create zones.");
+                }
             }
         }
 
@@ -135,15 +140,9 @@ namespace RateController.RateMap
                 ckLBYields.Items.Clear();
                 string YieldFolder = ParcelManager.YieldFolder(JB.FieldID);
 
-                foreach (var file in Directory.GetFiles(YieldFolder, "*.csv"))
-                {
-                    ckLBYields.Items.Add
-                    (
-                        new { Name = Path.GetFileName(file), FullPath = file }
-                    );
-                }
-
-                ckLBYields.DisplayMember = "Name";
+                // newest first
+                ckLBYields.Items.AddRange(Directory.GetFiles(YieldFolder, "*.csv").Select(f => new YieldFile(f))
+                    .OrderByDescending(f => f.Year).ThenBy(f => Path.GetFileName(f.FullPath)).ToArray());
             }
             catch (Exception ex)
             {
@@ -264,7 +263,47 @@ namespace RateController.RateMap
 
         #region build zones
 
-        private bool Build()
+        // yield files that hardly share any ground would be made into one map
+        private bool ConfirmPlaces(List<YieldFile> files)
+        {
+            bool Result = true;
+            if (!YieldFile.SamePlace(files))
+            {
+                using (var dlg = new frmMsgBox("The yield files are from different places. Build anyway?", "Create Zones", true))
+                {
+                    dlg.ShowDialog(this);
+                    Result = dlg.Result;
+                }
+            }
+            return Result;
+        }
+
+        // false = cancel. NewName: the prescription to make for the zones, empty = the active one
+        private bool ConfirmZones(List<YieldFile> files, out string NewName)
+        {
+            bool Result = true;
+            NewName = "";
+            Job JB = JobManager.CurrentJob;
+            if (JB != null && MapController.ZnOverlays.TargetZoneCount() > 0)
+            {
+                string Folder = ParcelManager.MapsFolder(JB.FieldID);
+                int Year = files.Count > 0 ? files.Max(f => f.Year) : 0;
+                if (Year == 0) Year = DateTime.Now.Year;
+                string Base = (ParcelManager.SearchParcel(JB.FieldID)?.Name ?? "Zones") + " " + Year;
+                Base = string.Concat(Base.Split(Path.GetInvalidFileNameChars()));
+                string Name = Base;
+                for (int i = 2; File.Exists(Path.Combine(Folder, Name + ".shp")); i++) Name = Base + " (" + i + ")";
+
+                using (var dlg = new frmReplaceZones(Folder, Name))
+                {
+                    Result = dlg.ShowDialog(this) == DialogResult.OK;
+                    NewName = dlg.NewName;
+                }
+            }
+            return Result;
+        }
+
+        private bool Build(List<YieldFile> files, string NewName)
         {
             try
             {
@@ -272,14 +311,7 @@ namespace RateController.RateMap
                 if (JB == null || JB.FieldID < 0) return false;
                 int fieldID = JB.FieldID;
 
-                // Collect checked yield file paths.
-                // Items are anonymous objects { Name, FullPath } — use reflection to read FullPath.
-                var yieldPaths = new List<string>();
-                foreach (object item in ckLBYields.CheckedItems)
-                {
-                    string path = item.GetType().GetProperty("FullPath")?.GetValue(item)?.ToString();
-                    if (!string.IsNullOrEmpty(path)) yieldPaths.Add(path);
-                }
+                List<string> yieldPaths = files.Select(f => f.FullPath).ToList();
 
                 // EC and elevation paths — only if the layer checkbox is ticked
                 string ecPath = ckEC.Checked ? ParcelManager.SelectedEcPath(fieldID) : null;
@@ -315,7 +347,7 @@ namespace RateController.RateMap
 
                 string error = ProductivityZoneCreator.Generate(
                     yieldPaths.Count > 0 ? yieldPaths : null,
-                    null,              // equal weights across yield years
+                    out List<MapZone> zones,
                     yieldFraction,
                     ecPath,
                     ecFraction,
@@ -331,6 +363,9 @@ namespace RateController.RateMap
                     return false;
                 }
 
+                // only once there are zones, or a failed build would leave an empty prescription
+                if (NewName != "") MapController.NewPrescription(NewName);
+                MapController.ZnOverlays.AddAutoZones(zones);
                 return true;
             }
             catch (Exception ex)

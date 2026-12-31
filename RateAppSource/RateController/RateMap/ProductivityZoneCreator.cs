@@ -38,7 +38,6 @@ namespace RateController.RateMap
         /// <paramref name="elevationPath"/> must be provided.
         /// </summary>
         /// <param name="yieldPaths">Yield CSV files to use (may be null/empty for EC/elevation-only).</param>
-        /// <param name="yieldWeights">Per-file weights, normalised to sum=1. Null = equal weights.</param>
         /// <param name="zoneCount">Number of productivity zones (2–5).</param>
         /// <param name="yieldFraction">Share of productivity index from yield (0–1).</param>
         /// <param name="ecPath">EC CSV file path (Lat,Lon,EC format), or null to skip EC layer.</param>
@@ -47,10 +46,11 @@ namespace RateController.RateMap
         /// <param name="elevationFraction">Share of productivity index from elevation (0–1).</param>
         /// <param name="minZoneHa">Minimum zone area in hectares; smaller patches are merged into a neighbour.</param>
         /// <param name="boundaryKmlPath">Full path to a boundary KML file for clipping, or null for bounding-box behaviour.</param>
+        /// <param name="mapZones">The new zones, largest first. Not yet on the map.</param>
         /// <returns>Empty string on success, or a user-readable error message.</returns>
         public static string Generate(
             List<string> yieldPaths,
-            List<double> yieldWeights     = null,
+            out List<MapZone> mapZones,
             double       yieldFraction    = 1.0,
             string       ecPath           = null,
             double       ecFraction       = 0.0,
@@ -60,6 +60,7 @@ namespace RateController.RateMap
             double       minZoneHa        = 0.5,
             string       boundaryKmlPath  = null)
         {
+            mapZones = new List<MapZone>();
             try
             {
                 bool hasYield     = yieldPaths != null && yieldPaths.Count > 0;
@@ -71,20 +72,16 @@ namespace RateController.RateMap
                 zoneCount = Math.Max(2, Math.Min(5, zoneCount));
 
                 // ── Parse yield files (if provided) ──────────────────────────────
+                // files of the same year (two combines, a field finished later) are one year
                 var yearSets = new List<List<FieldSample>>();
                 if (hasYield)
                 {
-                    foreach (string path in yieldPaths)
-                    {
-                        var samples = DropStrayGroups(ParseYieldFile(path));
-                        if (samples.Count >= 10) yearSets.Add(samples);
-                    }
+                    yearSets = yieldPaths.Select(p => ReadYield(p)).Where(s => s.Count >= 10)
+                        .GroupBy(s => s[s.Count / 2].Timestamp.Year).OrderBy(g => g.Key)
+                        .Select(g => g.SelectMany(s => s).ToList()).ToList();
                     if (yearSets.Count == 0)
                         return "No usable yield data found in the selected files (need at least 10 points per file).";
                 }
-
-                // Normalise per-year weights to sum = 1.0 (equal weights if not supplied)
-                double[] wArr = hasYield ? BuildWeights(yieldWeights, yearSets.Count) : Array.Empty<double>();
 
                 // ── Field bounds ─────────────────────────────────────────────────
                 // Derived from yield samples when available; otherwise from the first
@@ -142,8 +139,9 @@ namespace RateController.RateMap
                 // ── Cells to use ─────────────────────────────────────────────────
                 // Without a boundary only the ground near yield points gets zones, and only those cells
                 // count in the ranking. With a boundary every cell is used and the zones are clipped to it.
+                double nearM = Math.Max(15.0, res * 0.75);
                 bool[,] active = ActiveCells(hasYield && (boundary == null || boundary.IsEmpty) ? yearSets : null,
-                    minLat, maxLat, minLon, maxLon, rows, cols, Math.Max(15.0, res * 0.75), out int activeCells);
+                    minLat, maxLat, minLon, maxLon, rows, cols, nearM, out int activeCells);
                 fieldAreaHa *= (double)activeCells / (rows * cols);
 
                 // ── Minimum zone area ────────────────────────────────────────────
@@ -152,35 +150,60 @@ namespace RateController.RateMap
                 // rather than total field area avoids over-filtering on small fields.
                 double effectiveMinHa = Math.Max(minZoneHa, fieldAreaHa / (zoneCount * 20.0));
 
-                // ── Build weighted yield grid across all years ───────────────────
-                // wArr is normalised (sum=1), so yieldSum IS already the weighted average.
+                // ── Build yield grid across all years ────────────────────────────
+                // Each year is a fraction of its own field average, so a high-yielding crop or year
+                // doesn't outweigh the others. A cell averages the years with yield near it; a cell
+                // near none (inside a boundary) averages them all.
                 double[,] yieldGrid = new double[rows, cols];
 
                 if (hasYield)
                 {
-                    for (int yi = 0; yi < yearSets.Count; yi++)
+                    int[,] yearCount = new int[rows, cols];
+                    double[,] allYears = new double[rows, cols];
+                    foreach (var yearSamples in yearSets)
                     {
-                        var    yearSamples = yearSets[yi];
-                        var    tree        = BuildTree(yearSamples);
-                        double fallback    = yearSamples.Average(r => r.YieldKg);
-                        double w           = wArr[yi];
+                        var    tree     = BuildTree(yearSamples);
+                        double fallback = yearSamples.Average(r => r.YieldKg);
+                        bool[,] near    = ActiveCells(new List<List<FieldSample>> { yearSamples },
+                            minLat, maxLat, minLon, maxLon, rows, cols, nearM, out int nearCells);
 
+                        double[,] yearGrid = new double[rows, cols];
+                        double sum = 0;
                         for (int r = 0; r < rows; r++)
                         {
                             for (int c = 0; c < cols; c++)
                             {
                                 double lat = minLat + (r + 0.5) / rows * (maxLat - minLat);
                                 double lon = minLon + (c + 0.5) / cols * (maxLon - minLon);
-                                yieldGrid[r, c] += w * IDW(tree, lat, lon, fallback, s => s.YieldKg);
+                                yearGrid[r, c] = IDW(tree, lat, lon, fallback, s => s.YieldKg);
+                                if (near[r, c]) sum += yearGrid[r, c];
+                            }
+                        }
+
+                        double average = nearCells > 0 ? sum / nearCells : fallback;
+                        for (int r = 0; r < rows; r++)
+                        {
+                            for (int c = 0; c < cols; c++)
+                            {
+                                double relative = yearGrid[r, c] / average;
+                                allYears[r, c] += relative / yearSets.Count;
+                                if (near[r, c])
+                                {
+                                    yieldGrid[r, c] += relative;
+                                    yearCount[r, c]++;
+                                }
                             }
                         }
                     }
+
+                    for (int r = 0; r < rows; r++)
+                        for (int c = 0; c < cols; c++)
+                            yieldGrid[r, c] = yearCount[r, c] > 0 ? yieldGrid[r, c] / yearCount[r, c] : allYears[r, c];
                 }
 
                 // ── Layer blend ──────────────────────────────────────────────────
                 // Each active layer is percentile-normalised to [0,1] by rank (robust
                 // to outliers) then blended by the user-supplied fractions.
-                // yieldGrid is kept un-blended so per-zone average yield can be reported.
                 double[,] classifyGrid = yieldGrid;
 
                 {
@@ -354,8 +377,6 @@ namespace RateController.RateMap
                         ? new[] { "Low", "Med-Low", "Med-High", "High" }
                         : new[] { "Very Low", "Low", "Medium", "High", "Very High" };
 
-                var mapZones = new List<MapZone>();
-
                 // Small patches were merged above. A part still smaller than the minimum was cut off by
                 // the boundary or stands alone: it is kept, dropping it would leave ground without a zone.
 
@@ -427,7 +448,6 @@ namespace RateController.RateMap
                 if (mapZones.Count == 0)
                     return "Zone generation produced no polygons. Try selecting more yield data files or a larger field area.";
 
-                MapController.ZnOverlays.AddAutoZones(mapZones);
                 return string.Empty;
             }
             catch (Exception ex)
@@ -479,21 +499,13 @@ namespace RateController.RateMap
             return result;
         }
 
-        // ── Weight helper ─────────────────────────────────────────────────────────
-
-        private static double[] BuildWeights(List<double> weights, int count)
-        {
-            if (weights != null && weights.Count == count)
-            {
-                double total = weights.Sum();
-                if (total > 0)
-                    return weights.Select(w => w / total).ToArray();
-            }
-            double eq = 1.0 / count;
-            return Enumerable.Repeat(eq, count).ToArray();
-        }
-
         // ── CSV parsing ───────────────────────────────────────────────────────────
+
+        /// <summary>The usable points of a yield file: with yield, without small groups away from the field.</summary>
+        internal static List<FieldSample> ReadYield(string path, bool log = true)
+        {
+            return DropStrayGroups(ParseYieldFile(path), log);
+        }
 
         private static List<FieldSample> ParseYieldFile(string path)
         {
@@ -659,7 +671,7 @@ namespace RateController.RateMap
         /// Drops small groups of points away from the field, e.g. recorded after the combine moved to the next field: they
         /// would stretch the grid over all the ground between. Points are grouped by touching StrayCellM squares.
         /// </summary>
-        private static List<FieldSample> DropStrayGroups(List<FieldSample> samples)
+        private static List<FieldSample> DropStrayGroups(List<FieldSample> samples, bool log)
         {
             var Result = samples;
             if (samples.Count > 0)
@@ -700,7 +712,7 @@ namespace RateController.RateMap
 
                 double min = groups.Max(g => g.Count) * StrayFraction;
                 Result = groups.Where(g => g.Count >= min).SelectMany(g => g).ToList();
-                if (Result.Count < samples.Count)
+                if (log && Result.Count < samples.Count)
                     Props.WriteActivityLog("Create zones: " + (samples.Count - Result.Count) + " yield points away from the field not used");
             }
             return Result;
