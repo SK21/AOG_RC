@@ -23,48 +23,32 @@ namespace RateController.RateMap
             Color.FromArgb(200,   0,   0),  // Red         - highest rate
         };
 
-        // Yield overlay: Low yield=dark red, High yield=dark green
+        // Yield map and productivity zones, red to blue so that red-green color-blind users can tell them apart. YieldFlo uses the same (frmYieldMap.BandColors)
         private static readonly Color[] YieldColors = new Color[]
         {
-            Color.FromArgb(140,   0,   0),  // Dark red    - lowest yield
-            Color.FromArgb(215,  25,  28),  // Red
-            Color.FromArgb(244, 109,  67),  // Red-orange
-            Color.FromArgb(253, 174,  97),  // Orange
-            Color.FromArgb(255, 220,   0),  // Amber
-            Color.FromArgb(255, 255, 150),  // Light yellow
-            Color.FromArgb(200, 230,  80),  // Yellow-green
-            Color.FromArgb(166, 217, 106),  // Light green
-            Color.FromArgb( 26, 150,  65),  // Green
-            Color.FromArgb(  0,  90,  40),  // Dark green  - highest yield
+            Color.FromArgb(215,  25,  28),  // Red          - lowest yield
+            Color.FromArgb(253, 174,  97),  // Light orange
+            Color.FromArgb(255, 255, 191),  // Pale yellow
+            Color.FromArgb(171, 217, 233),  // Light blue
+            Color.FromArgb( 44, 123, 182),  // Blue         - highest yield
         };
 
-        // Productivity zones: Red=low potential, Green=high potential
-        private static readonly Color[] ProductivityColors = new Color[]
-        {
-            Color.FromArgb(140,   0,   0),  // Dark red    - lowest potential
-            Color.FromArgb(215,  25,  28),  // Red
-            Color.FromArgb(244, 109,  67),  // Red-orange
-            Color.FromArgb(255, 160,   0),  // Orange
-            Color.FromArgb(255, 210,   0),  // Amber
-            Color.FromArgb(240, 240,   0),  // Yellow
-            Color.FromArgb(180, 220,  50),  // Yellow-green
-            Color.FromArgb(120, 198,  67),  // Light green
-            Color.FromArgb( 26, 150,  65),  // Green
-            Color.FromArgb(  0,  90,  40),  // Dark green  - highest potential
-        };
+        // bands in the yield legend (LegendManager.CreateYieldLegend)
+        private const int YieldBands = 5;
 
-        /// <summary>Returns a colour for a productivity zone where z=0 is lowest potential.</summary>
+        /// <summary>
+        /// Color for a productivity zone, z=0 is lowest potential: the yield legend's colors, so zones read as the yield map does.
+        /// </summary>
         public static Color GetProductivityColor(int z, int zoneCount, byte trns = TargetZoneTransparency)
         {
-            if (zoneCount <= 1)
-                return Color.FromArgb(trns, ProductivityColors[ProductivityColors.Length - 1]);
+            int    last = YieldBands - 1;
+            double t    = zoneCount <= 1 ? last : Math.Max(0, Math.Min(last, (double)z / (zoneCount - 1) * last));
+            if (zoneCount <= YieldBands) t = Math.Round(t);     // a legend color, blends only when there are more zones than colors
 
-            // Interpolate across the palette so every zone gets a distinct colour.
-            double t  = (double)z / (zoneCount - 1) * (ProductivityColors.Length - 1);
-            int    lo = Math.Max(0, Math.Min(ProductivityColors.Length - 2, (int)t));
+            int    lo = Math.Min(last - 1, (int)t);
             double f  = t - lo;
-            Color  a  = ProductivityColors[lo];
-            Color  b  = ProductivityColors[lo + 1];
+            Color  a  = YieldColors[lo];
+            Color  b  = YieldColors[lo + 1];
             return Color.FromArgb(trns,
                 (int)(a.R + (b.R - a.R) * f),
                 (int)(a.G + (b.G - a.G) * f),

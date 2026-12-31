@@ -42,6 +42,8 @@ namespace RateController.Classes
         public static PGN32618 SwitchBox;
         public static clsTools Tls = new clsTools();
         public static UDPComm UDPaog;
+        public static clsElevationLog ElevationLog;
+        public static clsGpsListener GpsListener;           // PGN 214, for the elevation log
         public static UDPComm UDPmodules;
         public static clsVirtualSwitchBox vSwitchBox;
         public static clsWebServer WebServer;
@@ -85,6 +87,7 @@ namespace RateController.Classes
                 SafeTry(() => MainTimer.Enabled = false);
                 SafeTry(() => TCrate?.Dispose());
                 SafeTry(() => UDPaog.Stop());
+                SafeTry(() => GpsListener?.Stop());
                 SafeTry(() => UDPmodules.Stop());
 
                 SafeTry(() => CanBridgeComm?.Stop());
@@ -214,6 +217,10 @@ namespace RateController.Classes
                 {
                     Props.ShowMessage("UDPagio failed to start.", "", 3000, true, true);
                 }
+
+                ElevationLog = new clsElevationLog();
+                GpsListener = new clsGpsListener(MainForm, ElevationLog.ParseByteData);
+                GpsListener.Start();        // failure is logged only
 
                 if (Props.CanEnabled)
                 {

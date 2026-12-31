@@ -92,6 +92,7 @@
             this.rbProductC = new System.Windows.Forms.RadioButton();
             this.rbProductB = new System.Windows.Forms.RadioButton();
             this.ckRecord = new System.Windows.Forms.CheckBox();
+            this.ckLogElevation = new System.Windows.Forms.CheckBox();
             this.btnDeleteData = new System.Windows.Forms.Button();
             this.lbToolDistance = new System.Windows.Forms.Label();
             this.tbToolDistance = new System.Windows.Forms.TextBox();
@@ -208,7 +209,7 @@
             // lbDataPoints
             // 
             this.lbDataPoints.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lbDataPoints.Location = new System.Drawing.Point(157, 69);
+            this.lbDataPoints.Location = new System.Drawing.Point(157, 48);
             this.lbDataPoints.Name = "lbDataPoints";
             this.lbDataPoints.Size = new System.Drawing.Size(111, 23);
             this.lbDataPoints.TabIndex = 396;
@@ -218,7 +219,7 @@
             // label1
             // 
             this.label1.Font = new System.Drawing.Font("Tahoma", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label1.Location = new System.Drawing.Point(113, 36);
+            this.label1.Location = new System.Drawing.Point(113, 20);
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(198, 23);
             this.label1.TabIndex = 395;
@@ -848,6 +849,7 @@
             this.tabData.Controls.Add(this.label1);
             this.tabData.Controls.Add(this.lbDataPoints);
             this.tabData.Controls.Add(this.ckRecord);
+            this.tabData.Controls.Add(this.ckLogElevation);
             this.tabData.Controls.Add(this.btnDeleteData);
             this.tabData.Controls.Add(this.lbToolDistance);
             this.tabData.Controls.Add(this.tbToolDistance);
@@ -865,7 +867,7 @@
             this.rbProductE.Appearance = System.Windows.Forms.Appearance.Button;
             this.rbProductE.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbProductE.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbProductE.Location = new System.Drawing.Point(336, 133);
+            this.rbProductE.Location = new System.Drawing.Point(336, 92);
             this.rbProductE.Name = "rbProductE";
             this.rbProductE.Size = new System.Drawing.Size(66, 40);
             this.rbProductE.TabIndex = 402;
@@ -880,7 +882,7 @@
             this.rbProductA.Checked = true;
             this.rbProductA.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbProductA.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbProductA.Location = new System.Drawing.Point(20, 133);
+            this.rbProductA.Location = new System.Drawing.Point(20, 92);
             this.rbProductA.Name = "rbProductA";
             this.rbProductA.Size = new System.Drawing.Size(66, 40);
             this.rbProductA.TabIndex = 401;
@@ -895,7 +897,7 @@
             this.rbProductD.Appearance = System.Windows.Forms.Appearance.Button;
             this.rbProductD.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbProductD.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbProductD.Location = new System.Drawing.Point(257, 133);
+            this.rbProductD.Location = new System.Drawing.Point(257, 92);
             this.rbProductD.Name = "rbProductD";
             this.rbProductD.Size = new System.Drawing.Size(66, 40);
             this.rbProductD.TabIndex = 398;
@@ -909,7 +911,7 @@
             this.rbProductC.Appearance = System.Windows.Forms.Appearance.Button;
             this.rbProductC.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbProductC.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbProductC.Location = new System.Drawing.Point(178, 133);
+            this.rbProductC.Location = new System.Drawing.Point(178, 92);
             this.rbProductC.Name = "rbProductC";
             this.rbProductC.Size = new System.Drawing.Size(66, 40);
             this.rbProductC.TabIndex = 399;
@@ -923,7 +925,7 @@
             this.rbProductB.Appearance = System.Windows.Forms.Appearance.Button;
             this.rbProductB.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.rbProductB.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.rbProductB.Location = new System.Drawing.Point(99, 133);
+            this.rbProductB.Location = new System.Drawing.Point(99, 92);
             this.rbProductB.Name = "rbProductB";
             this.rbProductB.Size = new System.Drawing.Size(66, 40);
             this.rbProductB.TabIndex = 400;
@@ -938,7 +940,7 @@
             this.ckRecord.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.ckRecord.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.ckRecord.Image = global::RateController.Properties.Resources.record;
-            this.ckRecord.Location = new System.Drawing.Point(106, 236);
+            this.ckRecord.Location = new System.Drawing.Point(106, 162);
             this.ckRecord.Name = "ckRecord";
             this.ckRecord.Size = new System.Drawing.Size(89, 64);
             this.ckRecord.TabIndex = 382;
@@ -946,12 +948,26 @@
             this.ckRecord.UseVisualStyleBackColor = true;
             this.ckRecord.CheckedChanged += new System.EventHandler(this.ckRecord_CheckedChanged);
             // 
+            // ckLogElevation
+            // 
+            this.ckLogElevation.Appearance = System.Windows.Forms.Appearance.Button;
+            this.ckLogElevation.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
+            this.ckLogElevation.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.ckLogElevation.Location = new System.Drawing.Point(106, 287);
+            this.ckLogElevation.Name = "ckLogElevation";
+            this.ckLogElevation.Size = new System.Drawing.Size(215, 38);
+            this.ckLogElevation.TabIndex = 449;
+            this.ckLogElevation.Text = "Log Elevation";
+            this.ckLogElevation.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.ckLogElevation.UseVisualStyleBackColor = true;
+            this.ckLogElevation.CheckedChanged += new System.EventHandler(this.ckLogElevation_CheckedChanged);
+            // 
             // btnDeleteData
             // 
             this.btnDeleteData.FlatAppearance.BorderSize = 0;
             this.btnDeleteData.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnDeleteData.Image = global::RateController.Properties.Resources.Trash;
-            this.btnDeleteData.Location = new System.Drawing.Point(232, 236);
+            this.btnDeleteData.Location = new System.Drawing.Point(232, 162);
             this.btnDeleteData.Name = "btnDeleteData";
             this.btnDeleteData.Size = new System.Drawing.Size(89, 64);
             this.btnDeleteData.TabIndex = 397;
@@ -960,7 +976,7 @@
             // 
             // lbToolDistance
             // 
-            this.lbToolDistance.Location = new System.Drawing.Point(6, 346);
+            this.lbToolDistance.Location = new System.Drawing.Point(6, 343);
             this.lbToolDistance.Name = "lbToolDistance";
             this.lbToolDistance.Size = new System.Drawing.Size(407, 26);
             this.lbToolDistance.TabIndex = 403;
@@ -970,7 +986,7 @@
             // 
             // tbToolDistance
             // 
-            this.tbToolDistance.Location = new System.Drawing.Point(96, 380);
+            this.tbToolDistance.Location = new System.Drawing.Point(96, 381);
             this.tbToolDistance.Name = "tbToolDistance";
             this.tbToolDistance.Size = new System.Drawing.Size(99, 29);
             this.tbToolDistance.TabIndex = 404;
@@ -981,7 +997,7 @@
             // 
             this.ckToolAhead.Appearance = System.Windows.Forms.Appearance.Button;
             this.ckToolAhead.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.ckToolAhead.Location = new System.Drawing.Point(207, 376);
+            this.ckToolAhead.Location = new System.Drawing.Point(207, 377);
             this.ckToolAhead.Name = "ckToolAhead";
             this.ckToolAhead.Size = new System.Drawing.Size(114, 37);
             this.ckToolAhead.TabIndex = 405;
@@ -1657,6 +1673,7 @@
         private System.Windows.Forms.Label lbDataPoints;
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.CheckBox ckRecord;
+        private System.Windows.Forms.CheckBox ckLogElevation;
         private System.Windows.Forms.Label lbToolDistance;
         private System.Windows.Forms.TextBox tbToolDistance;
         private System.Windows.Forms.CheckBox ckToolAhead;

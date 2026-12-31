@@ -125,6 +125,11 @@ namespace RateController.RateMap
             UpdateWeightTotal();
         }
 
+        private void groupBox_Paint(object sender, PaintEventArgs e)
+        {
+            Props.DrawGroupBox((GroupBox)sender, e.Graphics, this.BackColor, System.Drawing.Color.Black, System.Drawing.Color.Blue);
+        }
+
         private void lbTotal_TextChanged(object sender, EventArgs e)
         {
             int total = int.TryParse(lbTotal.Text, out int ttl) ? ttl : 0;

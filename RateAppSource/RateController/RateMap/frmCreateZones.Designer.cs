@@ -51,13 +51,18 @@
             this.lbArea = new System.Windows.Forms.Label();
             this.lbTotal = new System.Windows.Forms.Label();
             this.btnBuild = new System.Windows.Forms.Button();
+            this.lbTotalText = new System.Windows.Forms.Label();
+            this.gbData = new System.Windows.Forms.GroupBox();
+            this.gbZones = new System.Windows.Forms.GroupBox();
+            this.gbData.SuspendLayout();
+            this.gbZones.SuspendLayout();
             this.SuspendLayout();
             // 
             // label1
             // 
             this.label1.AutoSize = true;
             this.label1.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Underline, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label1.Location = new System.Drawing.Point(101, 9);
+            this.label1.Location = new System.Drawing.Point(112, 28);
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(52, 24);
             this.label1.TabIndex = 0;
@@ -67,10 +72,10 @@
             // 
             this.ckLBYields.CheckOnClick = true;
             this.ckLBYields.FormattingEnabled = true;
-            this.ckLBYields.Location = new System.Drawing.Point(101, 37);
+            this.ckLBYields.Location = new System.Drawing.Point(112, 58);
             this.ckLBYields.Name = "ckLBYields";
             this.ckLBYields.ScrollAlwaysVisible = true;
-            this.ckLBYields.Size = new System.Drawing.Size(582, 124);
+            this.ckLBYields.Size = new System.Drawing.Size(475, 124);
             this.ckLBYields.HorizontalScrollbar = true;
             this.ckLBYields.TabIndex = 1;
             this.ckLBYields.SelectedIndexChanged += new System.EventHandler(this.ckLBYields_SelectedIndexChanged);
@@ -80,9 +85,9 @@
             this.ckEC.Appearance = System.Windows.Forms.Appearance.Button;
             this.ckEC.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.ckEC.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.ckEC.Location = new System.Drawing.Point(101, 182);
+            this.ckEC.Location = new System.Drawing.Point(112, 198);
             this.ckEC.Name = "ckEC";
-            this.ckEC.Size = new System.Drawing.Size(107, 64);
+            this.ckEC.Size = new System.Drawing.Size(107, 40);
             this.ckEC.TabIndex = 372;
             this.ckEC.Text = "EC";
             this.ckEC.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
@@ -94,9 +99,9 @@
             this.ckElevation.Appearance = System.Windows.Forms.Appearance.Button;
             this.ckElevation.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
             this.ckElevation.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.ckElevation.Location = new System.Drawing.Point(101, 252);
+            this.ckElevation.Location = new System.Drawing.Point(112, 248);
             this.ckElevation.Name = "ckElevation";
-            this.ckElevation.Size = new System.Drawing.Size(107, 64);
+            this.ckElevation.Size = new System.Drawing.Size(107, 40);
             this.ckElevation.TabIndex = 373;
             this.ckElevation.Text = "Elevation";
             this.ckElevation.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
@@ -108,9 +113,9 @@
             this.ckEcLow.Appearance = System.Windows.Forms.Appearance.Button;
             this.ckEcLow.FlatAppearance.CheckedBackColor = System.Drawing.Color.Transparent;
             this.ckEcLow.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.ckEcLow.Location = new System.Drawing.Point(220, 182);
+            this.ckEcLow.Location = new System.Drawing.Point(231, 198);
             this.ckEcLow.Name = "ckEcLow";
-            this.ckEcLow.Size = new System.Drawing.Size(160, 64);
+            this.ckEcLow.Size = new System.Drawing.Size(160, 40);
             this.ckEcLow.TabIndex = 445;
             this.ckEcLow.Text = "High is better";
             this.ckEcLow.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
@@ -122,9 +127,9 @@
             this.ckElevationLow.Appearance = System.Windows.Forms.Appearance.Button;
             this.ckElevationLow.FlatAppearance.CheckedBackColor = System.Drawing.Color.Transparent;
             this.ckElevationLow.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.ckElevationLow.Location = new System.Drawing.Point(220, 252);
+            this.ckElevationLow.Location = new System.Drawing.Point(231, 248);
             this.ckElevationLow.Name = "ckElevationLow";
-            this.ckElevationLow.Size = new System.Drawing.Size(160, 64);
+            this.ckElevationLow.Size = new System.Drawing.Size(160, 40);
             this.ckElevationLow.TabIndex = 446;
             this.ckElevationLow.Text = "High is better";
             this.ckElevationLow.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
@@ -134,9 +139,9 @@
             // lbEcFile
             // 
             this.lbEcFile.AutoEllipsis = true;
-            this.lbEcFile.Location = new System.Drawing.Point(392, 182);
+            this.lbEcFile.Location = new System.Drawing.Point(403, 198);
             this.lbEcFile.Name = "lbEcFile";
-            this.lbEcFile.Size = new System.Drawing.Size(291, 64);
+            this.lbEcFile.Size = new System.Drawing.Size(266, 40);
             this.lbEcFile.TabIndex = 447;
             this.lbEcFile.Text = "No file";
             this.lbEcFile.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
@@ -144,16 +149,16 @@
             // lbElevationFile
             // 
             this.lbElevationFile.AutoEllipsis = true;
-            this.lbElevationFile.Location = new System.Drawing.Point(392, 252);
+            this.lbElevationFile.Location = new System.Drawing.Point(403, 248);
             this.lbElevationFile.Name = "lbElevationFile";
-            this.lbElevationFile.Size = new System.Drawing.Size(291, 64);
+            this.lbElevationFile.Size = new System.Drawing.Size(266, 40);
             this.lbElevationFile.TabIndex = 448;
             this.lbElevationFile.Text = "No file";
             this.lbElevationFile.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
             // tbWeightYield
             // 
-            this.tbWeightYield.Location = new System.Drawing.Point(12, 84);
+            this.tbWeightYield.Location = new System.Drawing.Point(14, 105);
             this.tbWeightYield.Name = "tbWeightYield";
             this.tbWeightYield.Size = new System.Drawing.Size(69, 29);
             this.tbWeightYield.TabIndex = 374;
@@ -167,15 +172,15 @@
             // 
             this.label2.AutoSize = true;
             this.label2.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Underline, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label2.Location = new System.Drawing.Point(12, 9);
+            this.label2.Location = new System.Drawing.Point(10, 28);
             this.label2.Name = "label2";
             this.label2.Size = new System.Drawing.Size(69, 24);
             this.label2.TabIndex = 375;
-            this.label2.Text = "Weight";
+            this.label2.Text = "Weight %";
             // 
             // tbWeightEC
             // 
-            this.tbWeightEC.Location = new System.Drawing.Point(12, 199);
+            this.tbWeightEC.Location = new System.Drawing.Point(14, 203);
             this.tbWeightEC.Name = "tbWeightEC";
             this.tbWeightEC.Size = new System.Drawing.Size(69, 29);
             this.tbWeightEC.TabIndex = 376;
@@ -187,7 +192,7 @@
             // 
             // tbWeightElevation
             // 
-            this.tbWeightElevation.Location = new System.Drawing.Point(12, 269);
+            this.tbWeightElevation.Location = new System.Drawing.Point(14, 253);
             this.tbWeightElevation.Name = "tbWeightElevation";
             this.tbWeightElevation.Size = new System.Drawing.Size(69, 29);
             this.tbWeightElevation.TabIndex = 377;
@@ -202,7 +207,7 @@
             this.btnSelect.FlatAppearance.BorderSize = 0;
             this.btnSelect.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnSelect.Image = global::RateController.Properties.Resources.selection;
-            this.btnSelect.Location = new System.Drawing.Point(375, 419);
+            this.btnSelect.Location = new System.Drawing.Point(597, 84);
             this.btnSelect.Name = "btnSelect";
             this.btnSelect.Size = new System.Drawing.Size(72, 72);
             this.btnSelect.TabIndex = 3;
@@ -246,7 +251,7 @@
             // lblZoneCount
             // 
             this.lblZoneCount.AutoSize = true;
-            this.lblZoneCount.Location = new System.Drawing.Point(97, 339);
+            this.lblZoneCount.Location = new System.Drawing.Point(12, 38);
             this.lblZoneCount.Name = "lblZoneCount";
             this.lblZoneCount.Size = new System.Drawing.Size(155, 24);
             this.lblZoneCount.TabIndex = 436;
@@ -254,7 +259,7 @@
             // 
             // tbNumZones
             // 
-            this.tbNumZones.Location = new System.Drawing.Point(258, 337);
+            this.tbNumZones.Location = new System.Drawing.Point(200, 36);
             this.tbNumZones.Name = "tbNumZones";
             this.tbNumZones.Size = new System.Drawing.Size(69, 29);
             this.tbNumZones.TabIndex = 437;
@@ -267,7 +272,7 @@
             // lblMinSize
             // 
             this.lblMinSize.AutoSize = true;
-            this.lblMinSize.Location = new System.Drawing.Point(97, 374);
+            this.lblMinSize.Location = new System.Drawing.Point(12, 86);
             this.lblMinSize.Name = "lblMinSize";
             this.lblMinSize.Size = new System.Drawing.Size(83, 24);
             this.lblMinSize.TabIndex = 438;
@@ -275,7 +280,7 @@
             // 
             // tbMinZoneSize
             // 
-            this.tbMinZoneSize.Location = new System.Drawing.Point(258, 372);
+            this.tbMinZoneSize.Location = new System.Drawing.Point(200, 84);
             this.tbMinZoneSize.Name = "tbMinZoneSize";
             this.tbMinZoneSize.Size = new System.Drawing.Size(69, 29);
             this.tbMinZoneSize.TabIndex = 439;
@@ -288,7 +293,7 @@
             // lbArea
             // 
             this.lbArea.AutoSize = true;
-            this.lbArea.Location = new System.Drawing.Point(338, 374);
+            this.lbArea.Location = new System.Drawing.Point(280, 86);
             this.lbArea.Name = "lbArea";
             this.lbArea.Size = new System.Drawing.Size(33, 24);
             this.lbArea.TabIndex = 440;
@@ -296,7 +301,7 @@
             // 
             // lbTotal
             // 
-            this.lbTotal.Location = new System.Drawing.Point(12, 328);
+            this.lbTotal.Location = new System.Drawing.Point(14, 298);
             this.lbTotal.Name = "lbTotal";
             this.lbTotal.Size = new System.Drawing.Size(69, 29);
             this.lbTotal.TabIndex = 441;
@@ -316,33 +321,65 @@
             this.btnBuild.UseVisualStyleBackColor = true;
             this.btnBuild.Click += new System.EventHandler(this.btnBuild_Click);
             // 
+            // lbTotalText
+            // 
+            this.lbTotalText.AutoSize = true;
+            this.lbTotalText.Location = new System.Drawing.Point(108, 300);
+            this.lbTotalText.Name = "lbTotalText";
+            this.lbTotalText.Size = new System.Drawing.Size(172, 24);
+            this.lbTotalText.TabIndex = 449;
+            this.lbTotalText.Text = "Total, must be 100";
+            // 
+            // gbData
+            // 
+            this.gbData.Controls.Add(this.lbTotalText);
+            this.gbData.Controls.Add(this.lbTotal);
+            this.gbData.Controls.Add(this.btnSelect);
+            this.gbData.Controls.Add(this.tbWeightElevation);
+            this.gbData.Controls.Add(this.tbWeightEC);
+            this.gbData.Controls.Add(this.label2);
+            this.gbData.Controls.Add(this.tbWeightYield);
+            this.gbData.Controls.Add(this.lbElevationFile);
+            this.gbData.Controls.Add(this.lbEcFile);
+            this.gbData.Controls.Add(this.ckElevationLow);
+            this.gbData.Controls.Add(this.ckEcLow);
+            this.gbData.Controls.Add(this.ckElevation);
+            this.gbData.Controls.Add(this.ckEC);
+            this.gbData.Controls.Add(this.ckLBYields);
+            this.gbData.Controls.Add(this.label1);
+            this.gbData.Location = new System.Drawing.Point(8, 4);
+            this.gbData.Name = "gbData";
+            this.gbData.Size = new System.Drawing.Size(679, 336);
+            this.gbData.TabIndex = 450;
+            this.gbData.TabStop = false;
+            this.gbData.Text = "Data";
+            this.gbData.Paint += new System.Windows.Forms.PaintEventHandler(this.groupBox_Paint);
+            // 
+            // gbZones
+            // 
+            this.gbZones.Controls.Add(this.lbArea);
+            this.gbZones.Controls.Add(this.tbMinZoneSize);
+            this.gbZones.Controls.Add(this.lblMinSize);
+            this.gbZones.Controls.Add(this.tbNumZones);
+            this.gbZones.Controls.Add(this.lblZoneCount);
+            this.gbZones.Location = new System.Drawing.Point(8, 352);
+            this.gbZones.Name = "gbZones";
+            this.gbZones.Size = new System.Drawing.Size(350, 139);
+            this.gbZones.TabIndex = 451;
+            this.gbZones.TabStop = false;
+            this.gbZones.Text = "Zones";
+            this.gbZones.Paint += new System.Windows.Forms.PaintEventHandler(this.groupBox_Paint);
+            // 
             // frmCreateZones
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(11F, 24F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(695, 503);
+            this.Controls.Add(this.gbZones);
+            this.Controls.Add(this.gbData);
             this.Controls.Add(this.btnBuild);
-            this.Controls.Add(this.lbTotal);
-            this.Controls.Add(this.lbArea);
-            this.Controls.Add(this.tbMinZoneSize);
-            this.Controls.Add(this.lblMinSize);
-            this.Controls.Add(this.tbNumZones);
-            this.Controls.Add(this.lblZoneCount);
             this.Controls.Add(this.btnCancel);
             this.Controls.Add(this.btnOK);
-            this.Controls.Add(this.btnSelect);
-            this.Controls.Add(this.tbWeightElevation);
-            this.Controls.Add(this.tbWeightEC);
-            this.Controls.Add(this.label2);
-            this.Controls.Add(this.tbWeightYield);
-            this.Controls.Add(this.lbElevationFile);
-            this.Controls.Add(this.lbEcFile);
-            this.Controls.Add(this.ckElevationLow);
-            this.Controls.Add(this.ckEcLow);
-            this.Controls.Add(this.ckElevation);
-            this.Controls.Add(this.ckEC);
-            this.Controls.Add(this.ckLBYields);
-            this.Controls.Add(this.label1);
             this.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
             this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
@@ -354,8 +391,11 @@
             this.Text = "Create Zones";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.frmCreateZones_FormClosing);
             this.Load += new System.EventHandler(this.frmCreateZones_Load);
+            this.gbData.ResumeLayout(false);
+            this.gbData.PerformLayout();
+            this.gbZones.ResumeLayout(false);
+            this.gbZones.PerformLayout();
             this.ResumeLayout(false);
-            this.PerformLayout();
 
         }
 
@@ -383,5 +423,8 @@
         private System.Windows.Forms.Label lbArea;
         private System.Windows.Forms.Label lbTotal;
         private System.Windows.Forms.Button btnBuild;
+        private System.Windows.Forms.Label lbTotalText;
+        private System.Windows.Forms.GroupBox gbData;
+        private System.Windows.Forms.GroupBox gbZones;
     }
 }

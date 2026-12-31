@@ -124,6 +124,8 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Classes\clsAlarm.cs" />
+    <Compile Include="Classes\clsElevationLog.cs" />
+    <Compile Include="Classes\clsGpsListener.cs" />
     <Compile Include="Classes\clsOffsets.cs" />
     <Compile Include="Classes\clsOutputs.cs" />
     <Compile Include="Classes\clsLatch.cs" />
@@ -496,6 +498,7 @@
     </Compile>
     <Compile Include="PGNs\PGN100.cs" />
     <Compile Include="PGNs\PGN208.cs" />
+    <Compile Include="PGNs\PGN214.cs" />
     <Compile Include="PGNs\PGN229.cs" />
     <Compile Include="PGNs\PGN234.cs" />
     <Compile Include="PGNs\PGN235.cs" />

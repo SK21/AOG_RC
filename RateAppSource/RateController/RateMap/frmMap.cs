@@ -1128,6 +1128,11 @@ namespace RateController.Forms
             if (!Initializing) MapController.ZnOverlays.AppliedOverlayVisible = ckRateData.Checked;
         }
 
+        private void ckLogElevation_CheckedChanged(object sender, EventArgs e)
+        {
+            if (!Initializing) Core.ElevationLog.Enabled = ckLogElevation.Checked;
+        }
+
         private void ckRecord_CheckedChanged(object sender, EventArgs e)
         {
             if (!Initializing)
@@ -1881,6 +1886,9 @@ namespace RateController.Forms
                 FillPrescriptionsList();
                 Initializing = Was;
             }
+
+            // the elevation log makes files while the map is open
+            if (tabControl1.SelectedTab == tabFiles) UpdateFilesPanel();
         }
 
         private void timer1_Tick(object sender, EventArgs e)
@@ -2012,6 +2020,7 @@ namespace RateController.Forms
                 UpdateZoneDetails();
 
                 ckRecord.Checked = MapController.RateCollector.Enabled;
+                ckLogElevation.Checked = Core.ElevationLog?.Enabled ?? true;
                 ShowToolDistance();
 
                 switch (MapController.ProductFilter)

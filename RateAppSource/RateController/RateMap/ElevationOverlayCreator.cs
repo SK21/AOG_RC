@@ -244,6 +244,11 @@ namespace RateController.RateMap
                 // 5% padding so the grid covers the outer edge of the data.
                 double padLat = (bounds.maxLat - bounds.minLat) * 0.05;
                 double padLon = (bounds.maxLon - bounds.minLon) * 0.05;
+
+                // at least 5 m, so a single straight pass shows
+                const double MinPad = 5.0 / 111320.0;
+                padLat = Math.Max(padLat, MinPad);
+                padLon = Math.Max(padLon, MinPad / Math.Max(0.1, Math.Cos(bounds.minLat * Math.PI / 180)));
                 bounds = (bounds.minLat - padLat, bounds.maxLat + padLat,
                           bounds.minLon - padLon, bounds.maxLon + padLon);
 
