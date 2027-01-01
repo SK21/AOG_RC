@@ -65,6 +65,12 @@ namespace RateController.PGNs
 
         public bool IsIsobus => (BuildFlags & 1) != 0;
 
+        // the board's firmware and the app's mode don't go together: ISOBUS firmware ignores the app's own rate and
+        // relay commands, and in ISOBUS mode the app doesn't send them. An ISOBUS Teensy build from before the build
+        // flags can't be told from a normal one, so an older Teensy is never a mismatch.
+        public bool ModeMismatch => IsIsobus != Props.IsobusMode
+            && (IsIsobus || InoType != (byte)ModuleTypes.Teensy_Rate || PGN32403.InoDate(InoID) >= FirmwareUpdater.TagFlagsDate);
+
         public string TypeName => (Enum.GetName(typeof(ModuleTypes), InoType) ?? "").Replace('_', ' ')
             + (IsIsobus ? " ISOBUS" : "");
 

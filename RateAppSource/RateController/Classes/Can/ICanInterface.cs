@@ -29,7 +29,7 @@ namespace RateController.Classes.Can
 
     /// <summary>
     /// Hardware abstraction for CAN bus adapters.
-    /// All driver implementations (SLCAN, InnoMaker, PCAN, candleLight) implement this interface.
+    /// All driver implementations (SLCAN, InnoMaker, PCAN, candleLight, CAN hub) implement this interface.
     /// </summary>
     public interface ICanInterface : IDisposable
     {

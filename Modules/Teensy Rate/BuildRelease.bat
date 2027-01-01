@@ -1,7 +1,7 @@
 @echo off
 rem Builds both RCteensy release hex files: double-click, or drag a folder onto this file.
 rem   RCteensy.ino.hex     normal build
-rem   RCteensy_ISOBUS.hex  ISOBUS build
+rem   RCteensy.ino_Isobus.hex  ISOBUS build
 rem Output: the folder given, else D:\Temp\RCteensy_release, else %TEMP%\RCteensy_release.
 rem Needs Git for Windows (Git Bash), the Arduino IDE with Teensyduino, and the AgIsoStack
 rem library (AgIsoStack\MakeLib.bat). Only its own files in the output folder are replaced.

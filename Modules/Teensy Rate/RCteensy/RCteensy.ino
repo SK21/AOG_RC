@@ -4,7 +4,7 @@
 // 1 = ISOBUS build: the AgIsoStack library (Modules/Teensy Rate/AgIsoStack) owns CAN1 and the
 // TC client, ISOBUS speed and the virtual terminal pages (ISOBUS_VT.ino) run alongside the
 // proprietary frames. 0 = normal build.
-#define ISOBUS_ENABLED 1
+#define ISOBUS_ENABLED 0
 
 #include <Wire.h>
 #include <EEPROM.h>

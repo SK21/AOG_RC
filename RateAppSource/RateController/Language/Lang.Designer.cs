@@ -2888,6 +2888,46 @@ namespace RateController.Language {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Module {0} has ISOBUS firmware, but ISOBUS Mode is off. RateController can't control it.
+        ///
+        ///Turn on ISOBUS Mode in Options, or load the normal firmware..
+        /// </summary>
+        internal static string lgModeNeedsIsobus {
+            get {
+                return ResourceManager.GetString("lgModeNeedsIsobus", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Module {0} has normal firmware, but ISOBUS Mode is on. RateController can't control it.
+        ///
+        ///Turn off ISOBUS Mode in Options, or load the ISOBUS firmware..
+        /// </summary>
+        internal static string lgModeNeedsNormal {
+            get {
+                return ResourceManager.GetString("lgModeNeedsNormal", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to ISOBUS Mode off.
+        /// </summary>
+        internal static string lgStateIsobusOff {
+            get {
+                return ResourceManager.GetString("lgStateIsobusOff", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to ISOBUS Mode on.
+        /// </summary>
+        internal static string lgStateIsobusOn {
+            get {
+                return ResourceManager.GetString("lgStateIsobusOn", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Description.
         /// </summary>
         internal static string lgDescription {

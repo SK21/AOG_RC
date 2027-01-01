@@ -32,7 +32,7 @@ Double-click it (about 8 minutes), or drag a folder onto it to choose where the 
 It builds, from the sketch as committed:
 
 - `RCteensy.ino.hex`: the normal build
-- `RCteensy_ISOBUS.hex`: the ISOBUS build, from a temporary copy with `ISOBUS_ENABLED 1`
+- `RCteensy.ino_Isobus.hex`: the ISOBUS build, from a temporary copy with `ISOBUS_ENABLED 1`
 
 into `D:\Temp\RCteensy_release` (`%TEMP%\RCteensy_release` when there is no `D:\Temp`), with
 `normal.log` and `isobus.log`. It shows the sizes and SHA256 of both files, checks each one's

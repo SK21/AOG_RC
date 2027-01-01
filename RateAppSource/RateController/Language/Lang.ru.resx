@@ -1108,11 +1108,27 @@
   <data name="lgFwOlder" xml:space="preserve">
     <value>Файл старее прошивки платы.</value>
   </data>
+  <data name="lgModeNeedsIsobus" xml:space="preserve">
+    <value>В модуле {0} прошивка ISOBUS, но «ISOBUS Mode» выключен. RateController не может им управлять.
+
+Включите «ISOBUS Mode» в разделе «Опции» или загрузите обычную прошивку.</value>
+  </data>
+  <data name="lgModeNeedsNormal" xml:space="preserve">
+    <value>В модуле {0} обычная прошивка, но «ISOBUS Mode» включён. RateController не может им управлять.
+
+Выключите «ISOBUS Mode» в разделе «Опции» или загрузите прошивку ISOBUS.</value>
+  </data>
+  <data name="lgStateIsobusOff" xml:space="preserve">
+    <value>ISOBUS Mode выкл.</value>
+  </data>
+  <data name="lgStateIsobusOn" xml:space="preserve">
+    <value>ISOBUS Mode вкл.</value>
+  </data>
   <data name="lgFwToIsobus" xml:space="preserve">
-    <value>Этот файл — версия ISOBUS. На плате работает обычная версия.</value>
+    <value>Прошивка платы будет изменена с обычной на ISOBUS. После этого включите «ISOBUS Mode» в разделе «Опции».</value>
   </data>
   <data name="lgFwToNormal" xml:space="preserve">
-    <value>Этот файл — обычная версия. На плате работает версия ISOBUS.</value>
+    <value>Прошивка платы будет изменена с ISOBUS на обычную. После этого «ISOBUS Mode» в разделе «Опции» должен быть выключен.</value>
   </data>
   <data name="lgFwDateUnknown" xml:space="preserve">
     <value>Дата файла неизвестна.</value>

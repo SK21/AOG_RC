@@ -37,6 +37,10 @@
             this.rbAdapter3 = new System.Windows.Forms.RadioButton();
             this.rbAdapter2 = new System.Windows.Forms.RadioButton();
             this.rbAdapter4 = new System.Windows.Forms.RadioButton();
+            this.rbAdapter5 = new System.Windows.Forms.RadioButton();
+            this.gbxHub = new System.Windows.Forms.GroupBox();
+            this.tbHubAddress = new System.Windows.Forms.TextBox();
+            this.lbHubStatus = new System.Windows.Forms.Label();
             this.gbxPort = new System.Windows.Forms.GroupBox();
             this.btnRefresh = new System.Windows.Forms.Button();
             this.cbComPort = new System.Windows.Forms.ComboBox();
@@ -84,6 +88,7 @@
             this.tabPage2 = new System.Windows.Forms.TabPage();
             this.gbxDrivers.SuspendLayout();
             this.gbxPort.SuspendLayout();
+            this.gbxHub.SuspendLayout();
             this.tabControl1.SuspendLayout();
             this.tabPage1.SuspendLayout();
             this.tabPage3.SuspendLayout();
@@ -134,9 +139,10 @@
             this.gbxDrivers.Controls.Add(this.rbAdapter3);
             this.gbxDrivers.Controls.Add(this.rbAdapter2);
             this.gbxDrivers.Controls.Add(this.rbAdapter4);
+            this.gbxDrivers.Controls.Add(this.rbAdapter5);
             this.gbxDrivers.Location = new System.Drawing.Point(44, 164);
             this.gbxDrivers.Name = "gbxDrivers";
-            this.gbxDrivers.Size = new System.Drawing.Size(250, 223);
+            this.gbxDrivers.Size = new System.Drawing.Size(250, 267);
             this.gbxDrivers.TabIndex = 348;
             this.gbxDrivers.TabStop = false;
             this.gbxDrivers.Text = "Driver";
@@ -199,6 +205,50 @@
             this.rbAdapter4.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             this.rbAdapter4.UseVisualStyleBackColor = true;
             this.rbAdapter4.CheckedChanged += new System.EventHandler(this.rbAdapter1_CheckedChanged);
+            // 
+            // rbAdapter5
+            // 
+            this.rbAdapter5.Appearance = System.Windows.Forms.Appearance.Button;
+            this.rbAdapter5.FlatAppearance.CheckedBackColor = System.Drawing.Color.LightGreen;
+            this.rbAdapter5.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.rbAdapter5.Location = new System.Drawing.Point(31, 215);
+            this.rbAdapter5.Name = "rbAdapter5";
+            this.rbAdapter5.Size = new System.Drawing.Size(187, 36);
+            this.rbAdapter5.TabIndex = 348;
+            this.rbAdapter5.Text = "CAN Hub";
+            this.rbAdapter5.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.rbAdapter5.UseVisualStyleBackColor = true;
+            this.rbAdapter5.CheckedChanged += new System.EventHandler(this.rbAdapter1_CheckedChanged);
+            // 
+            // gbxHub
+            // 
+            this.gbxHub.Controls.Add(this.lbHubStatus);
+            this.gbxHub.Controls.Add(this.tbHubAddress);
+            this.gbxHub.Location = new System.Drawing.Point(44, 437);
+            this.gbxHub.Name = "gbxHub";
+            this.gbxHub.Size = new System.Drawing.Size(412, 77);
+            this.gbxHub.TabIndex = 363;
+            this.gbxHub.TabStop = false;
+            this.gbxHub.Text = "Hub Address";
+            this.gbxHub.Paint += new System.Windows.Forms.PaintEventHandler(this.gbEthernet_Paint);
+            // 
+            // tbHubAddress
+            // 
+            this.tbHubAddress.Font = new System.Drawing.Font("Tahoma", 14.25F);
+            this.tbHubAddress.Location = new System.Drawing.Point(9, 34);
+            this.tbHubAddress.MaxLength = 100;
+            this.tbHubAddress.Name = "tbHubAddress";
+            this.tbHubAddress.Size = new System.Drawing.Size(225, 30);
+            this.tbHubAddress.TabIndex = 0;
+            this.tbHubAddress.TextChanged += new System.EventHandler(this.tbHubAddress_TextChanged);
+            // 
+            // lbHubStatus
+            // 
+            this.lbHubStatus.Location = new System.Drawing.Point(240, 34);
+            this.lbHubStatus.Name = "lbHubStatus";
+            this.lbHubStatus.Size = new System.Drawing.Size(165, 30);
+            this.lbHubStatus.TabIndex = 1;
+            this.lbHubStatus.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
             // gbxPort
             // 
@@ -749,6 +799,7 @@
             this.tabPage2.Controls.Add(this.gbxDrivers);
             this.tabPage2.Controls.Add(this.label13);
             this.tabPage2.Controls.Add(this.gbxPort);
+            this.tabPage2.Controls.Add(this.gbxHub);
             this.tabPage2.Location = new System.Drawing.Point(4, 33);
             this.tabPage2.Name = "tabPage2";
             this.tabPage2.Padding = new System.Windows.Forms.Padding(3);
@@ -775,6 +826,8 @@
             this.Load += new System.EventHandler(this.frmMenuComm_Load);
             this.gbxDrivers.ResumeLayout(false);
             this.gbxPort.ResumeLayout(false);
+            this.gbxHub.ResumeLayout(false);
+            this.gbxHub.PerformLayout();
             this.tabControl1.ResumeLayout(false);
             this.tabPage1.ResumeLayout(false);
             this.tabPage1.PerformLayout();
@@ -795,6 +848,10 @@
         private System.Windows.Forms.RadioButton rbAdapter3;
         private System.Windows.Forms.RadioButton rbAdapter2;
         private System.Windows.Forms.RadioButton rbAdapter4;
+        private System.Windows.Forms.RadioButton rbAdapter5;
+        private System.Windows.Forms.GroupBox gbxHub;
+        private System.Windows.Forms.TextBox tbHubAddress;
+        private System.Windows.Forms.Label lbHubStatus;
         private System.Windows.Forms.GroupBox gbxPort;
         private System.Windows.Forms.Button btnRefresh;
         private System.Windows.Forms.ComboBox cbComPort;

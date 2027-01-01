@@ -1129,11 +1129,27 @@ The module stops controlling until the update is done.</value>
   <data name="lgFwOlder" xml:space="preserve">
     <value>The file is older than the board's firmware.</value>
   </data>
+  <data name="lgModeNeedsIsobus" xml:space="preserve">
+    <value>Module {0} has ISOBUS firmware, but ISOBUS Mode is off. RateController can't control it.
+
+Turn on ISOBUS Mode in Options, or load the normal firmware.</value>
+  </data>
+  <data name="lgModeNeedsNormal" xml:space="preserve">
+    <value>Module {0} has normal firmware, but ISOBUS Mode is on. RateController can't control it.
+
+Turn off ISOBUS Mode in Options, or load the ISOBUS firmware.</value>
+  </data>
+  <data name="lgStateIsobusOff" xml:space="preserve">
+    <value>ISOBUS Mode off</value>
+  </data>
+  <data name="lgStateIsobusOn" xml:space="preserve">
+    <value>ISOBUS Mode on</value>
+  </data>
   <data name="lgFwToIsobus" xml:space="preserve">
-    <value>This file is the ISOBUS build. The board runs the normal build.</value>
+    <value>This changes the board from normal to ISOBUS firmware. Afterward, turn on ISOBUS Mode in Options.</value>
   </data>
   <data name="lgFwToNormal" xml:space="preserve">
-    <value>This file is the normal build. The board runs the ISOBUS build.</value>
+    <value>This changes the board from ISOBUS to normal firmware. Afterward, ISOBUS Mode in Options must be off.</value>
   </data>
   <data name="lgFwDateUnknown" xml:space="preserve">
     <value>The file's date is unknown.</value>

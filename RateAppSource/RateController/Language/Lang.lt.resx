@@ -1108,11 +1108,27 @@ Modulis nevaldo, kol atnaujinimas baigsis.</value>
   <data name="lgFwOlder" xml:space="preserve">
     <value>Failas senesnis nei plokštės programinė įranga.</value>
   </data>
+  <data name="lgModeNeedsIsobus" xml:space="preserve">
+    <value>Modulyje {0} yra ISOBUS programinė įranga, bet „ISOBUS Mode“ išjungta. RateController negali jo valdyti.
+
+Įjunkite „ISOBUS Mode“ puslapyje „Opcijos“ arba įkelkite įprastą programinę įrangą.</value>
+  </data>
+  <data name="lgModeNeedsNormal" xml:space="preserve">
+    <value>Modulyje {0} yra įprasta programinė įranga, bet „ISOBUS Mode“ įjungta. RateController negali jo valdyti.
+
+Išjunkite „ISOBUS Mode“ puslapyje „Opcijos“ arba įkelkite ISOBUS programinę įrangą.</value>
+  </data>
+  <data name="lgStateIsobusOff" xml:space="preserve">
+    <value>ISOBUS Mode išj.</value>
+  </data>
+  <data name="lgStateIsobusOn" xml:space="preserve">
+    <value>ISOBUS Mode įj.</value>
+  </data>
   <data name="lgFwToIsobus" xml:space="preserve">
-    <value>Šis failas yra ISOBUS versija. Plokštėje veikia įprasta versija.</value>
+    <value>Plokštės programinė įranga bus pakeista iš įprastos į ISOBUS. Po to įjunkite „ISOBUS Mode“ puslapyje „Opcijos“.</value>
   </data>
   <data name="lgFwToNormal" xml:space="preserve">
-    <value>Šis failas yra įprasta versija. Plokštėje veikia ISOBUS versija.</value>
+    <value>Plokštės programinė įranga bus pakeista iš ISOBUS į įprastą. Po to „ISOBUS Mode“ puslapyje „Opcijos“ turi būti išjungta.</value>
   </data>
   <data name="lgFwDateUnknown" xml:space="preserve">
     <value>Failo data nežinoma.</value>

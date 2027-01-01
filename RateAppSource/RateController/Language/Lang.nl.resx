@@ -1108,11 +1108,27 @@ De module regelt niet tot de update klaar is.</value>
   <data name="lgFwOlder" xml:space="preserve">
     <value>Het bestand is ouder dan de firmware van het board.</value>
   </data>
+  <data name="lgModeNeedsIsobus" xml:space="preserve">
+    <value>Module {0} heeft ISOBUS-firmware, maar 'ISOBUS Mode' staat uit. RateController kan de module niet aansturen.
+
+Zet 'ISOBUS Mode' aan bij 'opties' of laad de normale firmware.</value>
+  </data>
+  <data name="lgModeNeedsNormal" xml:space="preserve">
+    <value>Module {0} heeft normale firmware, maar 'ISOBUS Mode' staat aan. RateController kan de module niet aansturen.
+
+Zet 'ISOBUS Mode' uit bij 'opties' of laad de ISOBUS-firmware.</value>
+  </data>
+  <data name="lgStateIsobusOff" xml:space="preserve">
+    <value>ISOBUS Mode uit</value>
+  </data>
+  <data name="lgStateIsobusOn" xml:space="preserve">
+    <value>ISOBUS Mode aan</value>
+  </data>
   <data name="lgFwToIsobus" xml:space="preserve">
-    <value>Dit bestand is de ISOBUS-versie. Op het board draait de normale versie.</value>
+    <value>Dit zet het board om van normale naar ISOBUS-firmware. Zet daarna 'ISOBUS Mode' aan bij 'opties'.</value>
   </data>
   <data name="lgFwToNormal" xml:space="preserve">
-    <value>Dit bestand is de normale versie. Op het board draait de ISOBUS-versie.</value>
+    <value>Dit zet het board om van ISOBUS- naar normale firmware. Daarna moet 'ISOBUS Mode' bij 'opties' uit staan.</value>
   </data>
   <data name="lgFwDateUnknown" xml:space="preserve">
     <value>De datum van het bestand is onbekend.</value>

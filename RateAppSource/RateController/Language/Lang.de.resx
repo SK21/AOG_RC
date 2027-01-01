@@ -1109,11 +1109,27 @@ Das Modul regelt nicht, bis das Update fertig ist.</value>
   <data name="lgFwOlder" xml:space="preserve">
     <value>Die Datei ist älter als die Firmware der Platine.</value>
   </data>
+  <data name="lgModeNeedsIsobus" xml:space="preserve">
+    <value>Modul {0} hat ISOBUS-Firmware, aber „ISOBUS Mode“ ist aus. RateController kann es nicht steuern.
+
+„ISOBUS Mode“ unter „Optionen“ einschalten oder die normale Firmware laden.</value>
+  </data>
+  <data name="lgModeNeedsNormal" xml:space="preserve">
+    <value>Modul {0} hat normale Firmware, aber „ISOBUS Mode“ ist ein. RateController kann es nicht steuern.
+
+„ISOBUS Mode“ unter „Optionen“ ausschalten oder die ISOBUS-Firmware laden.</value>
+  </data>
+  <data name="lgStateIsobusOff" xml:space="preserve">
+    <value>ISOBUS Mode aus</value>
+  </data>
+  <data name="lgStateIsobusOn" xml:space="preserve">
+    <value>ISOBUS Mode ein</value>
+  </data>
   <data name="lgFwToIsobus" xml:space="preserve">
-    <value>Diese Datei ist die ISOBUS-Version. Auf der Platine läuft die normale Version.</value>
+    <value>Dies stellt die Platine von normaler auf ISOBUS-Firmware um. Danach „ISOBUS Mode“ unter „Optionen“ einschalten.</value>
   </data>
   <data name="lgFwToNormal" xml:space="preserve">
-    <value>Diese Datei ist die normale Version. Auf der Platine läuft die ISOBUS-Version.</value>
+    <value>Dies stellt die Platine von ISOBUS- auf normale Firmware um. Danach muss „ISOBUS Mode“ unter „Optionen“ ausgeschaltet sein.</value>
   </data>
   <data name="lgFwDateUnknown" xml:space="preserve">
     <value>Das Datum der Datei ist unbekannt.</value>

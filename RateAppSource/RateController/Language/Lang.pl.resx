@@ -1108,11 +1108,27 @@ Moduł nie steruje do końca aktualizacji.</value>
   <data name="lgFwOlder" xml:space="preserve">
     <value>Plik jest starszy niż oprogramowanie płytki.</value>
   </data>
+  <data name="lgModeNeedsIsobus" xml:space="preserve">
+    <value>Moduł {0} ma oprogramowanie ISOBUS, ale „ISOBUS Mode” jest wyłączony. RateController nie może nim sterować.
+
+Włącz „ISOBUS Mode” w „Opcje” lub wgraj standardowe oprogramowanie.</value>
+  </data>
+  <data name="lgModeNeedsNormal" xml:space="preserve">
+    <value>Moduł {0} ma standardowe oprogramowanie, ale „ISOBUS Mode” jest włączony. RateController nie może nim sterować.
+
+Wyłącz „ISOBUS Mode” w „Opcje” lub wgraj oprogramowanie ISOBUS.</value>
+  </data>
+  <data name="lgStateIsobusOff" xml:space="preserve">
+    <value>ISOBUS Mode wył.</value>
+  </data>
+  <data name="lgStateIsobusOn" xml:space="preserve">
+    <value>ISOBUS Mode wł.</value>
+  </data>
   <data name="lgFwToIsobus" xml:space="preserve">
-    <value>Ten plik to wersja ISOBUS. Na płytce działa wersja standardowa.</value>
+    <value>To zmieni oprogramowanie płytki ze standardowego na ISOBUS. Następnie włącz „ISOBUS Mode” w „Opcje”.</value>
   </data>
   <data name="lgFwToNormal" xml:space="preserve">
-    <value>Ten plik to wersja standardowa. Na płytce działa wersja ISOBUS.</value>
+    <value>To zmieni oprogramowanie płytki z ISOBUS na standardowe. Następnie „ISOBUS Mode” w „Opcje” musi być wyłączony.</value>
   </data>
   <data name="lgFwDateUnknown" xml:space="preserve">
     <value>Data pliku jest nieznana.</value>

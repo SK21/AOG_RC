@@ -1108,11 +1108,27 @@ Le module ne régule plus jusqu'à la fin de la mise à jour.</value>
   <data name="lgFwOlder" xml:space="preserve">
     <value>Le fichier est plus ancien que le firmware de la carte.</value>
   </data>
+  <data name="lgModeNeedsIsobus" xml:space="preserve">
+    <value>Le module {0} a le firmware ISOBUS, mais « ISOBUS Mode » est désactivé. RateController ne peut pas le commander.
+
+Activez « ISOBUS Mode » dans « Options » ou chargez le firmware normal.</value>
+  </data>
+  <data name="lgModeNeedsNormal" xml:space="preserve">
+    <value>Le module {0} a le firmware normal, mais « ISOBUS Mode » est activé. RateController ne peut pas le commander.
+
+Désactivez « ISOBUS Mode » dans « Options » ou chargez le firmware ISOBUS.</value>
+  </data>
+  <data name="lgStateIsobusOff" xml:space="preserve">
+    <value>ISOBUS Mode : non</value>
+  </data>
+  <data name="lgStateIsobusOn" xml:space="preserve">
+    <value>ISOBUS Mode : oui</value>
+  </data>
   <data name="lgFwToIsobus" xml:space="preserve">
-    <value>Ce fichier est la version ISOBUS. La carte utilise la version normale.</value>
+    <value>La carte passe du firmware normal au firmware ISOBUS. Activez ensuite « ISOBUS Mode » dans « Options ».</value>
   </data>
   <data name="lgFwToNormal" xml:space="preserve">
-    <value>Ce fichier est la version normale. La carte utilise la version ISOBUS.</value>
+    <value>La carte passe du firmware ISOBUS au firmware normal. Ensuite, « ISOBUS Mode » doit être désactivé dans « Options ».</value>
   </data>
   <data name="lgFwDateUnknown" xml:space="preserve">
     <value>La date du fichier est inconnue.</value>

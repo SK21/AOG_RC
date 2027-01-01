@@ -28,7 +28,7 @@ AOG_RC/
 Windows application for agricultural rate control. Communicates with:
 - Rate control modules via UDP (Ethernet or WiFi)
 - Teensy 4.1 modules over CAN, through the app's own CAN link (`CanBridgeComm` +
-  `CanFrameTranslator`; SLCAN, InnoMaker USB2CAN, PCAN, candleLight). The separate IsobusGateway (C++) was
+  `CanFrameTranslator`; SLCAN, InnoMaker USB2CAN, PCAN, candleLight, CAN hub). The separate IsobusGateway (C++) was
   replaced by this in Feb 2026 and is no longer used.
 
 ## UDP Protocol Summary
@@ -91,6 +91,13 @@ Each UDP PGN above maps to one or more 8-byte Proprietary-B frames (PF=0xFF):
   found, one program at a time, reopened by itself after a replug (the other drivers don't do that).
 - `Send()` only queues: a write waits up to 100 ms when nothing on the bus answers, and RC sends from the UI thread.
 - Design: `Design Docs\CandleLight_CAN_Design.md`.
+
+### CAN hub (Dec 31, 2026)
+- `CanHubInterface`: CAN over TCP (Proemion byte command protocol) to a hub such as gunicsba's can-tcp-hub, so RC, the VT and
+  AOG-TaskController share one adapter. Address in `Props.CanHubAddress` (default `127.0.0.1:30000`).
+- `Open()` succeeds with any valid address and connects in the background, tried every second: the hub may start after RC.
+  `CanBridgeComm.AdapterOpen` tells whether the hub is there.
+- Design: `Design Docs\CAN_Hub_Driver_Design.md`.
 
 ### Board identity and new boards (ID 25)
 - Boards are identified by MAC. App: `PGN32403` is the board list keyed by MAC (`BoardsAt`, `AnyLiveAt`, `NewBoards`, `Accepted`, `Rejected`, `DuplicateID`); live = heard within 5 s.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds both RCteensy release hex files from the sketch as committed. Run from Git Bash.
 #   RCteensy.ino.hex     normal build (ISOBUS_ENABLED 0, as in the repo)
-#   RCteensy_ISOBUS.hex  ISOBUS build (a temporary copy of the sketch with ISOBUS_ENABLED 1)
+#   RCteensy.ino_Isobus.hex  ISOBUS build (a temporary copy of the sketch with ISOBUS_ENABLED 1)
 # The working copy is not changed. The ISOBUS build needs the AgIsoStack library (make_lib.sh).
 # Usually started from BuildRelease.bat in the Teensy Rate folder.
 #
@@ -24,7 +24,7 @@ fi
 
 ARDUINO="/c/Program Files (x86)/Arduino/arduino_debug.exe"
 OBJCOPY="/c/Program Files (x86)/Arduino/hardware/tools/arm/bin/arm-none-eabi-objcopy.exe"
-BOARD="teensy:avr:teensy41:usb=serial,speed=600,opt=oslto"
+BOARD="teensy:avr:teensy41:usb=serial,speed=450,opt=oslto"
 PREFS="$LOCALAPPDATA/Arduino15/preferences.txt"
 
 fail() { echo "build_release: $*"; exit 1; }
@@ -44,7 +44,7 @@ INSTALLED=$(grep '^sentence=' "$LIB/library.properties" 2>/dev/null | tr -d '\r'
 # only this script's files: a failed build must not leave an older hex looking current
 mkdir -p "$OUT"
 WORK="$OUT/work"
-rm -f "$OUT/RCteensy.ino.hex" "$OUT/RCteensy_ISOBUS.hex" "$OUT/normal.log" "$OUT/isobus.log"
+rm -f "$OUT/RCteensy.ino.hex" "$OUT/RCteensy.ino_Isobus.hex" "$OUT/normal.log" "$OUT/isobus.log"
 rm -rf "$WORK"
 
 # build <sketch .ino> <build folder> <log>: true when a hex came out. arduino-builder sometimes
@@ -83,15 +83,15 @@ cp "$SKETCH"/*.ino "$SKETCH"/*.h "$SKETCH"/*.c "$SKETCH"/*.cpp "$COPY/"
 sed -i 's/^#define ISOBUS_ENABLED 0/#define ISOBUS_ENABLED 1/' "$COPY/RCteensy.ino"
 grep -q '^#define ISOBUS_ENABLED 1' "$COPY/RCteensy.ino" || fail "could not set ISOBUS_ENABLED 1 in the copy"
 build "$COPY/RCteensy.ino" "$WORK/isobus_build" "$OUT/isobus.log" || fail "ISOBUS build failed"
-cp "$WORK/isobus_build/RCteensy.ino.hex" "$OUT/RCteensy_ISOBUS.hex"
+cp "$WORK/isobus_build/RCteensy.ino.hex" "$OUT/RCteensy.ino_Isobus.hex"
 
 # each file must carry its own build flag
 [ "$(tag_flags "$OUT/RCteensy.ino.hex")" = "0" ] || fail "RCteensy.ino.hex: firmware tag build flags are not 0"
-[ "$(tag_flags "$OUT/RCteensy_ISOBUS.hex")" = "1" ] || fail "RCteensy_ISOBUS.hex: firmware tag build flags are not 1"
+[ "$(tag_flags "$OUT/RCteensy.ino_Isobus.hex")" = "1" ] || fail "RCteensy.ino_Isobus.hex: firmware tag build flags are not 1"
 
 echo
-for f in RCteensy.ino.hex RCteensy_ISOBUS.hex; do
-	log="$OUT/normal.log"; [ "$f" = "RCteensy_ISOBUS.hex" ] && log="$OUT/isobus.log"
+for f in RCteensy.ino.hex RCteensy.ino_Isobus.hex; do
+	log="$OUT/normal.log"; [ "$f" = "RCteensy.ino_Isobus.hex" ] && log="$OUT/isobus.log"
 	echo "$f"
 	grep -a -E '^ *(FLASH|RAM1|RAM2):' "$log" | sed 's/^/  /'
 	echo "  SHA256 $(sha256sum "$OUT/$f" | cut -d' ' -f1)"

@@ -160,6 +160,7 @@
     <Compile Include="Classes\ArrivalTimer.cs" />
     <Compile Include="Classes\Can\CanBridgeComm.cs" />
     <Compile Include="Classes\Can\CandleLightInterface.cs" />
+    <Compile Include="Classes\Can\CanHubInterface.cs" />
     <Compile Include="Classes\Can\CanFrameTranslator.cs" />
     <Compile Include="Classes\Can\ICanInterface.cs" />
     <Compile Include="Classes\Can\InnoMakerInterface.cs" />
@@ -786,6 +787,10 @@
       <Link>Firmware\RCteensy.ino.hex</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="..\..\Modules\Teensy Rate\RCteensy.ino_Isobus.hex">
+      <Link>Firmware\RCteensy.ino_Isobus.hex</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="InnoMakerUsb2CanLib.dll">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
@@ -863,6 +868,9 @@
       <DesignTimeSharedInput>True</DesignTimeSharedInput>
     </Compile>
     <None Include="ISOBUS Board Manual.pdf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="Quick Start Guide.pdf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="RateController User Manual.pdf">

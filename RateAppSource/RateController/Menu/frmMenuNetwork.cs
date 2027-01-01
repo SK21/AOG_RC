@@ -448,6 +448,11 @@ namespace RateController.Menu
                     {
                         rows.Add(BoardRow(Brd, id.ToString(), string.Format(Lang.lgStateOtherNetwork, Brd.Network), Color.Blue));
                     }
+                    else if (Brd.ModeMismatch)
+                    {
+                        // connected, but it can't be controlled in the app's mode
+                        rows.Add(BoardRow(Brd, id.ToString(), Props.IsobusMode ? Lang.lgStateIsobusOn : Lang.lgStateIsobusOff, Color.Red));
+                    }
                     else
                     {
                         rows.Add(BoardRow(Brd, id.ToString(), Lang.lgConnected, lvBoards.ForeColor));

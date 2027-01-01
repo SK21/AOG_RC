@@ -44,6 +44,9 @@ namespace RateController.Classes.Can
         /// <summary>True if CAN adapter is open and at least one frame received within 4 seconds.</summary>
         public bool CanAdapterConnected => _running && (DateTime.Now - _lastFrameTime).TotalSeconds < 4;
 
+        /// <summary>True if the driver has its adapter (or CAN hub) open. A CAN hub that isn't running yet: false.</summary>
+        public bool AdapterOpen => _running && _can != null && _can.IsOpen;
+
         /// <summary>True if PGN 32400 or 32401 assembled within the last 2 seconds.</summary>
         public bool ModuleDataReceiving => (DateTime.Now - _lastModuleDataTime).TotalSeconds < 2;
 
@@ -72,6 +75,10 @@ namespace RateController.Classes.Can
                         break;
                     case CanDriver.CandleLight:
                         _can = new CandleLightInterface();
+                        break;
+                    case CanDriver.CanHub:
+                        _can = new CanHubInterface();
+                        port = Props.CanHubAddress;
                         break;
                     default:
                         _can = new SlcanInterface();
@@ -107,7 +114,7 @@ namespace RateController.Classes.Can
         }
 
         // the COM port only applies to SLCAN; InnoMaker uses its device setting, PCAN is fixed to USBBUS1,
-        // candleLight uses the first adapter found
+        // candleLight uses the first adapter found, a CAN hub has its own address
         private static string PortText(CanDriver driver, string port)
         {
             switch (driver)
@@ -115,6 +122,7 @@ namespace RateController.Classes.Can
                 case CanDriver.InnoMaker: return "CAN" + Props.InnoMakerDevice;
                 case CanDriver.PCAN: return "PCAN_USBBUS1";
                 case CanDriver.CandleLight: return "first adapter";
+                case CanDriver.CanHub: return Props.CanHubAddress;
                 default: return port;
             }
         }

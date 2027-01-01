@@ -1,4 +1,5 @@
 ﻿using RateController.Classes;
+using RateController.Classes.Can;
 using RateController.Forms;
 using RateController.Language;
 using RateController.PGNs;
@@ -127,6 +128,19 @@ namespace RateController.Menu
 
         private void btnOK_Click(object sender, System.EventArgs e)
         {
+            // nothing is saved with an address that can't work; another driver keeps the hub address as it was
+            if (!rbAdapter5.Checked || CanHubInterface.TryParseAddress(tbHubAddress.Text, out _, out _))
+            {
+                SaveSettings();
+            }
+            else
+            {
+                Props.ShowMessage("The hub address isn't valid. Example: " + CanHubInterface.DefaultAddress, "Config", 10000);
+            }
+        }
+
+        private void SaveSettings()
+        {
             // Ethernet settings
             if (cbEthernet.SelectedItem is AdapterItem Adapter) Core.UDPmodules.NetworkEP = Adapter.IP;
 
@@ -146,6 +160,13 @@ namespace RateController.Menu
             {
                 if (Props.CurrentCanDriver != CanDriver.CandleLight) CanSettingsChanged = true;
                 Props.CurrentCanDriver = CanDriver.CandleLight;
+            }
+            else if (rbAdapter5.Checked)
+            {
+                string HubAddress = tbHubAddress.Text.Trim();
+                if (Props.CurrentCanDriver != CanDriver.CanHub || Props.CanHubAddress != HubAddress) CanSettingsChanged = true;
+                Props.CurrentCanDriver = CanDriver.CanHub;
+                Props.CanHubAddress = HubAddress;
             }
             else
             {
@@ -195,6 +216,7 @@ namespace RateController.Menu
                 {
                     case 1:
                         Mes = "CanBus enabled.";
+                        if (Props.CurrentCanDriver == CanDriver.CanHub) Mes += " Connecting to the CAN hub at " + Props.CanHubAddress + ".";
                         break;
 
                     case 3:
@@ -1069,6 +1091,11 @@ namespace RateController.Menu
             }
         }
 
+        private void tbHubAddress_TextChanged(object sender, EventArgs e)
+        {
+            SetButtons(true);
+        }
+
         private void cbComPort_SelectedIndexChanged(object sender, EventArgs e)
         {
             SetButtons(true);
@@ -1202,8 +1229,14 @@ namespace RateController.Menu
             {
                 SetButtons(true);
                 RefreshComPorts();
-                gbxPort.Enabled = rbAdapter1.Checked || rbAdapter2.Checked; // SLCAN: COM port, InnoMaker: device
+                EnableDriverSettings();
             }
+        }
+
+        private void EnableDriverSettings()
+        {
+            gbxPort.Enabled = rbAdapter1.Checked || rbAdapter2.Checked; // SLCAN: COM port, InnoMaker: device
+            gbxHub.Enabled = rbAdapter5.Checked;
         }
 
         // InnoMaker ports are separate USB devices: CAN0 (or a USB2CAN-Cable), CAN1 (the X2's second port), ...
@@ -1385,6 +1418,18 @@ namespace RateController.Menu
                 lbConnected.Image = Properties.Resources.Off;
                 lbDriverFound.Image = Properties.Resources.Off;
             }
+            ShowHubStatus();
+        }
+
+        // the hub is a separate program that may start after RC, so say when RC is still waiting for it
+        private void ShowHubStatus()
+        {
+            string Status = "";
+            if (Core.CanBridgeComm != null && Props.CanEnabled && Props.CurrentCanDriver == CanDriver.CanHub)
+            {
+                Status = Core.CanBridgeComm.AdapterOpen ? "Connected" : "Waiting for hub";
+            }
+            lbHubStatus.Text = Status;
         }
 
         private void UpdateForm()
@@ -1420,6 +1465,10 @@ namespace RateController.Menu
                         rbAdapter4.Checked = true;
                         break;
 
+                    case CanDriver.CanHub:
+                        rbAdapter5.Checked = true;
+                        break;
+
                     default:
                         rbAdapter1.Checked = true;  // SLCAN
                         break;
@@ -1435,8 +1484,10 @@ namespace RateController.Menu
                     rbPcWifi.Checked = true;
                 }
 
+                tbHubAddress.Text = Props.CanHubAddress;
                 RefreshComPorts();
-                gbxPort.Enabled = rbAdapter1.Checked || rbAdapter2.Checked; // SLCAN: COM port, InnoMaker: device
+                EnableDriverSettings();
+                ShowHubStatus();
             }
             catch (Exception ex)
             {

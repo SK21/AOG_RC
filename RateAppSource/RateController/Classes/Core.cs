@@ -447,6 +447,36 @@ namespace RateController.Classes
 
         public static void MoveNetworkAsked(ulong MAC) => cMoveAsked.Add(MAC);
 
+        // A board with a module whose firmware doesn't go with the app's mode (BoardInfo.ModeMismatch): it looks
+        // connected but can't be controlled, so the main form says so (frmMainBase.CheckFirmwareMode). Once per board
+        // per session, and again when the board was right in between.
+        private static readonly HashSet<ulong> cMismatchTold = new HashSet<ulong>();
+
+        public static BoardInfo MismatchedBoard()
+        {
+            BoardInfo Result = null;
+            if (!HoldingPrompts() && !HasPendingBoards && FirmwareUpdate == null)
+            {
+                for (int id = 0; id < Props.MaxModules; id++)
+                {
+                    foreach (BoardInfo Brd in ModulesBoardID.BoardsAt(id))
+                    {
+                        if (!Brd.ModeMismatch)
+                        {
+                            cMismatchTold.Remove(Brd.MAC);
+                        }
+                        else if (Result == null && !cMismatchTold.Contains(Brd.MAC))
+                        {
+                            Result = Brd;
+                        }
+                    }
+                }
+            }
+            return Result;
+        }
+
+        public static void MismatchTold(ulong MAC) => cMismatchTold.Add(MAC);
+
         // One install, one board, with firmware too old for this app (frmMain.CheckOldFirmware):
         // offer the firmware update, after which the board comes back as a new board and the new
         // board setup prompt takes over. Ethernet only, no other board, once per module per

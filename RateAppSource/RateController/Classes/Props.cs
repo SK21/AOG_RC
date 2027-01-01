@@ -17,7 +17,7 @@ namespace RateController.Classes
     { ControlledUPM, ConstantUPM, DocumentApplied, DocumentTarget, DocumentAppliedManual }
 
     public enum CanDriver
-    { SLCAN, InnoMaker, PCAN, CandleLight }
+    { SLCAN, InnoMaker, PCAN, CandleLight, CanHub }
 
     public enum ControlTypeEnum
     { Valve, ComboClose, Motor, MotorWeights, Fan, ComboCloseTimed }
@@ -89,6 +89,7 @@ namespace RateController.Classes
         private static string cAppPropsFileName = "";
         private static string cAppVersion = "5.0.0";
         private static bool cCanEnabled = false;
+        private static string cCanHubAddress = Can.CanHubInterface.DefaultAddress;
         private static string cCanPort = "COM7";
         private static bool cCompactDisplay = false;
         private static CanDriver cCurrentCanDriver = CanDriver.SLCAN;
@@ -181,6 +182,20 @@ namespace RateController.Classes
             {
                 cCanEnabled = value;
                 SetAppProp("CanEnabled", cCanEnabled.ToString());
+            }
+        }
+
+        // the CAN hub's host name or IP address, with an optional :port
+        public static string CanHubAddress
+        {
+            get { return cCanHubAddress; }
+            set
+            {
+                if (cCanHubAddress != value)
+                {
+                    cCanHubAddress = value;
+                    SetAppProp("CanHubAddress", cCanHubAddress);
+                }
             }
         }
 
@@ -1470,6 +1485,8 @@ namespace RateController.Classes
             cShowCanDiagnostics = bool.TryParse(GetAppProp("CanDiagnostics"), out bool di) ? di : false;
             string port = GetAppProp("CanPort");
             cCanPort = string.IsNullOrEmpty(port) ? "COM7" : port;
+            string hub = GetAppProp("CanHubAddress");
+            cCanHubAddress = string.IsNullOrEmpty(hub) ? Can.CanHubInterface.DefaultAddress : hub;
             cInnoMakerDevice = int.TryParse(GetAppProp("InnoMakerDevice"), out int imd) && imd >= 0 ? imd : 0;
             cMasterMaintained = bool.TryParse(GetAppProp("MasterMaintained"), out bool mm) ? mm : false;
             cLogPID = bool.TryParse(GetAppProp("LogPID"), out bool lp) ? lp : false;

@@ -71,7 +71,7 @@ namespace RateController.Forms
             base.WndProc(ref m);
         }
 
-        /// <summary>The board prompts (new board setup, other network, old firmware), every second call: call it
+        /// <summary>The board prompts (new board setup, other network, old firmware, firmware and mode), every second call: call it
         /// from a 500 ms timer.</summary>
         protected void CheckBoards()
         {
@@ -81,6 +81,43 @@ namespace RateController.Forms
                 CheckNewBoardSetup();
                 CheckBoardNetworks();
                 CheckOldFirmware();
+                CheckFirmwareMode();
+            }
+        }
+
+        // a board with ISOBUS firmware while ISOBUS mode is off, or the other way around: it looks connected but
+        // nothing works. Stays open until the user presses OK. Only a notice, nothing is changed or blocked.
+        private void CheckFirmwareMode()
+        {
+            if (!cSetupPromptOpen && !Application.OpenForms.OfType<frmFirmwareUpdate>().Any())
+            {
+                PGNs.BoardInfo Brd = Core.MismatchedBoard();
+                frmMenu Menu = Application.OpenForms.OfType<frmMenu>().FirstOrDefault();
+
+                // with unsaved module page edits it is shown once they are saved or cancelled
+                if (Brd != null && (Menu == null || !Menu.AnyPageEdited()))
+                {
+                    cSetupPromptOpen = true;
+                    try
+                    {
+                        Core.MismatchTold(Brd.MAC);
+                        string Msg = string.Format(Brd.IsIsobus ? Lang.lgModeNeedsIsobus : Lang.lgModeNeedsNormal, Brd.ID);
+                        Props.WriteActivityLog(Msg.Replace("\r\n", " ").Replace("\n", " "));
+                        using (var Hlp = new frmMsgBox(Msg.Replace("\r\n", "\n"), "Boards", false, false))
+                        {
+                            Hlp.TopMost = true;
+                            Hlp.ShowDialog();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Props.WriteErrorLog("frmMain/CheckFirmwareMode: " + ex.Message);
+                    }
+                    finally
+                    {
+                        cSetupPromptOpen = false;
+                    }
+                }
             }
         }
 
