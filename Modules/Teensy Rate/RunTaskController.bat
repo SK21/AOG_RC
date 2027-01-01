@@ -3,11 +3,11 @@ rem Runs AOG-TaskController (the ISOBUS Task Controller) on the PCAN-USB adapter
 rem output in this window and a log file. Double-click to run; Ctrl+C stops it.
 rem The PCAN channel can be shared: the RC app can stay connected on the same adapter.
 rem   RunTaskController.bat [path to AOG-TaskController.exe]
-rem Default exe: F:\Documents\GitHub\AOG-TaskController\build-pcan\AOG-TaskController.exe
+rem Default exe: F:\Documents\GitHub\AOG\AOG-TaskController\build\AOG-TaskController.exe
 rem Logs: %APPDATA%\AOG-TaskController\logs (the path is shown when it stops; the folder isn't opened).
 setlocal
 
-set "EXE=F:\Documents\GitHub\AOG-TaskController\build-pcan\AOG-TaskController.exe"
+set "EXE=F:\Documents\GitHub\AOG\AOG-TaskController\build\AOG-TaskController.exe"
 if not "%~1"=="" set "EXE=%~f1"
 if not exist "%EXE%" (
 	echo AOG-TaskController.exe not found:

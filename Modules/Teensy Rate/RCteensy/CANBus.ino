@@ -3,7 +3,7 @@
 // #define CANBUS_DEBUG
 
 // CANBus.ino - ISOBUS CAN communication for Teensy 4.1
-// Uses FlexCAN_T4 library (built-in for Teensy 4.x)
+// Normal build: FlexCAN_T4 from src/FlexCAN_T4. ISOBUS build: the copy inside AgIsoStack.
 // CAN1 pins: TX=22, RX=23 (connected to MCP2562-E/P transceiver)
 
 #if ISOBUS_ENABLED
