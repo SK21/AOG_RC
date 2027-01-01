@@ -40,91 +40,128 @@ namespace RateController.Classes
     //   PWM          - resulting valve PWM (signed)
     //   Samples      - pulse samples used in the median this loop (time-window filter; low = low flow / fewer samples)
     //   InoID        - firmware build id that produced the row (e.g. 25066); identifies the exact firmware
+    //
+    // Always on: PGN 32500 bit 5 asks every module for PGN 32402. A file is opened when the first sample
+    // arrives, so a run without PID data leaves no file. Core's timer calls FlushIfDue, Close runs on exit.
+    // A new file starts at MaxFileBytes, and the oldest files are deleted to stay under MaxFolderBytes.
     public class PidLogger
     {
+        private const int FlushSeconds = 5;
+        private const long MaxFileBytes = 20000000;     // about 300,000 rows, opens whole in Excel
+        private const long MaxFolderBytes = 200000000;
+        private const int RetrySeconds = 60;
         private readonly object cLock = new object();
-        private string cFilePath;
-        private bool cRunning;
+        private DateTime cLastFlush = DateTime.Now;
+        private DateTime cNextOpen = DateTime.MinValue;
         private StreamWriter cWriter;
 
-        public string FilePath
-        { get { return cFilePath; } }
+        public static string Folder
+        { get { return Path.Combine(Props.DataFolder, "PIDLogs"); } }
 
-        public bool IsRunning
-        { get { return cRunning; } }
+        /// <summary>Closes the file. The next sample opens a new one.</summary>
+        public void Close()
+        {
+            lock (cLock)
+            {
+                try
+                {
+                    cWriter?.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    Props.WriteErrorLog("PidLogger/Close " + ex.Message);
+                }
+                cWriter = null;
+            }
+        }
+
+        public void Flush()
+        {
+            lock (cLock)
+            {
+                try
+                {
+                    cLastFlush = DateTime.Now;
+                    cWriter?.Flush();
+                }
+                catch (Exception ex)
+                {
+                    Fail("Flush", ex);
+                }
+            }
+        }
+
+        /// <summary>Core's 1 s timer: writes to the file every FlushSeconds.</summary>
+        public void FlushIfDue()
+        {
+            if (Math.Abs((DateTime.Now - cLastFlush).TotalSeconds) >= FlushSeconds) Flush();
+        }
 
         public void Log(PidLogSample s)
         {
             lock (cLock)
             {
-                if (cRunning && cWriter != null)
+                try
                 {
-                    try
-                    {
-                        cWriter.WriteLine(string.Join(",",
-                            s.PCTime.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture),
-                            s.ModuleMillis.ToString(CultureInfo.InvariantCulture),
-                            s.ModuleID.ToString(CultureInfo.InvariantCulture),
-                            s.SensorID.ToString(CultureInfo.InvariantCulture),
-                            s.Target.ToString("0.###", CultureInfo.InvariantCulture),
-                            s.Applied.ToString("0.###", CultureInfo.InvariantCulture),
-                            s.Error.ToString("0.###", CultureInfo.InvariantCulture),
-                            s.Integral.ToString("0.#", CultureInfo.InvariantCulture),
-                            s.Change.ToString("0.###", CultureInfo.InvariantCulture),
-                            s.PWM.ToString("0.###", CultureInfo.InvariantCulture),
-                            s.Samples.ToString(CultureInfo.InvariantCulture),
-                            s.InoID.ToString(CultureInfo.InvariantCulture)));
-                    }
-                    catch (Exception ex)
-                    {
-                        Props.WriteErrorLog("PidLogger/Log " + ex.Message);
-                    }
+                    if (cWriter != null && cWriter.BaseStream.Length >= MaxFileBytes) Close();
+                    if (cWriter == null && DateTime.Now >= cNextOpen) Open();
+
+                    cWriter?.WriteLine(string.Join(",",
+                        s.PCTime.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture),
+                        s.ModuleMillis.ToString(CultureInfo.InvariantCulture),
+                        s.ModuleID.ToString(CultureInfo.InvariantCulture),
+                        s.SensorID.ToString(CultureInfo.InvariantCulture),
+                        s.Target.ToString("0.###", CultureInfo.InvariantCulture),
+                        s.Applied.ToString("0.###", CultureInfo.InvariantCulture),
+                        s.Error.ToString("0.###", CultureInfo.InvariantCulture),
+                        s.Integral.ToString("0.#", CultureInfo.InvariantCulture),
+                        s.Change.ToString("0.###", CultureInfo.InvariantCulture),
+                        s.PWM.ToString("0.###", CultureInfo.InvariantCulture),
+                        s.Samples.ToString(CultureInfo.InvariantCulture),
+                        s.InoID.ToString(CultureInfo.InvariantCulture)));
+                }
+                catch (Exception ex)
+                {
+                    Fail("Log", ex);
                 }
             }
         }
 
-        public void Start()
+        // samples arrive several times a second: one error, then wait before trying a new file
+        private void Fail(string Where, Exception ex)
         {
-            lock (cLock)
-            {
-                if (!cRunning)
-                {
-                    try
-                    {
-                        string folder = Path.Combine(Props.DataFolder, "PIDLogs");
-                        if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
-
-                        cFilePath = Path.Combine(folder, "PIDlog_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".csv");
-                        cWriter = new StreamWriter(cFilePath, false) { AutoFlush = true };
-                        cWriter.WriteLine("PCTime,ModuleMillis,ModuleID,SensorID,Target,Applied,Error,Integral,Change,PWM,Samples,InoID");
-                        cRunning = true;
-                    }
-                    catch (Exception ex)
-                    {
-                        Props.WriteErrorLog("PidLogger/Start " + ex.Message);
-                    }
-                }
-            }
+            Props.WriteErrorLog("PidLogger/" + Where + " " + ex.Message);
+            cNextOpen = DateTime.Now.AddSeconds(RetrySeconds);
+            Close();
         }
 
-        public void Stop()
+        private void Open()
         {
-            lock (cLock)
+            Directory.CreateDirectory(Folder);
+            DeleteOldest();
+            string Name = "PIDlog_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".csv";
+            cWriter = new StreamWriter(Path.Combine(Folder, Name), false);
+            cWriter.WriteLine("PCTime,ModuleMillis,ModuleID,SensorID,Target,Applied,Error,Integral,Change,PWM,Samples,InoID");
+        }
+
+        // makes room for a full new file; names sort by date
+        private void DeleteOldest()
+        {
+            try
             {
-                if (cRunning)
+                FileInfo[] Files = new DirectoryInfo(Folder).GetFiles("PIDlog_*.csv");
+                Array.Sort(Files, (a, b) => string.CompareOrdinal(b.Name, a.Name));
+                long Total = MaxFileBytes;
+                foreach (FileInfo F in Files)
                 {
-                    try
-                    {
-                        cWriter?.Flush();
-                        cWriter?.Dispose();
-                    }
-                    catch (Exception ex)
-                    {
-                        Props.WriteErrorLog("PidLogger/Stop " + ex.Message);
-                    }
-                    cWriter = null;
-                    cRunning = false;
+                    Total += F.Length;
+                    if (Total > MaxFolderBytes) F.Delete();
                 }
+            }
+            catch (Exception ex)
+            {
+                // a file open in another program: try again at the next new file
+                Props.WriteErrorLog("PidLogger/DeleteOldest " + ex.Message);
             }
         }
     }

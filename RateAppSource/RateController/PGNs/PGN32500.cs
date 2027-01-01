@@ -112,7 +112,7 @@ namespace RateController.PGNs
                 if (Prod.EraseAccumulatedUnits) cData[9] |= (byte)CommandPGN32500.ResetQuantity;
                 Prod.EraseAccumulatedUnits = false;
 
-                if (Props.LogPID) cData[9] |= (byte)CommandPGN32500.PidLoggingOn;
+                cData[9] |= (byte)CommandPGN32500.PidLoggingOn;     // always on, PidLogger
 
                 if (Props.RateCalibrationOn && Core.Products.CalibrationOnModule(Prod.ModuleID))
                 {

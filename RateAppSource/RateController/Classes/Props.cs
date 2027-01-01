@@ -83,7 +83,7 @@ namespace RateController.Classes
             Lang.lgTramLeft,Lang.lgGeoStop,Lang.lgSwitch, Lang.lgNone,Lang.lgInvert_Master,Lang.lgBypass,Lang.lgFlowMaster,Lang.lgInvert_FlowMaster};
 
         private static string cActivityFileName = "";
-        private static string cAppDate = "31-Dec-2026";
+        private static string cAppDate = "01-Jan-2027";
         private static string cAppName = "RateController";
         private static SortedDictionary<string, string> cAppProps = new SortedDictionary<string, string>();
         private static string cAppPropsFileName = "";
@@ -100,7 +100,6 @@ namespace RateController.Classes
         private static int cDefaultProduct;
         private static string cErrorsFileName = "";
         private static bool cIsobusMode = false;       // RC ISOBUS mode, read once at start-up (StartMode)
-        private static bool cLogPID = false;
         private static bool cModeRead = false;
         private static bool cMapPreview = false;
         private static bool cMasterMaintained = false;
@@ -348,20 +347,6 @@ namespace RateController.Classes
             {
                 if (cJobCollector == null) cJobCollector = new clsJobDataCollector();
                 return cJobCollector;
-            }
-        }
-
-        public static bool LogPID
-        {
-            // whether module PID diagnostics (PGN 32402) are being recorded
-            get { return cLogPID; }
-            set
-            {
-                if (cLogPID != value)
-                {
-                    cLogPID = value;
-                    SetAppProp("LogPID", cLogPID.ToString());
-                }
             }
         }
 
@@ -1489,7 +1474,6 @@ namespace RateController.Classes
             cCanHubAddress = string.IsNullOrEmpty(hub) ? Can.CanHubInterface.DefaultAddress : hub;
             cInnoMakerDevice = int.TryParse(GetAppProp("InnoMakerDevice"), out int imd) && imd >= 0 ? imd : 0;
             cMasterMaintained = bool.TryParse(GetAppProp("MasterMaintained"), out bool mm) ? mm : false;
-            cLogPID = bool.TryParse(GetAppProp("LogPID"), out bool lp) ? lp : false;
         }
 
         public static bool OpenFile(string FileName, bool IsNew = false)

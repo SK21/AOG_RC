@@ -12,7 +12,6 @@ namespace RateController.Menu
     {
         private string AppURL = "https://github.com/SK21/AOG_RC";
         private int cModuleID;
-        private bool FreezeUpdate;
         private frmMenu MainMenu;
         private string PCBsetupURL = "https://github.com/SK21/PCBsetup";
         private string PCBsURL = "https://github.com/AgOpenGPS-Official/Rate_Control";
@@ -52,20 +51,6 @@ namespace RateController.Menu
             {
                 cModuleID++;
                 UpdateForm();
-            }
-        }
-
-        private void btnStart_Click(object sender, EventArgs e)
-        {
-            if (FreezeUpdate)
-            {
-                FreezeUpdate = false;
-                btnStart.Image = Properties.Resources.Pause;
-            }
-            else
-            {
-                FreezeUpdate = true;
-                btnStart.Image = Properties.Resources.Start;
             }
         }
 
@@ -154,13 +139,8 @@ namespace RateController.Menu
             lbAppVersion.Font = new System.Drawing.Font("Tahoma", 14, System.Drawing.FontStyle.Bold);
             lbDate.Font = new System.Drawing.Font("Tahoma", 14, System.Drawing.FontStyle.Bold);
             lbFile.Font = new System.Drawing.Font("Tahoma", 14, System.Drawing.FontStyle.Bold);
-            lbLon.Font = new System.Drawing.Font("Tahoma", 14, System.Drawing.FontStyle.Bold);
-            lbLat.Font = new System.Drawing.Font("Tahoma", 14, System.Drawing.FontStyle.Bold);
             ModuleIndicator.BackColor = this.BackColor;
             cModuleID = Core.ModulesStatus.ConnectedModuleOr(Core.Products.Item(Props.CurrentProduct).ModuleID);
-
-            // reflect persisted state; setting Checked fires CheckedChanged, which syncs PidLogger
-            ckPidLog.Checked = Props.LogPID;
         }
 
         private void MainMenu_MenuMoved(object sender, EventArgs e)
@@ -226,13 +206,10 @@ namespace RateController.Menu
                 lbTime.Text = (Core.ModulesStatus.ElapsedTime(cModuleID) / 1000.0).ToString("N3");
             }
 
-            if (!FreezeUpdate)
-            {
-                tbEthernet.Text = RecentPgns();
-                // the start of the last line: newest line in view, scrolled fully left
-                tbEthernet.Select(tbEthernet.GetFirstCharIndexFromLine(Math.Max(0, tbEthernet.Lines.Length - 1)), 0);
-                tbEthernet.ScrollToCaret();
-            }
+            tbEthernet.Text = RecentPgns();
+            // the start of the last line: newest line in view, scrolled fully left
+            tbEthernet.Select(tbEthernet.GetFirstCharIndexFromLine(Math.Max(0, tbEthernet.Lines.Length - 1)), 0);
+            tbEthernet.ScrollToCaret();
 
             lbIP.Text = Core.UDPmodules.SubNet;
             lbFile.Text = Path.GetFileNameWithoutExtension(Props.CurrentFile);
@@ -245,9 +222,6 @@ namespace RateController.Menu
             {
                 ModuleIndicator.Image = Properties.Resources.Off;
             }
-
-            lbLon.Text = Core.GPS.Longitude.ToString("N7");
-            lbLat.Text = Core.GPS.Latitude.ToString("N7");
         }
 
         // the last lines of the PGN log, every link but AgIO, unfiltered (the PGN Log window has the filters)
@@ -290,17 +264,39 @@ namespace RateController.Menu
             }
         }
 
-        private void ckPidLog_CheckedChanged(object sender, EventArgs e)
+        private void btnBoardManual_Click(object sender, EventArgs e)
         {
-            // Props.LogPID sets command bit 5 in PGN 32500, telling the module to send PGN 32402.
-            Props.LogPID = ckPidLog.Checked;
-            if (ckPidLog.Checked)
+            if (!Props.ShowFile("ISOBUS Board Manual.pdf", AppDomain.CurrentDomain.BaseDirectory))
             {
-                Core.PidLogger.Start();
+                Props.ShowMessage("File not found.");
             }
-            else
+        }
+
+        private void btnPidLogs_Click(object sender, EventArgs e)
+        {
+            try
             {
-                Core.PidLogger.Stop();
+                Core.PidLogger.Flush();
+                if (Directory.Exists(PidLogger.Folder) && Directory.GetFiles(PidLogger.Folder, "*.csv").Length > 0)
+                {
+                    System.Diagnostics.Process.Start(PidLogger.Folder);
+                }
+                else
+                {
+                    Props.ShowMessage("No PID logs yet. They are recorded from modules on Ethernet or WiFi.", "Help", 15000);
+                }
+            }
+            catch (Exception ex)
+            {
+                Props.ShowMessage(ex.Message, "Help", 15000, true);
+            }
+        }
+
+        private void btnQuickStart_Click(object sender, EventArgs e)
+        {
+            if (!Props.ShowFile("Quick Start Guide.pdf", AppDomain.CurrentDomain.BaseDirectory))
+            {
+                Props.ShowMessage("File not found.");
             }
         }
     }

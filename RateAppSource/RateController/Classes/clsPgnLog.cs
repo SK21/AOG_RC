@@ -109,6 +109,7 @@ namespace RateController.Classes
                         E.PgnText = Pgn.ToString();
                         E.Name = ModuleName(Pgn);
                         SetModuleTarget(ref E, Pgn, Data);
+                        Keep = Pgn != 32402;    // PID samples have their own files (PidLogger) and would crowd out the rest
                     }
 
                     if (Keep) Store(E);

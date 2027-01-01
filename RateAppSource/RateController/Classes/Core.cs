@@ -92,6 +92,7 @@ namespace RateController.Classes
 
                 SafeTry(() => CanBridgeComm?.Stop());
                 SafeTry(() => PgnLog.Flush());
+                SafeTry(() => PidLogger.Close());
                 SafeTry(() => WebServer?.Stop());
                 SafeTry(() => CalSession?.Close());     // restores calibrating products before the app saves and exits
 
@@ -154,10 +155,6 @@ namespace RateController.Classes
                 ModulesBoardID = new PGN32403();
                 PgnPidLog = new PGN32402();
                 PidLogger = new PidLogger();
-                // LogPID persists across restarts and already sets PGN 32500 bit 5 (module sends
-                // PGN 32402), so start the CSV writer here too - otherwise logging only began when
-                // the help page opened and fired ckPidLog.CheckedChanged.
-                if (Props.LogPID) PidLogger.Start();
 
                 Sections = new clsSections();
                 Outputs = new clsOutputs();     // the default rows until a profile is opened
@@ -785,6 +782,7 @@ namespace RateController.Classes
             SendRelays();
             RCalarm.CheckAlarms();
             PgnLog.FlushIfDue();        // PGN Log.txt every 60 s
+            PidLogger.FlushIfDue();     // PID log file every 5 s
         }
 
         private static Boolean OpenFile(string NewProfile)
